@@ -1,0 +1,78 @@
+# APEX — Track Day
+
+Jeu de course 3D (Three.js + React + Vite) : 40 niveaux, 8 circuits, 8 voitures.
+Fonctionne en site web, en **application installable (PWA)**, en **application Windows (.exe)** et en **application Android (.apk)**. Tout est embarqué (polices comprises) : aucun accès réseau n'est nécessaire pour jouer.
+
+## Démarrer
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # produit dist/ (un seul fichier index.html + icônes + manifest)
+npm run typecheck
+```
+
+## Commandes
+
+| Action | Clavier | Mobile |
+|---|---|---|
+| Accélérer / freiner / marche arrière | W (Z) / S | automatique / bouton FREIN |
+| Direction | A (Q) / D | boutons, stick ou gyroscope |
+| Frein à main | Espace | bouton |
+| Nitro | Maj ou N | bouton N₂O |
+| **Remise sur la piste** | **R** | — |
+| Pause | Échap | — |
+| Volume / musique | + − / M | — |
+| Plein écran (version Windows) | F11 ou Alt+Entrée | — |
+
+## Installer l'application
+
+### 1. Le plus simple : PWA (Windows, Android, ChromeOS, iPhone)
+Mettez le contenu de `dist/` sur n'importe quel hébergement **HTTPS** (Netlify Drop, GitHub Pages, Vercel, Cloudflare Pages…).
+- **Windows / Chrome / Edge** : bouton « INSTALLER L'APPLICATION » sur l'écran d'accueil du jeu, ou icône d'installation dans la barre d'adresse.
+- **Android / Chrome** : même bouton, ou menu ⋮ → *Installer l'application*.
+- **iPhone / iPad (Safari)** : Partager → *Sur l'écran d'accueil*.
+
+**Déploiement Vercel** (`vercel.json` fourni, rien à configurer) :
+- *Par GitHub* : poussez le projet, puis vercel.com → *Add New… → Project* → importez le dépôt → *Deploy*.
+- *Par la ligne de commande* : `npm i -g vercel && vercel --prod` à la racine du projet (Vercel lance lui-même `npm install` et `npm run build`).
+
+### 2. Application Windows (.exe)
+Sur un PC Windows avec [Node.js 20+](https://nodejs.org) : double-cliquez sur **`build-windows.bat`**.
+Résultat dans `desktop\release\` : un installateur (`APEX-Track-Day-…-x64.exe`) et une version portable.
+Pour tester sans installer : `npm run build` puis `cd desktop && npm install && npm start`.
+
+### 3. Application Android (.apk)
+**Sans rien installer** : poussez le projet sur GitHub. L'onglet *Actions* (workflow *Build APEX Track Day*) compile l'installateur Windows **et** l'APK, téléchargeables dans *Artifacts* (ou dans *Releases* si vous poussez un tag `v1.1.0`).
+
+**En local** (Android Studio ou JDK 21 + SDK Android) :
+```bash
+npm install
+npm run build
+npx cap add android
+# Jeu en paysage : ajouter android:screenOrientation="sensorLandscape" sur <activity> dans
+# android/app/src/main/AndroidManifest.xml
+npx capacitor-assets generate --android --iconBackgroundColor '#0a0e14' --splashBackgroundColor '#0a0e14'
+npx cap sync android
+cd android && ./gradlew assembleDebug      # APK : android/app/build/outputs/apk/debug/app-debug.apk
+```
+L'APK « debug » s'installe directement (autoriser les sources inconnues). Pour le Play Store, générez un bundle signé depuis Android Studio.
+
+### iOS (App Store)
+Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && npx cap sync ios && npx cap open ios`. Sans cela, utilisez la PWA (voir 1).
+
+## Réglages de gameplay
+
+- **Difficulté de l'IA** : `AI_TUNING` dans `src/game/data.ts` (vitesse relative au joueur, adhérence en virage, aide dynamique, rival principal). Voir les commentaires.
+- **Économie** : `payoutFor` et le prix des voitures (`CARS`) dans `src/game/data.ts`.
+- **Largeur de piste, glissières** : constantes `HALF_W`, `BARRIER_AT`, `MIN_RADIUS` en tête de `src/game/engine.ts`.
+
+## Journal des changements (1.1.0)
+
+**Circuits** : rayon de courbure minimal garanti (22 m) — les bords, vibreurs et glissières ne se replient plus dans les épingles (L'ÉPINGLE, LE SERPENT, L'ARÈNE, DELTA, PLATEAU) ; glissières continues (plus de trous), poteaux, motif des vibreurs sans raccord, anti-scintillement (z-fighting) des lignes et bordures.
+**Classement** : progression calculée depuis la vraie ligne de départ (la position affichée était fausse selon le circuit) ; chrono d'arrivée depuis le feu vert, comparable entre pilotes.
+**Collisions** : voitures en capsules (plus de chevauchement de carrosseries), échange d'impulsion avec rebond, rebond sur glissière avec cap redressé, petits sauts de suspension, dégâts par seconde (indépendants du framerate).
+**Effets** : poussière hors piste et sur vibreurs, fumée de pneus, fumée moteur sur voiture endommagée, étincelles — pour toutes les voitures.
+**IA** : calée sur la voiture du joueur (vitesse de pointe, accélération) et de plus en plus proche de ses performances jusqu'au niveau 40 ; distance de sécurité (plus de tamponnage) ; visée adaptée au rayon des virages (plus d'impacts dans les glissières) ; rival principal qui se bat avec le joueur.
+**Correctifs** : voiture/réparation prises en compte au lancement, dégâts remis à zéro à chaque départ, toasts de tours selon le nombre de tours du niveau, économie rééquilibrée, touche R (remise sur piste).
+**Application** : PWA hors ligne, polices embarquées, version Windows (Electron), version Android (Capacitor), CI GitHub.
