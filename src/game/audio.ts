@@ -262,13 +262,63 @@ export class RaceAudio {
     else this.stopMusic();
   }
 
+  /* ---- playlist de vraies musiques (fichiers locaux, disponibles hors ligne) ---- */
+  private static TRACKS = ["audio/track1.mp3", "audio/track2.mp3", "audio/track3.mp3", "audio/track4.mp3"];
+  private plEl: HTMLAudioElement | null = null;
+  private plIdx = Math.floor(Math.random() * 4);
+  private plFailed = false;
+  private plActive = false;
+
+  private loadTrack(): void {
+    if (!this.plEl) return;
+    this.plEl.src = RaceAudio.TRACKS[this.plIdx % RaceAudio.TRACKS.length];
+    this.plEl.play().catch(() => undefined);
+  }
+
+  private startPlaylist(): boolean {
+    if (!this.ctx || !this.musicGain || this.plFailed) return false;
+    if (!this.plEl) {
+      const el = new Audio();
+      el.preload = "auto";
+      el.addEventListener("ended", () => { this.plIdx = (this.plIdx + 1) % RaceAudio.TRACKS.length; this.loadTrack(); });
+      el.addEventListener("error", () => {
+        // fichier introuvable (hors ligne sans données) : retour à la musique générée
+        this.plFailed = true;
+        this.plActive = false;
+        if (this.musicOn) this.startProcedural();
+      });
+      try {
+        this.ctx.createMediaElementSource(el).connect(this.musicGain);
+      } catch { return false; }
+      this.plEl = el;
+      this.loadTrack();
+    } else {
+      this.plEl.play().catch(() => undefined);
+    }
+    this.plActive = true;
+    return true;
+  }
+
+  /** piste suivante (utile pour une future touche / un bouton) */
+  nextTrack(): void {
+    if (!this.plActive || !this.plEl) return;
+    this.plIdx = (this.plIdx + 1) % RaceAudio.TRACKS.length;
+    this.loadTrack();
+  }
+
   startMusic(): void {
-    if (!this.ctx || !this.musicOn || this.musicTimer !== null) return;
+    if (!this.ctx || !this.musicOn || this.musicTimer !== null || this.plActive) return;
     if (!this.musicGain) {
       this.musicGain = this.ctx.createGain();
       this.musicGain.gain.value = 0.8;
       this.musicGain.connect(this.master!);
     }
+    if (this.startPlaylist()) return;
+    this.startProcedural();
+  }
+
+  private startProcedural(): void {
+    if (!this.ctx || !this.musicGain || this.musicTimer !== null) return;
     this.musicStep = 0;
     this.nextStepT = this.ctx.currentTime + 0.1;
     this.musicTimer = window.setInterval(() => this.schedule(), 40);
@@ -279,6 +329,8 @@ export class RaceAudio {
       window.clearInterval(this.musicTimer);
       this.musicTimer = null;
     }
+    if (this.plEl) this.plEl.pause();
+    this.plActive = false;
   }
 
   private schedule(): void {

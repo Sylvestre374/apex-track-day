@@ -83,3 +83,10 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - Radar : correction de la position verticale des points (les voitures sortaient du circuit) et maintien des points dans le cadre.
 - Intro cinématique avec barre de progression lente (≈ 10,5 s) au premier lancement.
 - Deux nouvelles voitures de style drift japonais : TAKUMI T86 (coupé boxy bicolore) et SAKURA RX (coupé sport rouge), aussi utilisées par certains rivaux.
+
+## v1.3
+
+- **Gyroscope** : lecture de la gravité dans le repère de l'écran (4 orientations, Android et iOS), zone morte, lissage, calibration automatique au départ et par toucher sur l'indicateur. Mode par défaut sur mobile ; repli automatique sur les boutons si aucun capteur.
+- **HUD mobile épuré** : cartes translucides et compactes, vitesse centrée, radar réduit, boutons plus petits et transparents pour garder l'écran dégagé.
+- **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
+- **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.

@@ -325,7 +325,7 @@ export function defaultSave(): SaveData {
     unlocked: 1,
     owned: ["gt65"],
     selected: "gt65",
-    touchMode: "buttons",
+    touchMode: "gyro",
     tutorialDone: false,
     damage: {},
   };

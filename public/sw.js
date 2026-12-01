@@ -1,8 +1,10 @@
-/* APEX Track Day — service worker (mode hors ligne)
- * - navigation : réseau d'abord (les mises à jour arrivent), cache en secours hors ligne
- * - ressources locales : cache d'abord + rafraîchissement en arrière-plan
- * Pour forcer une mise à jour chez tous les joueurs, changez VERSION. */
-const VERSION = "apex-v1.1.0";
+/* APEX Track Day — service worker (mode hors ligne complet)
+ * - Au premier lancement, l'application télécharge TOUTES les données (voir assets.json) dans ce cache.
+ * - Ensuite le jeu démarre et tourne sans aucune connexion.
+ * - navigation : réseau d'abord (avec délai court) puis cache ; une réponse en erreur n'écrase jamais le cache.
+ * - ressources : cache d'abord. Les lectures audio (en-tête Range) sont servies en 206 depuis le cache.
+ * Pour forcer une mise à jour chez tous les joueurs, changez VERSION (ici ET dans src/offline.ts + scripts/gen-assets.mjs). */
+const VERSION = "apex-v1.2.0";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -17,6 +19,23 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+async function rangeResponse(req, cached) {
+  const m = /bytes=(\d+)-(\d*)/.exec(req.headers.get("range") || "");
+  if (!m) return cached;
+  const buf = await cached.arrayBuffer();
+  const start = Number(m[1]);
+  const end = m[2] ? Math.min(Number(m[2]), buf.byteLength - 1) : buf.byteLength - 1;
+  return new Response(buf.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      "Content-Type": cached.headers.get("Content-Type") || "audio/mpeg",
+      "Content-Range": `bytes ${start}-${end}/${buf.byteLength}`,
+      "Content-Length": String(end - start + 1),
+      "Accept-Ranges": "bytes",
+    },
+  });
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -25,29 +44,36 @@ self.addEventListener("fetch", (event) => {
 
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put("./index.html", copy));
+      (async () => {
+        const cache = await caches.open(VERSION);
+        try {
+          const res = await Promise.race([
+            fetch(req),
+            new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 4000)),
+          ]);
+          if (res && res.ok) cache.put("./index.html", res.clone());
+          else if (res && !res.ok) return (await cache.match("./index.html")) || res;
           return res;
-        })
-        .catch(() => caches.match("./index.html"))
+        } catch {
+          return (await cache.match("./index.html")) || Response.error();
+        }
+      })()
     );
     return;
   }
 
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const net = fetch(req)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(VERSION).then((c) => c.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || net;
-    })
+    (async () => {
+      const cache = await caches.open(VERSION);
+      const cached = await cache.match(req, { ignoreVary: true, ignoreSearch: false });
+      if (cached) return req.headers.has("range") ? rangeResponse(req, cached) : cached;
+      try {
+        const res = await fetch(req);
+        if (res && res.ok && res.status === 200 && !req.headers.has("range")) cache.put(req, res.clone());
+        return res;
+      } catch {
+        return Response.error();
+      }
+    })()
   );
 });

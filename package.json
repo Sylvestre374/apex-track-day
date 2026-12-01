@@ -1,7 +1,7 @@
 {
   "name": "apex-track-day",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "cap:sync": "npm run build && npx cap sync",
-    "desktop": "npm run build && npm --prefix desktop install && npm --prefix desktop run dist"
+    "desktop": "npm run build && npm --prefix desktop install && npm --prefix desktop run dist",
+    "prebuild": "node scripts/gen-assets.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.0.0",

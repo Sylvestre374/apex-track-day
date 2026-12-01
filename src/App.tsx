@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { installData, isDataInstalled } from "./offline";
 import {
   createGame,
   type FrameData,
@@ -107,6 +108,16 @@ export default function App() {
   const [volToast, setVolToast] = useState<string | null>(null);
   const volumeRef = useRef(1);
   const [tiltOn, setTiltOn] = useState(false);
+  const [gyroDead, setGyroDead] = useState(false);
+  const gyroSeenRef = useRef(false);
+  const gyroRawRef = useRef(0);
+  const gyroBaseRef = useRef(0);
+  const gyroSmoothRef = useRef(0);
+  const calibrateGyro = () => { gyroBaseRef.current = gyroRawRef.current; gyroSmoothRef.current = 0; };
+  const askMotionPermission = () => {
+    const DME = (typeof DeviceMotionEvent !== "undefined" ? DeviceMotionEvent : undefined) as unknown as { requestPermission?: () => Promise<string> } | undefined;
+    if (DME && typeof DME.requestPermission === "function") DME.requestPermission().catch(() => undefined);
+  };
   const [tutStep, setTutStep] = useState<number | null>(null);
   const stickRef = useRef<HTMLDivElement | null>(null);
   const phaseRef = useRef<Phase>("loading");
@@ -122,6 +133,23 @@ export default function App() {
   const pendingLabelRef = useRef("CLUB CIRCUIT");
 
   const loaderStageRef = useRef<HTMLElement | null>(null);
+  /* données du jeu : 1 = déjà en local (ou rien à télécharger) ; sinon progression du téléchargement initial */
+  const dataPctRef = useRef(1);
+  const dataStartedRef = useRef(false);
+  useEffect(() => {
+    if (dataStartedRef.current) return;
+    dataStartedRef.current = true;
+    isDataInstalled().then((ok) => {
+      if (ok) return;
+      dataPctRef.current = 0;
+      const attempt = () =>
+        installData((p) => { dataPctRef.current = p; }).then((good) => {
+          if (!good) { dataPctRef.current = 0.02; window.setTimeout(attempt, 4000); }
+        });
+      attempt();
+    });
+  }, []);
+
   const runLoader = (label: string, done: () => void, cinematic = false) => {
     setLoad({ label, cinematic });
     const t0 = performance.now();
@@ -129,20 +157,24 @@ export default function App() {
     const tick = (now: number) => {
       const p = Math.min(1, (now - t0) / dur);
       /* intro : progression lente et régulière, quelques paliers ; course : démarrage rapide */
-      const e = cinematic ? p * p * (3 - 2 * p) * 0.35 + p * 0.65 : 1 - Math.pow(1 - p, 3);
+      const eTime = cinematic ? p * p * (3 - 2 * p) * 0.35 + p * 0.65 : 1 - Math.pow(1 - p, 3);
+      const dp = cinematic ? dataPctRef.current : 1;
+      const waiting = dp < 1;
+      const e = waiting ? Math.min(eTime, 0.04 + dp * 0.96) : eTime;
       if (loaderBarRef.current) loaderBarRef.current.style.width = `${(e * 100).toFixed(1)}%`;
       if (loaderCarRef.current) loaderCarRef.current.style.left = `calc(${(e * 100).toFixed(1)}% - 16px)`;
       if (loaderPctRef.current) loaderPctRef.current.textContent = `${Math.round(e * 100)} %`;
       if (loaderStageRef.current) {
         loaderStageRef.current.textContent = cinematic
-          ? e < 0.2 ? "INITIALISATION DU MOTEUR 3D…"
+          ? waiting && eTime > e ? `TÉLÉCHARGEMENT DES DONNÉES DU JEU… ${Math.round(dp * 100)} %`
+          : e < 0.2 ? "INITIALISATION DU MOTEUR 3D…"
             : e < 0.42 ? "CHARGEMENT DES CIRCUITS…"
             : e < 0.64 ? "ASSEMBLAGE DES VOITURES…"
             : e < 0.86 ? "MISE EN GRILLE DES PILOTES…"
             : "FEUX DE DÉPART…"
           : e < 0.38 ? "MISE EN GRILLE DES PILOTES…" : e < 0.74 ? "CHAUFFE DES MOTEURS…" : "FEUX DE DÉPART…";
       }
-      if (p < 1) requestAnimationFrame(tick);
+      if (p < 1 || waiting) requestAnimationFrame(tick);
       else window.setTimeout(() => { setLoad(null); done(); }, 260);
     };
     requestAnimationFrame(tick);
@@ -320,6 +352,7 @@ export default function App() {
   useEffect(() => {
     phaseRef.current = phase;
     if (!isTouch) return;
+    if (phase === "countdown") calibrateGyro();
     if (phase !== "race" && phase !== "countdown") game().setSteer(0);
   }, [phase, isTouch]);
 
@@ -332,16 +365,35 @@ export default function App() {
       game().setSteer(null);
       return;
     }
-    const onOrient = (e: DeviceOrientationEvent) => {
-      if (e.gamma == null) return;
+    /* Gyroscope : on lit la gravité (devicemotion) dans le repère de l'écran, ce qui marche
+       dans les 4 orientations et sur Android comme sur iOS (signe inversé détecté automatiquement). */
+    const GMAX = 0.5; // sin(30°) : plein braquage à ~30° d'inclinaison
+    const onMotion = (e: DeviceMotionEvent) => {
+      const g = e.accelerationIncludingGravity;
+      if (!g || g.x == null || g.y == null) return;
+      gyroSeenRef.current = true;
+      const raw = ((screen.orientation?.angle ?? (window as unknown as { orientation?: number }).orientation ?? 0) % 360 + 360) % 360;
+      const up = raw === 90 ? g.x : raw === 270 ? -g.x : raw === 180 ? -g.y : g.y;
+      const flip = up >= 0 ? 1 : -1;
+      const comp = raw === 90 ? g.y : raw === 270 ? -g.y : raw === 180 ? g.x : -g.x;
+      const tilt = Math.max(-1, Math.min(1, (flip * comp) / 9.81));
+      gyroRawRef.current = tilt;
       if (!tiltOn) setTiltOn(true);
       if (phaseRef.current !== "race" && phaseRef.current !== "countdown") return;
-      const g = Math.max(-1, Math.min(1, e.gamma / 26));
-      game().setSteer(Math.abs(g) < 0.08 ? 0 : g);
+      let v = (tilt - gyroBaseRef.current) / GMAX;
+      v = Math.max(-1, Math.min(1, v));
+      const dz = 0.07;
+      v = Math.abs(v) < dz ? 0 : Math.sign(v) * ((Math.abs(v) - dz) / (1 - dz));
+      gyroSmoothRef.current += (v - gyroSmoothRef.current) * 0.4;
+      game().setSteer(gyroSmoothRef.current);
     };
-    window.addEventListener("deviceorientation", onOrient);
+    window.addEventListener("devicemotion", onMotion);
+    gyroSeenRef.current = false;
+    setGyroDead(false);
+    const deadTimer = window.setTimeout(() => { if (!gyroSeenRef.current) setGyroDead(true); }, 3000);
     return () => {
-      window.removeEventListener("deviceorientation", onOrient);
+      window.removeEventListener("devicemotion", onMotion);
+      window.clearTimeout(deadTimer);
       game().setSteer(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -366,8 +418,8 @@ export default function App() {
         const so = screen.orientation as unknown as { lock?: (o: string) => Promise<void> };
         so.lock?.("landscape").catch(() => undefined);
       } catch { /* non supporté */ }
-      const DOE = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
-      if (typeof DOE.requestPermission === "function") DOE.requestPermission().catch(() => undefined);
+      askMotionPermission();
+      calibrateGyro();
     }
     setResults(null);
     setToast(null);
@@ -471,7 +523,7 @@ export default function App() {
   const trackNow = levelDef(level).track;
 
   return (
-    <div className="game-shell">
+    <div className={`game-shell${isTouch ? " touch-ui" : ""}`}>
       <div id="viewport" ref={mountRef} aria-label="Vue 3D du circuit">
         <div className="scanlines" aria-hidden="true" />
         <div className="grain" aria-hidden="true" />
@@ -734,7 +786,7 @@ export default function App() {
                       <button
                         key={m}
                         className={`chip ${save.touchMode === m ? "on" : ""}`}
-                        onClick={() => update((s) => ({ ...s, touchMode: m }))}
+                        onClick={() => { if (m === "gyro") askMotionPermission(); update((s) => ({ ...s, touchMode: m })); }}
                       >
                         {m === "buttons" ? "BOUTONS" : m === "stick" ? "STICK" : "GYRO"}
                       </button>
@@ -901,7 +953,7 @@ export default function App() {
                   <i />
                 </div>
               )}
-              {save.touchMode === "buttons" && (
+              {(save.touchMode === "buttons" || (save.touchMode === "gyro" && gyroDead)) && (
                 <>
                   <button
                     className="touch-btn"
@@ -923,13 +975,13 @@ export default function App() {
                   </button>
                 </>
               )}
-              {save.touchMode === "gyro" && tiltOn && (
-                <div className="tilt-hint">
+              {save.touchMode === "gyro" && tiltOn && !gyroDead && (
+                <div className="tilt-hint" onPointerDown={calibrateGyro} role="button" aria-label="Recalibrer le gyroscope">
                   <svg viewBox="0 0 48 24" width="64" height="32" aria-hidden="true">
                     <path d="M6 18 A18 18 0 0 1 42 18" fill="none" stroke="rgba(230,236,242,0.4)" strokeWidth="2" />
                     <circle cx="24" cy="7" r="4" fill="#4fc3ff" />
                   </svg>
-                  <small>INCLINAISON</small>
+                  <small>TOUCHER = CALIBRER</small>
                 </div>
               )}
             </div>

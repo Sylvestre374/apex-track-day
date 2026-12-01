@@ -2366,3 +2366,65 @@ kbd:hover { border-color: var(--amber); color: var(--amber); }
   .loader.cinematic { gap: 10px; }
   .loader.cinematic .loader-card h3, .loader.cinematic .loader-tip { display: none; }
 }
+
+
+/* ============ MOBILE : HUD épuré et immersif ============ */
+
+.touch-ui .scanlines, .touch-ui .grain { opacity: 0.35; }
+
+/* bandeau haut : tout petit */
+.touch-ui .topline { padding: 0 10px; height: 34px; }
+.touch-ui .topline .session, .touch-ui .brand-sub, .touch-ui .top-right .icon-button span { display: none; }
+.touch-ui .top-right { gap: 6px; }
+.touch-ui .credits-chip, .touch-ui .icon-button { font-size: 11px; padding: 4px 8px; min-height: 0; }
+.touch-ui .checker-strip-top { height: 4px; }
+.touch-ui .bottomline { display: none; }
+
+.touch-ui .hud-top {
+  top: 40px; left: 10px; right: 10px; gap: 6px; animation: none;
+}
+.touch-ui .hud-card { background: rgba(8, 12, 18, 0.38); backdrop-filter: none; border-color: rgba(230, 236, 242, 0.1); }
+.touch-ui .hud-card::before, .touch-ui .hud-card::after { display: none; }
+.touch-ui .hud-top .position { padding: 3px 10px 3px 8px; }
+.touch-ui .hud-top .position strong { font-size: 30px; }
+.touch-ui .hud-top .position span { font-size: 8px; }
+.touch-ui .hud-top .lapcard { padding: 3px 10px; }
+.touch-ui .hud-top .lapcard small { font-size: 7px; }
+.touch-ui .hud-top .lapcard strong { font-size: 24px; }
+.touch-ui .hud-top .timer { margin-left: auto; padding: 3px 10px; }
+.touch-ui .hud-top .timer small { font-size: 7px; }
+.touch-ui .hud-top .timer strong { font-size: 24px; }
+.touch-ui .hud-top .timer .best { font-size: 8px; }
+
+/* bas : seulement la vitesse + une fine barre nitro, au centre, entre les boutons */
+.touch-ui .hud-bottom {
+  animation: none; bottom: 12px; left: calc(50% - 90px); right: auto; transform: none;
+  flex-direction: column; align-items: center; gap: 4px; width: 180px;
+}
+.touch-ui .speed strong { font-size: 44px; }
+.touch-ui .speed span { font-size: 8px; letter-spacing: 0.2em; }
+.touch-ui .gearcard, .touch-ui .dmgcard { display: none; }
+.touch-ui .rpm {
+  display: block; width: 150px; margin: 0; padding: 0; background: none; border: none; clip-path: none;
+}
+.touch-ui .rpm .rpm-head, .touch-ui .rpm .rpm-numbers, .touch-ui .rpm .nitro-head { display: none; }
+.touch-ui .rpm .rpm-bar, .touch-ui .rpm .nitro-bar { height: 4px; margin: 0 0 3px; opacity: 0.85; }
+
+/* radar : petit, discret, sous le chrono (haut droite) */
+.touch-ui .minimap {
+  display: block; position: fixed; right: 10px; top: 92px; left: auto; bottom: auto; margin: 0;
+  width: 92px; padding: 3px; opacity: 0.8; z-index: 14;
+}
+.touch-ui .minimap svg { width: 100%; height: auto; }
+.touch-ui .minimap .map-label, .touch-ui .minimap small, .touch-ui .minimap span { display: none; }
+
+/* commandes : plus petites, translucides, collées aux bords */
+.touch-ui .touch-controls { inset: auto 0 10px 0; padding: 0 max(12px, env(safe-area-inset-left)); }
+.touch-ui .touch-btn { width: 56px; height: 56px; font-size: 16px; background: rgba(13, 19, 28, 0.3); border-width: 1.5px; backdrop-filter: none; }
+.touch-ui .touch-btn.brake { width: 64px; height: 64px; }
+.touch-ui .touch-btn.nitro { height: 50px; width: 50px; }
+.touch-ui .stick { width: 88px; height: 88px; background: rgba(13, 19, 28, 0.3); backdrop-filter: none; }
+.touch-ui .stick i { width: 36px; height: 36px; margin: -18px 0 0 -18px; }
+.touch-ui .touch-left, .touch-ui .touch-right { gap: 8px; }
+.touch-ui .tilt-hint { padding: 4px 10px; background: rgba(13, 19, 28, 0.3); }
+.touch-ui .radar-zone { top: 74px; font-size: 11px; }
