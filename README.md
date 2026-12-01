@@ -76,3 +76,10 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 **IA** : calée sur la voiture du joueur (vitesse de pointe, accélération) et de plus en plus proche de ses performances jusqu'au niveau 40 ; distance de sécurité (plus de tamponnage) ; visée adaptée au rayon des virages (plus d'impacts dans les glissières) ; rival principal qui se bat avec le joueur.
 **Correctifs** : voiture/réparation prises en compte au lancement, dégâts remis à zéro à chaque départ, toasts de tours selon le nombre de tours du niveau, économie rééquilibrée, touche R (remise sur piste).
 **Application** : PWA hors ligne, polices embarquées, version Windows (Electron), version Android (Capacitor), CI GitHub.
+
+
+## v1.2
+
+- Radar : correction de la position verticale des points (les voitures sortaient du circuit) et maintien des points dans le cadre.
+- Intro cinématique avec barre de progression lente (≈ 10,5 s) au premier lancement.
+- Deux nouvelles voitures de style drift japonais : TAKUMI T86 (coupé boxy bicolore) et SAKURA RX (coupé sport rouge), aussi utilisées par certains rivaux.

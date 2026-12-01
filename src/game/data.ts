@@ -1,6 +1,6 @@
 /* APEX Track Day — catalogue voitures, circuits, niveaux & sauvegarde */
 
-export type BodyStyle = "coupe65" | "gt" | "proto" | "openwheel";
+export type BodyStyle = "coupe65" | "gt" | "proto" | "openwheel" | "drift80" | "jdm";
 
 export interface CarDef {
   id: string;
@@ -32,10 +32,22 @@ export const CARS: CarDef[] = [
     desc: "GT moderne, châssis affûté, freins mordants.",
   },
   {
+    id: "takumi", name: "TAKUMI T86", style: "drift80", price: 2000, unlockLevel: 8,
+    topSpeed: 76, accel: 1.04, grip: 1.1,
+    paint: 0xf1efe8, paintCss: "#f1efe8", stripe: 0x141a3a, number: "86",
+    desc: "Coupé compact des années 80, bicolore. Légère, joueuse, faite pour glisser.",
+  },
+  {
     id: "kaiju", name: "KAIJU R", style: "coupe65", price: 3000, unlockLevel: 11,
     topSpeed: 80, accel: 1.1, grip: 1.04,
     paint: 0xe8e6dd, paintCss: "#e8e6dd", stripe: 0xd4262c, number: "08",
     desc: "Pony car préparée façon JDM. Vive en sortie de virage.",
+  },
+  {
+    id: "sakura", name: "SAKURA RX", style: "jdm", price: 4500, unlockLevel: 13,
+    topSpeed: 82, accel: 1.12, grip: 1.08,
+    paint: 0xc4121a, paintCss: "#d4161e", stripe: 0x14171c, number: "07",
+    desc: "Coupé sport japonais rouge, phares escamotables. Rapide et très vive.",
   },
   {
     id: "lmx", name: "PROTO LMX", style: "proto", price: 6000, unlockLevel: 16,
@@ -239,7 +251,7 @@ export const RIVALS: RivalDef[] = [
   { name: "J. KOWALSKI", css: "#38d0c0", color: 0x38d0c0, mult: 0.95 },
 ];
 
-export const RIVAL_STYLES = ["coupe65", "gt", "proto", "openwheel", "coupe65", "gt", "proto"] as const;
+export const RIVAL_STYLES = ["coupe65", "drift80", "gt", "jdm", "proto", "drift80", "jdm"] as const;
 
 export const RIVAL_NAMES = RIVALS.map((r) => r.name);
 export const RIVAL_CSS = RIVALS.map((r) => r.css);

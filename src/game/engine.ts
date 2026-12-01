@@ -1353,6 +1353,24 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   /*  VOITURES                                                            */
   /* ------------------------------------------------------------------ */
 
+  function driftLiveryCanvas(num: string, c1: string, c2: string): HTMLCanvasElement {
+    const cv = document.createElement("canvas");
+    cv.width = 512; cv.height = 128;
+    const g = cv.getContext("2d")!;
+    g.clearRect(0, 0, 512, 128);
+    g.fillStyle = c1;
+    g.beginPath(); g.moveTo(0, 128); g.lineTo(180, 20); g.lineTo(260, 20); g.lineTo(110, 128); g.closePath(); g.fill();
+    g.fillStyle = c2;
+    g.beginPath(); g.moveTo(120, 128); g.lineTo(280, 36); g.lineTo(330, 36); g.lineTo(210, 128); g.closePath(); g.fill();
+    g.fillStyle = "#12161f";
+    g.fillRect(300, 70, 190, 12);
+    g.font = "900 54px Impact, sans-serif";
+    g.textAlign = "center";
+    g.fillStyle = "#12161f";
+    g.fillText("DRIFT " + num, 395, 56);
+    return cv;
+  }
+
   function buildCarMesh(def: { style: string; paint: number; stripe: number | null; number: string; css: string }, isPlayer: boolean) {
     const group = new THREE.Group();
     const body = new THREE.Group();
@@ -1452,6 +1470,83 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       }
       add(new THREE.BoxGeometry(0.42, 0.09, 0.06), lightMat, 0.62, 0.56, 2.95);
       add(new THREE.BoxGeometry(0.42, 0.09, 0.06), lightMat, -0.62, 0.56, 2.95);
+    } else if (def.style === "drift80") {
+      /* coupé compact boxy des années 80, bicolore, façon voiture de drift */
+      const under = new THREE.MeshStandardMaterial({ color: def.stripe ?? 0x141a3a, roughness: 0.45, metalness: 0.35 });
+      add(new THREE.BoxGeometry(1.78, 0.3, 4.15), under, 0, 0.4, 0);
+      add(new THREE.BoxGeometry(1.76, 0.34, 4.1), paint, 0, 0.7, 0);
+      add(new THREE.BoxGeometry(1.6, 0.14, 1.2), paint, 0, 0.92, 1.45); // capot plat
+      add(new THREE.BoxGeometry(1.5, 0.46, 1.9), paint, 0, 1.1, -0.35); // habitacle
+      const wind = add(new THREE.BoxGeometry(1.44, 0.4, 0.08), glass, 0, 1.08, 0.66);
+      wind.rotation.x = -0.72;
+      const rearW = add(new THREE.BoxGeometry(1.44, 0.36, 0.08), glass, 0, 1.08, -1.34);
+      rearW.rotation.x = 0.6;
+      for (const sx of [1, -1]) add(new THREE.BoxGeometry(0.04, 0.3, 1.5), glass, sx * 0.76, 1.1, -0.35);
+      // ailes élargies et bas de caisse sombre
+      for (const sx of [1, -1]) {
+        add(new THREE.BoxGeometry(0.3, 0.38, 1.35), paint, sx * 0.98, 0.58, 1.35);
+        add(new THREE.BoxGeometry(0.34, 0.4, 1.5), paint, sx * 1.0, 0.58, -1.35);
+        add(new THREE.BoxGeometry(0.1, 0.16, 2.2), under, sx * 0.95, 0.34, 0);
+      }
+      // pare-chocs sombres + becquet queue de canard + petit aileron
+      add(new THREE.BoxGeometry(1.8, 0.26, 0.3), under, 0, 0.42, 2.1);
+      add(new THREE.BoxGeometry(1.8, 0.28, 0.3), under, 0, 0.44, -2.1);
+      add(new THREE.BoxGeometry(1.76, 0.07, 0.4), under, 0, 0.98, -2.0);
+      add(new THREE.BoxGeometry(1.9, 0.07, 0.5), dark, 0, 1.45, -2.05);
+      for (const sx of [0.8, -0.8]) add(new THREE.BoxGeometry(0.07, 0.4, 0.3), dark, sx, 1.22, -2.05);
+      // livrée : vague diagonale + bande latérale + numéro
+      const lv = canvasTex(driftLiveryCanvas(def.number, "#2bb7a6", "#ff9a1f"));
+      const lm = new THREE.MeshBasicMaterial({ map: lv, transparent: true });
+      for (const sx of [1, -1]) {
+        const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.6), lm);
+        pl.position.set(sx * 0.9, 0.72, 0.05);
+        pl.rotation.y = sx * Math.PI / 2;
+        body.add(pl);
+      }
+      // phares escamotables carrés
+      const sq = new THREE.BoxGeometry(0.36, 0.14, 0.06);
+      add(sq, lightMat, 0.55, 0.88, 2.07);
+      add(sq.clone(), lightMat, -0.55, 0.88, 2.07);
+    } else if (def.style === "jdm") {
+      /* coupé sport japonais bas et large, phares escamotables, gros aileron */
+      const trim = new THREE.MeshStandardMaterial({ color: def.stripe ?? 0x14171c, roughness: 0.5, metalness: 0.3 });
+      add(new THREE.BoxGeometry(1.92, 0.4, 4.4), paint, 0, 0.5, 0);
+      add(new THREE.BoxGeometry(1.7, 0.2, 1.5), paint, 0, 0.58, 1.95);
+      const hood = add(new THREE.BoxGeometry(1.6, 0.1, 1.5), paint, 0, 0.74, 1.35);
+      hood.rotation.x = 0.06;
+      add(new THREE.BoxGeometry(1.46, 0.36, 1.5), paint, 0, 0.93, -0.25); // cabine basse
+      const wind = add(new THREE.BoxGeometry(1.4, 0.4, 0.08), glass, 0, 0.9, 0.62);
+      wind.rotation.x = -0.9;
+      const fast = add(new THREE.BoxGeometry(1.4, 0.5, 0.08), glass, 0, 0.92, -1.22);
+      fast.rotation.x = 0.95;
+      const tail = add(new THREE.BoxGeometry(1.8, 0.3, 0.9), paint, 0, 0.62, -1.9);
+      tail.rotation.x = 0.0;
+      for (const sx of [1, -1]) {
+        add(new THREE.BoxGeometry(0.36, 0.42, 1.5), paint, sx * 1.02, 0.54, 1.4);
+        add(new THREE.BoxGeometry(0.4, 0.44, 1.6), paint, sx * 1.04, 0.56, -1.4);
+        add(new THREE.BoxGeometry(0.1, 0.14, 2.6), trim, sx * 0.97, 0.3, 0);
+      }
+      // prise d'air de capot + lèvre avant + diffuseur
+      add(new THREE.BoxGeometry(0.5, 0.06, 0.6), trim, 0, 0.8, 1.2);
+      add(new THREE.BoxGeometry(1.9, 0.07, 0.34), trim, 0, 0.3, 2.3);
+      add(new THREE.BoxGeometry(1.5, 0.12, 0.3), trim, 0, 0.3, -2.3);
+      // aileron haut sur jambes
+      add(new THREE.BoxGeometry(2.0, 0.07, 0.55), trim, 0, 1.28, -2.0);
+      for (const sx of [0.72, -0.72]) add(new THREE.BoxGeometry(0.07, 0.42, 0.3), trim, sx, 1.05, -2.0);
+      // bande de capot + phares
+      const sm = new THREE.MeshStandardMaterial({ color: 0xf2f0e6, roughness: 0.5 });
+      add(new THREE.BoxGeometry(0.16, 0.02, 4.1), sm, 0.28, 0.77, 0.3);
+      add(new THREE.BoxGeometry(0.16, 0.02, 4.1), sm, -0.28, 0.77, 0.3);
+      add(new THREE.BoxGeometry(0.42, 0.12, 0.06), lightMat, 0.62, 0.7, 2.7);
+      add(new THREE.BoxGeometry(0.42, 0.12, 0.06), lightMat, -0.62, 0.7, 2.7);
+      const rt = canvasTex(roundelCanvas(def.number, "#f2f0e6", "#14161a"));
+      const rm = new THREE.MeshBasicMaterial({ map: rt, transparent: true });
+      for (const sx of [1, -1]) {
+        const rd = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), rm);
+        rd.position.set(sx * 0.98, 0.62, 0.0);
+        rd.rotation.y = sx * Math.PI / 2;
+        body.add(rd);
+      }
     } else if (def.style === "proto") {
       add(new THREE.BoxGeometry(1.9, 0.34, 4.8), paint, 0, 0.42, 0);
       add(new THREE.BoxGeometry(1.5, 0.22, 1.4), paint, 0, 0.34, 2.4);
@@ -2529,8 +2624,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       for (const c of cars) {
         if (!T) break;
         const span = trackMapSpan;
-        c.mapX = span ? span.x(c.pos.x, c.pos.z) : 50;
-        c.mapY = span ? span.y(c.pos.x, c.pos.z) : 33;
+        c.mapX = clamp(span ? span.x(c.pos.x, c.pos.z) : 50, 4, 96);
+        c.mapY = clamp(span ? span.y(c.pos.x, c.pos.z) : 33, 4, 62);
       }
       cb.onFrame({
         speedKmh: kmh,
@@ -2582,7 +2677,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const oy = (MH - (maxZ - minZ) * sc) / 2;
     trackMapSpan = {
       x: (wx) => (wx - minX) * sc + ox,
-      y: (wz) => (maxZ - wz) * sc + oy,
+      y: (_wx, wz) => (maxZ - wz) * sc + oy,
     };
     trackCenter = new THREE.Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
   }

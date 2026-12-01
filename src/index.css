@@ -2288,3 +2288,81 @@ kbd:hover { border-color: var(--amber); color: var(--amber); }
 @media (prefers-reduced-motion: reduce) {
   .live-dot, .load-bars i, .load-mark i { animation: none; }
 }
+
+
+/* ---------------- intro cinématique (≥ 10 s) ---------------- */
+
+.loader.cinematic {
+  flex-direction: column;
+  gap: 28px;
+  background: radial-gradient(ellipse at 50% 40%, #131a26 0%, #05070b 72%);
+  overflow: hidden;
+}
+
+.cine-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 11vh;
+  background: #000;
+  animation: cine-in 1.4s cubic-bezier(.2, .8, .2, 1) both;
+}
+.cine-bar.top { top: 0; transform-origin: top; }
+.cine-bar.bottom { bottom: 0; transform-origin: bottom; }
+@keyframes cine-in { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+.cine-streaks {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(100deg, transparent 0 90px, rgba(255, 43, 51, 0.07) 90px 92px, transparent 92px 210px);
+  background-size: 420px 100%;
+  animation: streaks 2.2s linear infinite;
+  pointer-events: none;
+}
+@keyframes streaks { to { background-position: -420px 0; } }
+
+.cine-logo {
+  position: relative;
+  text-align: center;
+  animation: logo-in 2.2s cubic-bezier(.2, .8, .2, 1) both 0.5s;
+}
+.cine-logo b {
+  display: block;
+  font-family: "Barlow Condensed", sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  font-size: clamp(64px, 14vw, 150px);
+  line-height: 0.85;
+  letter-spacing: 0.04em;
+  color: var(--paper);
+  text-shadow: 0 0 40px rgba(255, 43, 51, 0.35);
+}
+.cine-logo span {
+  display: block;
+  margin-top: 10px;
+  font-family: "DM Mono", monospace;
+  font-size: 13px;
+  letter-spacing: 0.7em;
+  color: var(--red-hi);
+}
+@keyframes logo-in {
+  from { opacity: 0; transform: scale(1.12); letter-spacing: 0.3em; filter: blur(8px); }
+  to { opacity: 1; transform: scale(1); filter: blur(0); }
+}
+
+.loader.cinematic .loader-card {
+  position: relative;
+  width: min(640px, 90vw);
+  padding: 18px 26px 16px;
+  background: rgba(8, 12, 18, 0.7);
+  border-top-width: 2px;
+}
+.loader.cinematic .loader-card h3 { font-size: 26px; margin: 6px 0 14px; }
+.loader.cinematic .loader-track { height: 10px; margin-top: 18px; }
+.loader.cinematic .loader-tip { margin-top: 12px; padding-top: 10px; }
+
+@media (max-height: 520px) {
+  .cine-logo b { font-size: 56px; }
+  .loader.cinematic { gap: 10px; }
+  .loader.cinematic .loader-card h3, .loader.cinematic .loader-tip { display: none; }
+}

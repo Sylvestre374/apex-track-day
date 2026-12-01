@@ -28,6 +28,8 @@ interface InstallPromptEvent extends Event {
 
 type Phase = "loading" | "intro" | "garage" | "guide" | "countdown" | "race" | "paused" | "finished";
 
+const INTRO_MS = 10500; /* durée minimale de l'animation d'entrée */
+
 const DOT_COLORS = [
   "#f0ede2", "#ffb020", "#2fae76", "#4a9fe8", "#ff7a2f", "#e04a8a", "#38d0c0", "#ff2b33",
 ];
@@ -111,7 +113,7 @@ export default function App() {
   const [isTouch] = useState(
     () => typeof window !== "undefined" && ("ontouchstart" in window || navigator.maxTouchPoints > 0)
   );
-  const [load, setLoad] = useState<{ label: string } | null>(null);
+  const [load, setLoad] = useState<{ label: string; cinematic: boolean } | null>(null);
   const [musicOn, setMusicOn] = useState(true);
   const loaderBarRef = useRef<HTMLElement | null>(null);
   const loaderCarRef = useRef<HTMLElement | null>(null);
@@ -120,19 +122,25 @@ export default function App() {
   const pendingLabelRef = useRef("CLUB CIRCUIT");
 
   const loaderStageRef = useRef<HTMLElement | null>(null);
-  const runLoader = (label: string, done: () => void) => {
-    setLoad({ label });
+  const runLoader = (label: string, done: () => void, cinematic = false) => {
+    setLoad({ label, cinematic });
     const t0 = performance.now();
-    const dur = 2700;
+    const dur = cinematic ? INTRO_MS : 2700;
     const tick = (now: number) => {
       const p = Math.min(1, (now - t0) / dur);
-      const e = 1 - Math.pow(1 - p, 3);
+      /* intro : progression lente et régulière, quelques paliers ; course : démarrage rapide */
+      const e = cinematic ? p * p * (3 - 2 * p) * 0.35 + p * 0.65 : 1 - Math.pow(1 - p, 3);
       if (loaderBarRef.current) loaderBarRef.current.style.width = `${(e * 100).toFixed(1)}%`;
       if (loaderCarRef.current) loaderCarRef.current.style.left = `calc(${(e * 100).toFixed(1)}% - 16px)`;
       if (loaderPctRef.current) loaderPctRef.current.textContent = `${Math.round(e * 100)} %`;
       if (loaderStageRef.current) {
-        loaderStageRef.current.textContent =
-          e < 0.38 ? "MISE EN GRILLE DES PILOTES…" : e < 0.74 ? "CHAUFFE DES MOTEURS…" : "FEUX DE DÉPART…";
+        loaderStageRef.current.textContent = cinematic
+          ? e < 0.2 ? "INITIALISATION DU MOTEUR 3D…"
+            : e < 0.42 ? "CHARGEMENT DES CIRCUITS…"
+            : e < 0.64 ? "ASSEMBLAGE DES VOITURES…"
+            : e < 0.86 ? "MISE EN GRILLE DES PILOTES…"
+            : "FEUX DE DÉPART…"
+          : e < 0.38 ? "MISE EN GRILLE DES PILOTES…" : e < 0.74 ? "CHAUFFE DES MOTEURS…" : "FEUX DE DÉPART…";
       }
       if (p < 1) requestAnimationFrame(tick);
       else window.setTimeout(() => { setLoad(null); done(); }, 260);
@@ -158,7 +166,7 @@ export default function App() {
         setSession("PRÊT À ROULER");
         if (firstReadyRef.current) {
           firstReadyRef.current = false;
-          runLoader(pendingLabelRef.current, () => setPhase("intro"));
+          runLoader(pendingLabelRef.current, () => setPhase("intro"), true);
         }
       },
       onSession: (s) => setSession(s),
@@ -500,7 +508,18 @@ export default function App() {
         <div className="checker-strip-top" aria-hidden="true" />
 
         {(phase === "loading" || load) && (
-          <div className="loader">
+          <div className={load?.cinematic || phase === "loading" ? "loader cinematic" : "loader"}>
+            {(load?.cinematic || phase === "loading") && (
+              <>
+                <i className="cine-bar top" aria-hidden="true" />
+                <i className="cine-bar bottom" aria-hidden="true" />
+                <i className="cine-streaks" aria-hidden="true" />
+                <div className="cine-logo" aria-hidden="true">
+                  <b>APEX</b>
+                  <span>TRACK DAY</span>
+                </div>
+              </>
+            )}
             <div className="loader-card">
               <div className="eyebrow"><span className="eyebrow-line" /> PRÉPARATION DE LA SESSION</div>
               <h3>{load?.label ?? "CLUB CIRCUIT"}</h3>
