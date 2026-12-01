@@ -446,7 +446,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 1.34;
   const cvs = renderer.domElement;
   cvs.style.position = "absolute";
   cvs.style.inset = "0";
@@ -550,7 +550,9 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     sun.color.set(t.sun);
     sun.intensity = t.sunIntensity;
     hemi.color.set(t.hemiSky);
-    hemi.groundColor.set(t.hemiGround);
+    hemi.groundColor.set(t.hemiGround).lerp(new THREE.Color(0x8a9070), 0.35);
+    hemi.intensity = 1.55;
+    sun.intensity = t.sunIntensity * 1.12;
     cloudGroup.children.forEach((ch) => {
       const m = (ch as THREE.Sprite).material as THREE.SpriteMaterial;
       m.opacity = t.sunIntensity > 2 ? 0.35 + Math.random() * 0.25 : 0.5 + Math.random() * 0.3;

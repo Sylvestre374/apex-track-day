@@ -855,6 +855,16 @@ export default function App() {
               </div>
             </div>
 
+            {isTouch && (phase === "race" || phase === "countdown") && (
+              <button
+                className="pause-btn"
+                aria-label="Pause"
+                onPointerDown={(e) => { e.preventDefault(); game().pause(); }}
+              >
+                <i /><i />
+              </button>
+            )}
+
             {inRadar !== null && phase === "race" && (
               <div className="radar-zone"><span>⌖</span> RADAR {inRadar} KM/H</div>
             )}
