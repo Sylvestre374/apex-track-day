@@ -636,10 +636,9 @@ export default function App() {
                   <div className="series-lock">
                     <b>🔒</b>
                     <strong>{t("starsReq")}</strong>
-                    <span><Star on /> {totalStars} / {SERIES[seriesTab].stars}</span>
-                    {totalStars < SERIES[seriesTab].stars
-                      ? <em>{t("starsMissing", { n: SERIES[seriesTab].stars - totalStars })}</em>
-                      : <em>{t("needLevel")}</em>}
+                    <span className={`req ${totalStars >= SERIES[seriesTab].stars ? "ok" : "ko"}`}>{totalStars >= SERIES[seriesTab].stars ? "✔" : "✘"} <Star on /> {totalStars} / {SERIES[seriesTab].stars}</span>
+                    <span className={`req ${save.unlocked > SERIES[seriesTab].from ? "ok" : "ko"}`}>{save.unlocked > SERIES[seriesTab].from ? "✔" : "✘"} {t("needLevel")}</span>
+                    {totalStars < SERIES[seriesTab].stars && <em>{t("starsMissing", { n: SERIES[seriesTab].stars - totalStars })}</em>}
                     <small>{t("starRule")}<br />{t("starHelp")}</small>
                   </div>
                 )}

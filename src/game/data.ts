@@ -133,29 +133,33 @@ export interface TrackDef {
 }
 
 const DUSK: Theme = {
-  fog: 0x7d4f38, zenith: 0x182742, mid: 0x8a4f42, horizon: 0xe0834c,
-  sun: 0xffc07a, sunIntensity: 2.6, hemiSky: 0x7587a8, hemiGround: 0x3c4a2c, label: "CRÉPUSCULE",
+  fog: 0xb98a6a, zenith: 0x3c5f98, mid: 0xc9907a, horizon: 0xffc08a,
+  sun: 0xffd29a, sunIntensity: 3.0, hemiSky: 0xa9bce0, hemiGround: 0x6a7a4a, label: "CRÉPUSCULE",
 };
 const GOLDEN: Theme = {
-  fog: 0xb08048, zenith: 0x2c3a58, mid: 0xc08a4a, horizon: 0xf2c070,
-  sun: 0xffd894, sunIntensity: 3.0, hemiSky: 0x8a97b4, hemiGround: 0x4a5230, label: "HEURE DORÉE",
+  fog: 0xd2a870, zenith: 0x4a74b8, mid: 0xe0b078, horizon: 0xffdc98,
+  sun: 0xffe2a8, sunIntensity: 3.3, hemiSky: 0xb6c6e6, hemiGround: 0x7a8450, label: "HEURE DORÉE",
 };
 const OVERCAST: Theme = {
-  fog: 0x8a949a, zenith: 0x4a5560, mid: 0x7d8890, horizon: 0xaab4b8,
-  sun: 0xdfe6ea, sunIntensity: 1.5, hemiSky: 0x9aa4ae, hemiGround: 0x3c4a2c, label: "COUVERT",
+  fog: 0xb4c0c8, zenith: 0x7890a8, mid: 0xa8b8c4, horizon: 0xdbe6ea,
+  sun: 0xf0f4f6, sunIntensity: 2.1, hemiSky: 0xc4d0dc, hemiGround: 0x6a7a54, label: "COUVERT",
 };
 const BLUEHOUR: Theme = {
-  fog: 0x2c3a58, zenith: 0x0c1428, mid: 0x26365c, horizon: 0x4a5c8a,
-  sun: 0x9ab4e8, sunIntensity: 1.1, hemiSky: 0x4a5c8a, hemiGround: 0x2a3424, label: "HEURE BLEUE",
+  fog: 0x4d6590, zenith: 0x1c2c58, mid: 0x4660a0, horizon: 0x7e98cc,
+  sun: 0xb4c8f0, sunIntensity: 1.4, hemiSky: 0x8aa0d0, hemiGround: 0x4a5a44, label: "HEURE BLEUE",
 };
 const DAWN: Theme = {
-  fog: 0x9a6a6a, zenith: 0x2a2c4a, mid: 0xa06878, horizon: 0xe8a488,
-  sun: 0xffb894, sunIntensity: 2.2, hemiSky: 0x8a8aa8, hemiGround: 0x3c4a2c, label: "AURORE",
+  fog: 0xc89a92, zenith: 0x4a5a90, mid: 0xd09aa0, horizon: 0xffc8a8,
+  sun: 0xffcaa8, sunIntensity: 2.6, hemiSky: 0xb4b4d0, hemiGround: 0x6a7a54, label: "AURORE",
+};
+const DAY: Theme = {
+  fog: 0xbcd4ea, zenith: 0x2f78d0, mid: 0x8ec0ec, horizon: 0xe6f2fc,
+  sun: 0xfff4e0, sunIntensity: 3.2, hemiSky: 0xcfe0f5, hemiGround: 0x7b8a58, label: "JOUR",
 };
 
 export const TRACKS: TrackDef[] = [
   {
-    id: "club", name: "CLUB CIRCUIT", style: "CLASSIQUE", difficulty: 1, theme: DUSK, env: "city", scale: 1.65,
+    id: "club", name: "CLUB CIRCUIT", style: "CLASSIQUE", difficulty: 1, theme: DAY, env: "city", scale: 1.65,
     pts: [
       [-150, -70], [-30, -74], [70, -70], [135, -58], [170, -18], [160, 30],
       [118, 52], [78, 40], [58, 78], [96, 108], [84, 142], [40, 150],
@@ -244,10 +248,10 @@ export interface LevelDef {
 
 /* ---- circuits générés : courbe polaire (jamais auto-sécante) + épingles + tunnels + falaises ---- */
 
-const THEMES = { DUSK, GOLDEN, OVERCAST, BLUEHOUR, DAWN };
+const THEMES = { DUSK, GOLDEN, OVERCAST, BLUEHOUR, DAWN, DAY };
 const SERIES_THEMES: (keyof typeof THEMES)[][] = [
-  ["DUSK", "GOLDEN"], ["BLUEHOUR", "DUSK"], ["GOLDEN", "OVERCAST"], ["OVERCAST", "DAWN"], ["GOLDEN", "DAWN"],
-  ["DUSK", "OVERCAST"], ["BLUEHOUR", "BLUEHOUR"], ["DAWN", "OVERCAST"], ["GOLDEN", "BLUEHOUR"], ["BLUEHOUR", "GOLDEN", "DAWN"],
+  ["DAY", "GOLDEN"], ["BLUEHOUR", "DAY"], ["DAY", "OVERCAST"], ["OVERCAST", "DAWN"], ["GOLDEN", "DAWN"],
+  ["DAY", "DUSK"], ["BLUEHOUR", "BLUEHOUR"], ["DAWN", "OVERCAST"], ["GOLDEN", "BLUEHOUR"], ["BLUEHOUR", "GOLDEN", "DAWN"],
 ];
 const NAMES: Record<Env, string[]> = {
   city: ["PORT-NEUF", "GARE NORD", "QUAI SUD", "ARSENAL", "TOUR ÉCLAIR", "MÉTROPOLE", "VIADUC", "PLACE ROUGE", "BOURSE", "DOCKS"],
@@ -566,7 +570,7 @@ export const RIVALS: RivalDef[] = [
   { name: "J. KOWALSKI", css: "#38d0c0", color: 0x38d0c0, mult: 0.95 },
 ];
 
-export const RIVAL_STYLES = ["coupe65", "drift80", "gt", "jdm", "proto", "drift80", "jdm"] as const;
+export const RIVAL_STYLES = ["coupe65", "drift80", "gt", "jdm", "classic", "hyper", "wedge", "proto"] as const;
 
 export const RIVAL_NAMES = RIVALS.map((r) => r.name);
 export const RIVAL_CSS = RIVALS.map((r) => r.css);

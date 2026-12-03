@@ -30,7 +30,7 @@ const fr: Dict = {
   tFinish: "Bravo ! Voici ton classement. Touche SUIVANT pour revenir à l'accueil.", tOther: "Des contrôles différents sont disponibles dans les réglages.", tHold: "Maintiens",
   gyroTest: "Test du gyroscope", gyroOk: "Capteur actif — incline pour voir la barre bouger", gyroNone: "Aucun capteur détecté. Utilise les boutons ou le mode AUTO.", gyroAsk: "Autoriser le capteur", gyroCalib: "RECALIBRER",
   gyroFallback: "Gyroscope indisponible : boutons activés", rotate: "TOURNEZ L'APPAREIL", landscape: "MODE PAYSAGE REQUIS", install: "INSTALLER L'APPLICATION",
-  repairQ: "ÉTAT", needLevel: "Termine le niveau précédent", tapStart: "TOUCHE POUR COMMENCER", locked2: "Verrouillée",
+  repairQ: "ÉTAT", needLevel: "Terminer la course précédente (podium)", tapStart: "TOUCHE POUR COMMENCER", locked2: "Verrouillée",
 };
 
 const en: Dict = {
