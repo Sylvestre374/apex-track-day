@@ -32,6 +32,8 @@ export interface FrameData {
   nitro: number; // réserve 0..1
   nitroActive: boolean;
   damage: number; // 0..100
+  turn: { dir: number; dist: number; sharp: boolean }; // prochain virage : dir -1 gauche / 1 droite / 0 aucun
+  ahead: number[]; // route devant (x,y alternés, repère de la voiture, en mètres)
 }
 
 export interface Standing {
@@ -79,9 +81,12 @@ export interface GameAPI {
   setSound(on: boolean): void;
   setMusic(on: boolean): void;
     setVolume(v: number): void;
+    setMusicLevel(v: number): void;
     input(name: "up" | "down" | "left" | "right" | "hand" | "nitro", on: boolean): void;
     setSteer(v: number | null): void;
     setMobile(on: boolean): void;
+    setOptions(o: { camera?: "behind" | "up"; quality?: "medium" | "high"; autoSteer?: boolean }): void;
+    showroom(car: CarDef): void;
     dispose(): void;
 }
 
@@ -1302,6 +1307,49 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       g.add(sign, post, cam, camPost);
     });
 
+    /* chevrons bleus posés sur la route avant chaque virage (comme les jeux d'arcade) */
+    {
+      const absK2 = kappa.map(Math.abs);
+      const shape = new THREE.Shape();
+      shape.moveTo(0.9, 0); shape.lineTo(-0.05, 1.05); shape.lineTo(-0.75, 1.05); shape.lineTo(0.15, 0);
+      shape.lineTo(-0.75, -1.05); shape.lineTo(-0.05, -1.05); shape.closePath();
+      const cgeo = new THREE.ShapeGeometry(shape);
+      cgeo.rotateX(-Math.PI / 2);
+      const cmat = new THREE.MeshBasicMaterial({
+        color: 0x39d6ff, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      });
+      const ROWS = 3, PER = 5;
+      const chev = new THREE.InstancedMesh(cgeo, cmat, cornerIdx.length * ROWS * PER);
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const one = new THREE.Vector3(1, 1, 1);
+      let c = 0;
+      for (const ci of cornerIdx) {
+        let e = ci;
+        let guard = 0;
+        while (absK2[(e - 1 + N) % N] > 0.004 && guard++ < 70) e = (e - 1 + N) % N;
+        const dirSign = kappa[ci] > 0 ? 1 : -1;
+        for (let r = 0; r < ROWS; r++) {
+          const ix = (e - 10 - r * 9 + N * 2) % N;
+          const nrm = normals[ix];
+          const dx = nrm.x * dirSign, dz = nrm.z * dirSign;
+          q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-dz, dx));
+          for (let p = 0; p < PER; p++) {
+            const off = (p - (PER - 1) / 2) * 3.1;
+            const pos = samples[ix].clone().addScaledVector(nrm, off);
+            pos.y = 0.09;
+            m.compose(pos, q, one);
+            chev.setMatrixAt(c++, m);
+          }
+        }
+      }
+      chev.count = c;
+      chev.instanceMatrix.needsUpdate = true;
+      chev.frustumCulled = false;
+      g.add(chev);
+    }
+
     scene.add(g);
     world = g;
 
@@ -1914,6 +1962,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   let nitroActive = false;
   let steerOverride: number | null = null; // pilotage analogique (gyroscope mobile)
   let autoThrottle = false; // accélération automatique (mobile)
+  let autoSteer = false; // direction automatique (mode « Auto »)
+  let camMode: "behind" | "up" = "behind";
+  let quality: "medium" | "high" = "high";
+  let showroomDef: CarDef | null = null;
 
   function onKeyDown(e: KeyboardEvent): void {
     switch (e.code) {
@@ -2319,7 +2371,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   /*  ÉTATS                                                               */
   /* ------------------------------------------------------------------ */
 
-  type Mode = "attract" | "guide" | "countdown" | "race" | "finished";
+  type Mode = "attract" | "guide" | "showroom" | "countdown" | "race" | "finished";
   let mode: Mode = "attract";
   let paused = false;
   let raceT = 0;
@@ -2440,6 +2492,17 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       camera.updateProjectionMatrix();
       return;
     }
+    if (mode === "showroom") {
+      const a = t * 0.32 + 0.9;
+      const c = player.pos;
+      const desired = new THREE.Vector3(c.x + Math.cos(a) * 7.4, 2.1 + Math.sin(t * 0.5) * 0.25, c.z + Math.sin(a) * 7.4);
+      camPos.lerp(desired, 1 - Math.exp(-5 * dt));
+      camera.position.copy(camPos);
+      camera.lookAt(c.x, 0.75, c.z);
+      camera.fov = lerp(camera.fov, 40, dt * 3);
+      camera.updateProjectionMatrix();
+      return;
+    }
     if (mode === "guide") {
       flyT = (flyT + dt * 0.016) % 1;
       const p = T.curve.getPointAt(flyT);
@@ -2458,10 +2521,12 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const fx = Math.sin(car.heading);
     const fz = Math.cos(car.heading);
     const stretch = Math.abs(car.speed) * 0.045;
+    const back = camMode === "up" ? 13.5 : 9.6;
+    const high = camMode === "up" ? 9.2 : 3.7;
     const desired = new THREE.Vector3(
-      car.pos.x - fx * (9.6 + stretch),
-      3.7 + Math.abs(car.speed) * 0.012,
-      car.pos.z - fz * (9.6 + stretch)
+      car.pos.x - fx * (back + stretch),
+      high + Math.abs(car.speed) * 0.012,
+      car.pos.z - fz * (back + stretch)
     );
     camPos.lerp(desired, 1 - Math.exp(-6.5 * dt));
     camera.position.set(
@@ -2469,7 +2534,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       camPos.y + (Math.random() - 0.5) * shake * 0.4,
       camPos.z + (Math.random() - 0.5) * shake * 0.3
     );
-    camera.lookAt(car.pos.x + fx * 6, 1.2, car.pos.z + fz * 6);
+    camera.lookAt(car.pos.x + fx * (camMode === "up" ? 9 : 6), 1.2, car.pos.z + fz * (camMode === "up" ? 9 : 6));
     camera.rotateZ(car.drift * 0.12);
     camera.fov = lerp(camera.fov, 62 + Math.abs(car.speed) * 0.16, 1 - Math.exp(-4 * dt));
     camera.updateProjectionMatrix();
@@ -2517,14 +2582,23 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
             const locked = mode === "countdown" || (mode === "finished" && car.finished);
             inp = locked
               ? { throttle: 0, brake: mode === "finished" ? 0.4 : 1, steer: 0, handbrake: false, reverse: false, nitro: false }
-              : {
-                  throttle: keys.up || autoThrottle ? 1 : 0,
-                  brake: keys.down ? 1 : 0,
-                  steer: steerOverride !== null ? steerOverride : (keys.left ? -1 : 0) + (keys.right ? 1 : 0),
-                  handbrake: keys.hand,
-                  reverse: keys.down && !autoThrottle,
-                  nitro: keys.nitro,
-                };
+              : (() => {
+                  const base: Inputs = {
+                    throttle: keys.up || autoThrottle ? 1 : 0,
+                    brake: keys.down ? 1 : 0,
+                    steer: steerOverride !== null ? steerOverride : (keys.left ? -1 : 0) + (keys.right ? 1 : 0),
+                    handbrake: keys.hand,
+                    reverse: keys.down && !autoThrottle,
+                    nitro: keys.nitro,
+                  };
+                  if (autoSteer && mode === "race") {
+                    const ai = aiInputs(car, raceT, dt);
+                    base.steer = ai.steer;
+                    base.brake = Math.max(base.brake, ai.brake * 0.85);
+                    base.reverse = false;
+                  }
+                  return base;
+                })();
           } else {
             inp = mode === "countdown"
               ? { throttle: 0, brake: 1, steer: 0, handbrake: false, reverse: false, nitro: false }
@@ -2629,7 +2703,24 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         c.mapX = clamp(span ? span.x(c.pos.x, c.pos.z) : 50, 4, 96);
         c.mapY = clamp(span ? span.y(c.pos.x, c.pos.z) : 33, 4, 62);
       }
+      let turnDir = 0, turnDist = 0, turnSharp = false;
+      const ahead: number[] = [];
+      if (T) {
+        const ds = T.trackLen / N;
+        for (let o = 2; o < 130; o += 2) {
+          const k = T.kappa[(player.idx + o) % N];
+          if (Math.abs(k) > 0.0075) { turnDir = k > 0 ? 1 : -1; turnDist = o * ds; turnSharp = Math.abs(k) > 0.014; break; }
+        }
+        const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
+        for (let o = 0; o <= 150; o += 10) {
+          const sp = T.samples[(player.idx + o) % N];
+          const rx = sp.x - player.pos.x, rz = sp.z - player.pos.z;
+          ahead.push(rz * fx - rx * fz, rx * fx + rz * fz);
+        }
+      }
       cb.onFrame({
+        turn: { dir: turnDir, dist: turnDist, sharp: turnSharp },
+        ahead,
         speedKmh: kmh,
         gear: gr.g,
         rpm: mode === "attract" ? 0.05 : gr.rpm,
@@ -2698,6 +2789,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       mode = "attract";
       paused = false;
       resultsSent = false;
+      showroomDef = null;
       audio.setPattern(level.index);
       T = buildWorld(level.track);
       setupMapSpan();
@@ -2714,6 +2806,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       resultsSent = false;
       wrongWaySent = false;
       cb.onWrongWay(false);
+      cars.forEach((c) => { c.group.visible = true; });
       resetToGrid();
       mode = "countdown";
       paused = false;
@@ -2725,6 +2818,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     },
     openGuide(): void {
       audio.ensure();
+      cars.forEach((c) => { c.group.visible = true; });
       mode = "guide";
       flyT = T ? T.startIdx / N : 0;
       cb.onSession("RECONNAISSANCE");
@@ -2741,6 +2835,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       paused = false;
       cb.onPauseChange(false);
       mode = "attract";
+      cars.forEach((c) => { c.group.visible = true; });
+      showroomDef = null;
       resetToGrid();
       cb.onWrongWay(false);
       wrongWaySent = false;
@@ -2749,6 +2845,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     setSound(on: boolean): void { audio.setEnabled(on); },
     setMusic(on: boolean): void { audio.setMusic(on); },
     setVolume(v: number): void { audio.setMasterVolume(v); },
+    setMusicLevel(v: number): void { audio.setMusicLevel(v); },
     input(name: "up" | "down" | "left" | "right" | "hand" | "nitro", on: boolean): void {
       keys[name] = on;
     },
@@ -2758,6 +2855,42 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     setMobile(on: boolean): void {
       autoThrottle = on;
       if (!on) steerOverride = null;
+    },
+    setOptions(o: { camera?: "behind" | "up"; quality?: "medium" | "high"; autoSteer?: boolean }): void {
+      if (o.camera) camMode = o.camera;
+      if (typeof o.autoSteer === "boolean") autoSteer = o.autoSteer;
+      if (o.quality && o.quality !== quality) {
+        quality = o.quality;
+        const med = quality === "medium";
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, med ? 1.25 : 2));
+        bloom.enabled = !med;
+        const sz = med ? 1024 : 2048;
+        sun.shadow.mapSize.set(sz, sz);
+        sun.shadow.map?.dispose();
+        (sun.shadow as unknown as { map: unknown }).map = null;
+        resize();
+      }
+    },
+    showroom(def: CarDef): void {
+      if (!player || !T) return;
+      audio.ensure();
+      if (showroomDef?.id !== def.id || !player.group.visible) {
+        scene.remove(player.group);
+        player.group.traverse((ob) => {
+          const mesh = ob as THREE.Mesh;
+          if (mesh.geometry) mesh.geometry.dispose();
+          const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
+          if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+          else if (mat) mat.dispose();
+        });
+        const built = buildCarMesh({ style: def.style, paint: def.paint, stripe: def.stripe, number: def.number, css: def.paintCss }, true);
+        scene.add(built.group);
+        Object.assign(player, built);
+        showroomDef = def;
+      }
+      mode = "showroom";
+      cars.forEach((c) => { c.group.visible = c.isPlayer; });
+      cb.onSession("SALLE D'EXPOSITION");
     },
     dispose(): void {
       disposed = true;

@@ -90,3 +90,13 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **HUD mobile épuré** : cartes translucides et compactes, vitesse centrée, radar réduit, boutons plus petits et transparents pour garder l'écran dégagé.
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
+
+## v1.4 — nouvelle interface
+- **Accueil showroom** : la voiture tourne en 3D, onglets de classe D/C/B/A/S, barres de stats, flèches précédent/suivant, achat/choix/réparation, bouton CARRIÈRE, duel en ligne verrouillé.
+- **Carrière dans sa propre fenêtre** : 5 séries (Amateur, Urbain, Club, Championnat, Maîtres) avec onglets, tuiles, étoiles requises pour entrer ; fenêtre de détail de course (récompenses 3e/2e/1er, meilleur temps, tracé, voiture + score, bouton COURSE).
+- **Chargement de course** avec tableau des adversaires, tracé et astuces ; **classement** final avec bouton SUIVANT.
+- **Récompense quotidienne** (7 jours), **réglages** complets (musique/sons séparés, flou de vitesse, caméra derrière/dessus, qualité, pilotage boutons/auto/inclinaison, langue FR/EN/ES/PT, code promo, version).
+- **Tutoriel de première ouverture** : coach, choix du mode de pilotage, main qui guide CARRIÈRE → première tuile → COURSE, pauses pédagogiques en course (virage, glisse avec FREIN, nitro), classement, SUIVANT, bouton PASSER.
+- **Nouveau HUD** : pause, position/tour, tracé de la route devant, panneau de virage, vitesse + temps, état de la voiture, nitro, lignes de vitesse.
+- **Gyroscope** : trois sources de capteur (devicemotion, deviceorientation, Accelerometer), test en direct dans les réglages, bouton d'inversion, repli automatique sur les boutons avec message.
+- Mode de pilotage **AUTO**, chevrons bleus avant les virages, volume musique indépendant.

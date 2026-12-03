@@ -297,7 +297,17 @@ export const RADAR_FINE = 150;
 
 /* ------------------------------ sauvegarde ------------------------------ */
 
-export type TouchMode = "buttons" | "stick" | "gyro";
+export type TouchMode = "buttons" | "auto" | "gyro";
+export type Lang = "fr" | "en" | "es" | "pt";
+
+export interface Settings {
+  music: number; // 0..1
+  sound: number; // 0..1
+  blur: boolean;
+  camera: "behind" | "up";
+  quality: "medium" | "high";
+  lang: Lang;
+}
 
 export interface SaveData {
   credits: number;
@@ -309,6 +319,10 @@ export interface SaveData {
   touchMode: TouchMode;
   tutorialDone: boolean;
   damage: Record<string, number>; // état 0..100 par voiture
+  settings: Settings;
+  daily: { last: string; streak: number }; // dernier jour réclamé (AAAA-MM-JJ) et série en cours
+  redeemed: string[];
+  bestMs: number[]; // meilleur temps total par niveau (0 = aucun)
 }
 
 export function repairCost(damage: number): number {
@@ -328,6 +342,10 @@ export function defaultSave(): SaveData {
     touchMode: "gyro",
     tutorialDone: false,
     damage: {},
+    settings: { music: 0.8, sound: 0.9, blur: true, camera: "behind", quality: "high", lang: "fr" },
+    daily: { last: "", streak: 0 },
+    redeemed: [],
+    bestMs: Array(TOTAL_LEVELS).fill(0),
   };
 }
 
@@ -345,9 +363,13 @@ export function loadSave(): SaveData {
       unlocked: typeof d.unlocked === "number" ? Math.min(TOTAL_LEVELS, Math.max(1, d.unlocked)) : 1,
       owned: Array.isArray(d.owned) && d.owned.length ? d.owned : ["gt65"],
       selected: typeof d.selected === "string" ? d.selected : "gt65",
-      touchMode: tm === "stick" || tm === "gyro" || tm === "buttons" ? tm : "buttons",
-      tutorialDone: d.tutorialDone === true,
+      touchMode: tm === "gyro" || tm === "auto" ? tm : tm === "buttons" || (tm as unknown as string) === "stick" ? "buttons" : base.touchMode,
+      tutorialDone: (d as { tutorialV2?: boolean }).tutorialV2 === true, /* le nouveau tutoriel se rejoue une fois */
       damage: d.damage && typeof d.damage === "object" ? (d.damage as Record<string, number>) : {},
+      settings: { ...base.settings, ...(d.settings ?? {}) },
+      daily: d.daily && typeof d.daily.last === "string" ? { last: d.daily.last, streak: Number(d.daily.streak) || 0 } : base.daily,
+      redeemed: Array.isArray(d.redeemed) ? d.redeemed.filter((x) => typeof x === "string") : [],
+      bestMs: Array.isArray(d.bestMs) && d.bestMs.length === TOTAL_LEVELS ? d.bestMs : base.bestMs,
     };
   } catch {
     return defaultSave();
@@ -356,7 +378,7 @@ export function loadSave(): SaveData {
 
 export function persistSave(s: SaveData): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    localStorage.setItem(KEY, JSON.stringify({ ...s, tutorialV2: s.tutorialDone }));
   } catch {
     /* stockage indisponible : on continue en mémoire */
   }
@@ -365,3 +387,69 @@ export function persistSave(s: SaveData): void {
 export function carById(id: string): CarDef {
   return CARS.find((c) => c.id === id) ?? CARS[0];
 }
+
+
+/* ------------------------------ séries de carrière ------------------------------ */
+
+export interface SeriesDef {
+  id: string;
+  from: number; // premier niveau (0-based)
+  to: number; // dernier niveau inclus
+  stars: number; // étoiles requises pour entrer
+}
+
+export const SERIES: SeriesDef[] = [
+  { id: "amateur", from: 0, to: 7, stars: 0 },
+  { id: "urban", from: 8, to: 15, stars: 10 },
+  { id: "club", from: 16, to: 23, stars: 24 },
+  { id: "champ", from: 24, to: 31, stars: 42 },
+  { id: "master", from: 32, to: 39, stars: 62 },
+];
+
+export function seriesOfLevel(level: number): number {
+  return Math.max(0, SERIES.findIndex((s) => level >= s.from && level <= s.to));
+}
+
+export function seriesOpen(si: number, totalStars: number, unlocked: number): boolean {
+  const s = SERIES[si];
+  return totalStars >= s.stars && unlocked > s.from;
+}
+
+/* ------------------------------ classes de voitures (D C B A S) ------------------------------ */
+
+export const CLASS_LETTERS = ["D", "C", "B", "A", "S"] as const;
+
+export function carScore(c: CarDef): number {
+  return Math.round((c.topSpeed - 60) * 6 + (c.accel - 0.9) * 220 + (c.grip - 0.9) * 260);
+}
+
+export function carClass(c: CarDef): number {
+  const sc = CARS.map(carScore);
+  const lo = Math.min(...sc);
+  const hi = Math.max(...sc);
+  return Math.min(4, Math.floor(((carScore(c) - lo) / (hi - lo + 1e-6)) * 5));
+}
+
+/* récompenses affichées avant la course */
+export function rewardFor(pos: 1 | 2 | 3, level: number): number {
+  return payoutFor(pos, level) + starsForPosition(pos) * 40;
+}
+
+export const DAILY_REWARDS = [300, 500, 800, 1200, 1800, 2500, 5000];
+
+export function todayKey(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function dailyState(daily: { last: string; streak: number }): { claimable: boolean; day: number; streak: number } {
+  const today = todayKey();
+  if (daily.last === today) return { claimable: false, day: Math.max(0, daily.streak - 1) % 7, streak: daily.streak };
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  const yk = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, "0")}-${String(y.getDate()).padStart(2, "0")}`;
+  const streak = daily.last === yk ? daily.streak : 0;
+  return { claimable: true, day: streak % 7, streak };
+}
+
+export const REDEEM_CODES: Record<string, number> = { APEX2026: 2000, DRIFT: 1000, TAKUMI: 1500, SAKURA: 1500 };

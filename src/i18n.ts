@@ -1,0 +1,97 @@
+import type { Lang } from "./game/data";
+
+export const LANGS: { id: Lang; label: string }[] = [
+  { id: "fr", label: "Français" },
+  { id: "en", label: "English" },
+  { id: "es", label: "Español" },
+  { id: "pt", label: "Português" },
+];
+
+type Dict = Record<string, string>;
+
+const fr: Dict = {
+  career: "CARRIÈRE", pvp: "DUEL EN LIGNE", pvpLocked: "Bientôt disponible", garage: "GARAGE",
+  settings: "RÉGLAGES", daily: "RÉCOMPENSE DU JOUR", repair: "RÉPARER", select: "CHOISIR", selected: "CHOISIE",
+  buy: "ACHETER", locked: "VERROUILLÉE", unlockAt: "Niveau {n} requis", speed: "VITESSE", accel: "ACCÉL.", grip: "ADHÉRENCE",
+  score: "SCORE", back: "RETOUR", classic: "CLASSIQUE", racing: "COURSE", best: "MEILLEUR TEMPS", rewards: "RÉCOMPENSES",
+  starsReq: "ÉTOILES REQUISES", series_amateur: "AMATEUR", series_urban: "URBAIN", series_club: "CLUB", series_champ: "CHAMPIONNAT", series_master: "MAÎTRES",
+  level: "NIVEAU", laps: "TOURS", opponents: "ADVERSAIRES", pilot: "PILOTE", car: "VOITURE", loading: "CHARGEMENT", tip: "ASTUCE",
+  music: "MUSIQUE", sound: "SONS", blur: "FLOU DE VITESSE", camera: "CAMÉRA", camBehind: "DERRIÈRE", camUp: "DESSUS", quality: "QUALITÉ", qMed: "MOYENNE", qHigh: "HAUTE",
+  operate: "PILOTAGE", opButton: "BOUTONS", opAuto: "AUTO", opTilt: "INCLINAISON", language: "LANGUE", redeem: "CODE PROMO", redeemPh: "Saisir le code", redeemGo: "OBTENIR", redeemOk: "+{n} ₵ ajoutés !", redeemBad: "Code invalide", redeemUsed: "Code déjà utilisé",
+  version: "VERSION", on: "OUI", off: "NON", close: "FERMER", next: "SUIVANT", skip: "PASSER", claim: "RÉCUPÉRER", claimed: "RÉCUPÉRÉ", day: "JOUR", comeBack: "Revenez demain pour la suite !",
+  position: "POSITION", time: "TEMPS", totalTime: "TEMPS TOTAL", bestLap: "MEILLEUR TOUR", gains: "GAINS", fines: "RADARS", damage: "DÉGÂTS", standings: "CLASSEMENT",
+  replay: "REJOUER", home: "ACCUEIL", nextLevel: "COURSE SUIVANTE", victory: "VICTOIRE", podium: "PODIUM", top3: "TOP 3", outside: "HORS DU PODIUM", unlockedNext: "COURSE SUIVANTE DÉBLOQUÉE", top3Req: "TOP 3 REQUIS POUR AVANCER",
+  pause: "PAUSE", resume: "REPRENDRE", restart: "RECOMMENCER", brake: "FREIN", nitro: "NITRO", lap: "TOUR", lastLap: "DERNIER TOUR", wrongWay: "MAUVAIS SENS — DEMI-TOUR", radarFlash: "FLASH RADAR", fine: "AMENDE",
+  tHello: "Salut pilote ! Je suis Kaori, ton coach. Je vais te montrer comment piloter.", tChoose: "Choisis ton mode de pilotage. Tu pourras le changer plus tard dans les réglages.",
+  tTilt: "INCLINAISON", tTiltD: "Incline le téléphone pour tourner", tButton: "BOUTONS", tButtonD: "Touche les flèches à l'écran", tAuto: "AUTO", tAutoD: "La voiture tourne toute seule",
+  tCareer: "Touche CARRIÈRE pour voir les courses.", tTile: "Choisis ta première course.", tRace: "Touche COURSE pour partir !", tCurve: "Un virage arrive ! Relâche l'accélérateur et tourne.",
+  tDrift: "Dans un virage serré, maintiens FREIN pour glisser.", tNitro: "Touche NITRO pour un coup d'accélérateur !", tKeys: "Au clavier : W/S gaz et frein, A/D tourner, ESPACE frein à main, MAJ nitro.",
+  tFinish: "Bravo ! Voici ton classement. Touche SUIVANT pour revenir à l'accueil.", tOther: "Des contrôles différents sont disponibles dans les réglages.", tHold: "Maintiens",
+  gyroTest: "Test du gyroscope", gyroOk: "Capteur actif — incline pour voir la barre bouger", gyroNone: "Aucun capteur détecté. Utilise les boutons ou le mode AUTO.", gyroAsk: "Autoriser le capteur", gyroCalib: "RECALIBRER",
+  gyroFallback: "Gyroscope indisponible : boutons activés", rotate: "TOURNEZ L'APPAREIL", landscape: "MODE PAYSAGE REQUIS", install: "INSTALLER L'APPLICATION",
+  repairQ: "ÉTAT", needLevel: "Termine le niveau précédent", tapStart: "TOUCHE POUR COMMENCER", locked2: "Verrouillée",
+};
+
+const en: Dict = {
+  ...fr,
+  career: "CAREER", pvp: "ONLINE DUEL", pvpLocked: "Coming soon", garage: "GARAGE", settings: "SETTINGS", daily: "DAILY REWARD", repair: "REPAIR", select: "SELECT", selected: "SELECTED",
+  buy: "BUY", locked: "LOCKED", unlockAt: "Level {n} required", speed: "SPEED", accel: "ACCEL.", grip: "GRIP", back: "BACK", classic: "CLASSIC", racing: "RACE", best: "BEST TIME", rewards: "REWARDS",
+  starsReq: "STARS REQUIRED", series_amateur: "AMATEUR", series_urban: "URBAN", series_club: "CLUB", series_champ: "CHAMPIONSHIP", series_master: "MASTERS",
+  level: "LEVEL", laps: "LAPS", opponents: "OPPONENTS", pilot: "DRIVER", car: "CAR", loading: "LOADING", tip: "TIP", music: "MUSIC", sound: "SOUND", blur: "SPEED BLUR", camera: "CAMERA", camBehind: "BEHIND", camUp: "TOP",
+  quality: "QUALITY", qMed: "MEDIUM", qHigh: "HIGH", operate: "OPERATE", opButton: "BUTTONS", opAuto: "AUTO", opTilt: "TILT", language: "LANGUAGE", redeem: "REDEEM CODE", redeemPh: "Enter code", redeemGo: "GET BONUS",
+  redeemOk: "+{n} ₵ added!", redeemBad: "Invalid code", redeemUsed: "Code already used", version: "VERSION", on: "ON", off: "OFF", close: "CLOSE", next: "NEXT", skip: "SKIP", claim: "CLAIM", claimed: "CLAIMED", day: "DAY",
+  comeBack: "Come back tomorrow for the next one!", position: "POSITION", time: "TIME", totalTime: "TOTAL TIME", bestLap: "BEST LAP", gains: "EARNINGS", fines: "SPEED CAMERAS", damage: "DAMAGE", standings: "RANKING",
+  replay: "RETRY", home: "HOME", nextLevel: "NEXT RACE", victory: "VICTORY", podium: "PODIUM", top3: "TOP 3", outside: "OFF THE PODIUM", unlockedNext: "NEXT RACE UNLOCKED", top3Req: "TOP 3 NEEDED TO ADVANCE",
+  pause: "PAUSE", resume: "RESUME", restart: "RESTART", brake: "BRAKE", lap: "LAP", lastLap: "FINAL LAP", wrongWay: "WRONG WAY — TURN AROUND", radarFlash: "SPEED CAMERA", fine: "FINE",
+  tHello: "Hey driver! I'm Kaori, your coach. Let me show you how to drive.", tChoose: "Pick your driving mode. You can change it later in settings.",
+  tTilt: "TILT", tTiltD: "Tilt the phone to steer", tButton: "BUTTONS", tButtonD: "Tap the on-screen arrows", tAuto: "AUTO", tAutoD: "The car steers itself",
+  tCareer: "Tap CAREER to see the races.", tTile: "Pick your first race.", tRace: "Tap RACE to go!", tCurve: "A corner is coming! Lift off and turn.", tDrift: "In a tight corner, hold BRAKE to drift.",
+  tNitro: "Tap NITRO for a boost!", tKeys: "Keyboard: W/S throttle and brake, A/D steer, SPACE handbrake, SHIFT nitro.", tFinish: "Well done! Here is your ranking. Tap NEXT to go home.",
+  tOther: "Different controls are available in settings.", tHold: "Hold", gyroTest: "Gyroscope test", gyroOk: "Sensor active — tilt to move the bar", gyroNone: "No sensor detected. Use buttons or AUTO.",
+  gyroAsk: "Allow sensor", gyroCalib: "RECALIBRATE", gyroFallback: "Gyroscope unavailable: buttons enabled", rotate: "ROTATE YOUR DEVICE", landscape: "LANDSCAPE MODE REQUIRED", install: "INSTALL THE APP",
+  repairQ: "CONDITION", needLevel: "Finish the previous race", tapStart: "TAP TO START", locked2: "Locked", score: "SCORE",
+};
+
+const es: Dict = {
+  ...en,
+  career: "CARRERA", pvp: "DUELO ONLINE", pvpLocked: "Próximamente", garage: "GARAJE", settings: "AJUSTES", daily: "RECOMPENSA DIARIA", repair: "REPARAR", select: "ELEGIR", selected: "ELEGIDO",
+  buy: "COMPRAR", locked: "BLOQUEADO", unlockAt: "Nivel {n} requerido", speed: "VELOCIDAD", accel: "ACELER.", grip: "AGARRE", back: "VOLVER", classic: "CLÁSICA", racing: "CARRERA", best: "MEJOR TIEMPO", rewards: "RECOMPENSAS",
+  starsReq: "ESTRELLAS NECESARIAS", series_amateur: "AFICIONADO", series_urban: "URBANO", series_club: "CLUB", series_champ: "CAMPEONATO", series_master: "MAESTROS",
+  level: "NIVEL", laps: "VUELTAS", opponents: "RIVALES", pilot: "PILOTO", car: "COCHE", loading: "CARGANDO", tip: "CONSEJO", music: "MÚSICA", sound: "SONIDO", blur: "DESENFOQUE", camera: "CÁMARA", camBehind: "DETRÁS", camUp: "ARRIBA",
+  quality: "CALIDAD", qMed: "MEDIA", qHigh: "ALTA", operate: "CONTROL", opButton: "BOTONES", opAuto: "AUTO", opTilt: "INCLINAR", language: "IDIOMA", redeem: "CÓDIGO", redeemPh: "Introduce el código", redeemGo: "OBTENER",
+  redeemOk: "¡+{n} ₵ añadidos!", redeemBad: "Código no válido", redeemUsed: "Código ya usado", version: "VERSIÓN", on: "SÍ", off: "NO", close: "CERRAR", next: "SIGUIENTE", skip: "OMITIR", claim: "RECOGER", claimed: "RECOGIDO", day: "DÍA",
+  comeBack: "¡Vuelve mañana!", position: "POSICIÓN", time: "TIEMPO", totalTime: "TIEMPO TOTAL", bestLap: "MEJOR VUELTA", gains: "GANANCIAS", fines: "RADARES", damage: "DAÑOS", standings: "CLASIFICACIÓN",
+  replay: "REPETIR", home: "INICIO", nextLevel: "SIGUIENTE CARRERA", victory: "VICTORIA", podium: "PODIO", top3: "TOP 3", outside: "FUERA DEL PODIO", unlockedNext: "SIGUIENTE CARRERA DESBLOQUEADA", top3Req: "TOP 3 PARA AVANZAR",
+  pause: "PAUSA", resume: "REANUDAR", restart: "REINICIAR", brake: "FRENO", lap: "VUELTA", lastLap: "ÚLTIMA VUELTA", wrongWay: "SENTIDO CONTRARIO", radarFlash: "RADAR", fine: "MULTA",
+  tHello: "¡Hola piloto! Soy Kaori, tu entrenadora. Te enseño a conducir.", tChoose: "Elige tu modo de control. Podrás cambiarlo en ajustes.", tTilt: "INCLINAR", tTiltD: "Inclina el móvil para girar",
+  tButton: "BOTONES", tButtonD: "Toca las flechas", tAuto: "AUTO", tAutoD: "El coche gira solo", tCareer: "Toca CARRERA para ver las carreras.", tTile: "Elige tu primera carrera.", tRace: "¡Toca CARRERA para salir!",
+  tCurve: "¡Viene una curva! Suelta el acelerador y gira.", tDrift: "En curva cerrada, mantén FRENO para derrapar.", tNitro: "¡Toca NITRO para acelerar!", tFinish: "¡Bien hecho! Toca SIGUIENTE para volver al inicio.",
+  tOther: "Hay otros controles en ajustes.", tHold: "Mantén", gyroTest: "Prueba del giroscopio", gyroOk: "Sensor activo — inclina para mover la barra", gyroNone: "Sin sensor. Usa botones o AUTO.", gyroAsk: "Permitir sensor",
+  gyroCalib: "RECALIBRAR", gyroFallback: "Giroscopio no disponible: botones activados", rotate: "GIRA EL DISPOSITIVO", landscape: "MODO HORIZONTAL", install: "INSTALAR LA APP", repairQ: "ESTADO", tapStart: "TOCA PARA EMPEZAR", score: "PUNTOS",
+};
+
+const pt: Dict = {
+  ...en,
+  career: "CARREIRA", pvp: "DUELO ONLINE", pvpLocked: "Em breve", garage: "GARAGEM", settings: "AJUSTES", daily: "RECOMPENSA DIÁRIA", repair: "REPARAR", select: "ESCOLHER", selected: "ESCOLHIDO",
+  buy: "COMPRAR", locked: "BLOQUEADO", unlockAt: "Nível {n} necessário", speed: "VELOCIDADE", accel: "ACELER.", grip: "ADERÊNCIA", back: "VOLTAR", classic: "CLÁSSICA", racing: "CORRIDA", best: "MELHOR TEMPO", rewards: "RECOMPENSAS",
+  starsReq: "ESTRELAS NECESSÁRIAS", series_amateur: "AMADOR", series_urban: "URBANO", series_club: "CLUBE", series_champ: "CAMPEONATO", series_master: "MESTRES",
+  level: "NÍVEL", laps: "VOLTAS", opponents: "ADVERSÁRIOS", pilot: "PILOTO", car: "CARRO", loading: "CARREGANDO", tip: "DICA", music: "MÚSICA", sound: "SONS", blur: "DESFOQUE", camera: "CÂMERA", camBehind: "ATRÁS", camUp: "ACIMA",
+  quality: "QUALIDADE", qMed: "MÉDIA", qHigh: "ALTA", operate: "CONTROLE", opButton: "BOTÕES", opAuto: "AUTO", opTilt: "INCLINAR", language: "IDIOMA", redeem: "CÓDIGO", redeemPh: "Digite o código", redeemGo: "OBTER",
+  redeemOk: "+{n} ₵ adicionados!", redeemBad: "Código inválido", redeemUsed: "Código já usado", version: "VERSÃO", on: "SIM", off: "NÃO", close: "FECHAR", next: "PRÓXIMO", skip: "PULAR", claim: "RESGATAR", claimed: "RESGATADO", day: "DIA",
+  comeBack: "Volte amanhã!", position: "POSIÇÃO", time: "TEMPO", totalTime: "TEMPO TOTAL", bestLap: "MELHOR VOLTA", gains: "GANHOS", fines: "RADARES", damage: "DANOS", standings: "CLASSIFICAÇÃO",
+  replay: "REPETIR", home: "INÍCIO", nextLevel: "PRÓXIMA CORRIDA", victory: "VITÓRIA", podium: "PÓDIO", top3: "TOP 3", outside: "FORA DO PÓDIO", unlockedNext: "PRÓXIMA CORRIDA LIBERADA", top3Req: "TOP 3 PARA AVANÇAR",
+  pause: "PAUSA", resume: "RETOMAR", restart: "REINICIAR", brake: "FREIO", lap: "VOLTA", lastLap: "ÚLTIMA VOLTA", wrongWay: "SENTIDO ERRADO", radarFlash: "RADAR", fine: "MULTA",
+  tHello: "Oi piloto! Sou a Kaori, sua treinadora. Vou te mostrar como pilotar.", tChoose: "Escolha seu modo de controle. Você pode mudar depois nos ajustes.", tTilt: "INCLINAR", tTiltD: "Incline o celular para virar",
+  tButton: "BOTÕES", tButtonD: "Toque nas setas", tAuto: "AUTO", tAutoD: "O carro vira sozinho", tCareer: "Toque em CARREIRA para ver as corridas.", tTile: "Escolha sua primeira corrida.", tRace: "Toque em CORRIDA para largar!",
+  tCurve: "Curva chegando! Solte o acelerador e vire.", tDrift: "Em curva fechada, segure FREIO para derrapar.", tNitro: "Toque em NITRO para acelerar!", tFinish: "Muito bem! Toque em PRÓXIMO para voltar ao início.",
+  tOther: "Outros controles estão nos ajustes.", tHold: "Segure", gyroTest: "Teste do giroscópio", gyroOk: "Sensor ativo — incline para mover a barra", gyroNone: "Sem sensor. Use botões ou AUTO.", gyroAsk: "Permitir sensor",
+  gyroCalib: "RECALIBRAR", gyroFallback: "Giroscópio indisponível: botões ativados", rotate: "GIRE O APARELHO", landscape: "MODO PAISAGEM", install: "INSTALAR O APP", repairQ: "ESTADO", tapStart: "TOQUE PARA COMEÇAR", score: "PONTOS",
+};
+
+const DICTS: Record<Lang, Dict> = { fr, en, es, pt };
+
+export function tr(lang: Lang, key: string, vars?: Record<string, string | number>): string {
+  let s = DICTS[lang][key] ?? fr[key] ?? key;
+  if (vars) for (const k of Object.keys(vars)) s = s.replace(`{${k}}`, String(vars[k]));
+  return s;
+}

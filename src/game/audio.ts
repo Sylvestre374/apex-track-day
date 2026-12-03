@@ -256,6 +256,12 @@ export class RaceAudio {
     this.pattern = ((i % 3) + 3) % 3;
   }
 
+  private musicLevel = 0.8;
+  setMusicLevel(v: number): void {
+    this.musicLevel = v;
+    if (this.ctx && this.musicGain) this.musicGain.gain.setTargetAtTime(0.72 * v, this.ctx.currentTime, 0.05);
+  }
+
   setMusic(on: boolean): void {
     this.musicOn = on;
     if (on && this.ctx) this.startMusic();
@@ -310,8 +316,8 @@ export class RaceAudio {
     if (!this.ctx || !this.musicOn || this.musicTimer !== null || this.plActive) return;
     if (!this.musicGain) {
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = 0.8;
-      this.musicGain.connect(this.master!);
+      this.musicGain.gain.value = 0.72 * this.musicLevel;
+      this.musicGain.connect(this.ctx.destination);
     }
     if (this.startPlaylist()) return;
     this.startProcedural();

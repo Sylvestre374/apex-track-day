@@ -1,0 +1,208 @@
+import { useState } from "react";
+import { LANGS, tr } from "../i18n";
+import { DAILY_REWARDS, REDEEM_CODES, type Lang, type SaveData, type Settings } from "../game/data";
+import type { Gyro } from "../gyro";
+
+export const fmt = (ms: number | null): string => {
+  if (ms === null || !isFinite(ms) || ms <= 0) return "--:--.---";
+  const m = Math.floor(ms / 60000);
+  const s = Math.floor((ms % 60000) / 1000);
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(Math.floor(ms % 1000)).padStart(3, "0")}`;
+};
+
+export function Star({ on }: { on: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className={on ? "star on" : "star"} aria-hidden="true">
+      <path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z" />
+    </svg>
+  );
+}
+
+/** Coach du tutoriel : personnage original (casque + visière) */
+export function Coach() {
+  return (
+    <svg viewBox="0 0 80 80" className="coach" aria-hidden="true">
+      <circle cx="40" cy="40" r="38" fill="#18202c" stroke="#ff2b33" strokeWidth="2" />
+      <path d="M16 46 C16 24 28 14 42 14 C58 14 66 26 64 46 Z" fill="#e10600" />
+      <path d="M22 44 C22 32 30 24 42 24 C54 24 60 32 58 44 Z" fill="#0d1117" />
+      <path d="M26 40 C28 33 34 29 42 29 C50 29 55 33 56 40 Z" fill="#4fc3ff" opacity="0.85" />
+      <path d="M30 56 C34 66 46 66 50 56 L50 62 C46 72 34 72 30 62 Z" fill="#f2c6a0" />
+      <rect x="16" y="44" width="48" height="6" rx="3" fill="#ff2b33" />
+      <path d="M36 14 L44 14 L42 24 L38 24 Z" fill="#f2f0e6" />
+    </svg>
+  );
+}
+
+export function Hand() {
+  return (
+    <svg viewBox="0 0 48 56" className="hand" aria-hidden="true">
+      <path d="M18 4c3 0 5 2 5 5v16l3-2c2-1 5 0 5 3l7-1c3 0 5 3 4 6l-3 14c-1 4-4 7-8 7H24c-3 0-6-2-8-5L6 33c-1-2 0-5 3-5 2 0 4 1 5 3V9c0-3 2-5 4-5z" fill="#f2f0e6" stroke="#0a0e14" strokeWidth="2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Route devant : tracé en vue de dessus, la voiture est en bas */
+export function RoadGlyph({ pts }: { pts: number[] }) {
+  if (!pts.length) return null;
+  const P: string[] = [];
+  for (let i = 0; i + 1 < pts.length; i += 2) {
+    const x = 50 + pts[i] * 0.9;
+    const y = 58 - pts[i + 1] * 0.32;
+    P.push(`${Math.max(4, Math.min(96, x)).toFixed(1)},${Math.max(4, y).toFixed(1)}`);
+  }
+  const d = P.join(" ");
+  return (
+    <svg viewBox="0 0 100 64" className="roadglyph" aria-hidden="true">
+      <polyline points={d} className="rg-edge" />
+      <polyline points={d} className="rg-line" />
+      <path d="M50 62 L45 54 L55 54 Z" fill="#ff2b33" />
+    </svg>
+  );
+}
+
+export function TurnSign({ dir, sharp }: { dir: number; sharp: boolean }) {
+  return (
+    <div className={`turn-sign ${sharp ? "sharp" : ""}`} style={{ transform: `rotate(45deg)` }}>
+      <svg viewBox="0 0 24 24" style={{ transform: "rotate(-45deg)" }}>
+        <path d={dir < 0 ? "M15 5 L7 12 L15 19" : "M9 5 L17 12 L9 19"} fill="none" stroke="#111" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </div>
+  );
+}
+
+function Slider({ label, value, onChange, lang }: { label: string; value: number; onChange: (v: number) => void; lang: Lang }) {
+  return (
+    <div className="set-row">
+      <button className={`mute ${value === 0 ? "off" : ""}`} onClick={() => onChange(value === 0 ? 0.8 : 0)} aria-label={tr(lang, label)}>
+        {value === 0 ? "✕" : label === "music" ? "♫" : "♪"}
+      </button>
+      <span className="set-label">{tr(lang, label)}</span>
+      <input type="range" min={0} max={1} step={0.05} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    </div>
+  );
+}
+
+function Seg<T extends string>({ value, opts, onChange }: { value: T; opts: { id: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div className="seg">
+      {opts.map((o) => (
+        <button key={o.id} className={o.id === value ? "on" : ""} onClick={() => onChange(o.id)}>{o.label}</button>
+      ))}
+    </div>
+  );
+}
+
+export function SettingsWindow(p: {
+  save: SaveData;
+  isTouch: boolean;
+  gyro: Gyro;
+  gyroTick: number;
+  onSettings: (patch: Partial<Settings>) => void;
+  onMode: (m: SaveData["touchMode"]) => void;
+  onRedeem: (code: string) => string;
+  onAskSensor: () => void;
+  onClose: () => void;
+}) {
+  const { save } = p;
+  const s = save.settings;
+  const L = s.lang;
+  const [code, setCode] = useState("");
+  const [msg, setMsg] = useState("");
+  const st = p.gyro.state;
+  const level = Math.round((st.raw + 1) * 50);
+  void p.gyroTick;
+  return (
+    <div className="modal-back" onPointerDown={(e) => { if (e.target === e.currentTarget) p.onClose(); }}>
+      <div className="win settings-win" role="dialog" aria-modal="true">
+        <header className="win-head">
+          <h2>{tr(L, "settings")}</h2>
+          <button className="win-x" onClick={p.onClose} aria-label={tr(L, "close")}>×</button>
+        </header>
+        <div className="set-body">
+          <div className="set-col">
+            <Slider label="music" value={s.music} lang={L} onChange={(v) => p.onSettings({ music: v })} />
+            <Slider label="sound" value={s.sound} lang={L} onChange={(v) => p.onSettings({ sound: v })} />
+            <div className="set-row"><span className="set-label">{tr(L, "blur")}</span>
+              <Seg value={s.blur ? "on" : "off"} opts={[{ id: "on", label: tr(L, "on") }, { id: "off", label: tr(L, "off") }]} onChange={(v) => p.onSettings({ blur: v === "on" })} /></div>
+            <div className="set-row"><span className="set-label">{tr(L, "camera")}</span>
+              <Seg value={s.camera} opts={[{ id: "behind", label: tr(L, "camBehind") }, { id: "up", label: tr(L, "camUp") }]} onChange={(v) => p.onSettings({ camera: v })} /></div>
+            <div className="set-row"><span className="set-label">{tr(L, "quality")}</span>
+              <Seg value={s.quality} opts={[{ id: "medium", label: tr(L, "qMed") }, { id: "high", label: tr(L, "qHigh") }]} onChange={(v) => p.onSettings({ quality: v })} /></div>
+            <div className="set-row"><span className="set-label">{tr(L, "operate")}</span>
+              <Seg value={save.touchMode} opts={[
+                { id: "buttons", label: tr(L, "opButton") }, { id: "auto", label: tr(L, "opAuto") },
+                ...(p.isTouch ? [{ id: "gyro" as const, label: tr(L, "opTilt") }] : []),
+              ]} onChange={p.onMode} /></div>
+            {p.isTouch && save.touchMode === "gyro" && (
+              <div className="gyro-test">
+                <b>{tr(L, "gyroTest")}</b>
+                <div className="gyro-gauge"><i style={{ left: `${level}%` }} /><u /></div>
+                <small>{st.seen ? `${tr(L, "gyroOk")} (${st.source})` : tr(L, "gyroNone")}</small>
+                <div className="gyro-btns">
+                  <button onClick={p.onAskSensor}>{tr(L, "gyroAsk")}</button>
+                  <button onClick={() => { p.gyro.setInvert(!p.gyro.invert); p.onAskSensor(); }}>⇄ {p.gyro.invert ? "−" : "+"}</button>
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="set-col">
+            <div className="lang-list" role="listbox" aria-label={tr(L, "language")}>
+              <small>{tr(L, "language")}</small>
+              {LANGS.map((l) => (
+                <button key={l.id} role="option" aria-selected={l.id === L} className={l.id === L ? "on" : ""} onClick={() => p.onSettings({ lang: l.id })}>
+                  {l.label}{l.id === L && <b>✓</b>}
+                </button>
+              ))}
+            </div>
+            <div className="redeem">
+              <small>{tr(L, "redeem")}</small>
+              <div className="redeem-row">
+                <input value={code} placeholder={tr(L, "redeemPh")} maxLength={20} onChange={(e) => setCode(e.target.value)} />
+                <button className="cta-s" onClick={() => { setMsg(p.onRedeem(code)); setCode(""); }}>{tr(L, "redeemGo")}</button>
+              </div>
+              {msg && <em>{msg}</em>}
+            </div>
+            <div className="ver">{tr(L, "version")} {__APP_VERSION__}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function DailyWindow(p: { lang: Lang; day: number; claimable: boolean; onClaim: () => void; onClose: () => void }) {
+  const L = p.lang;
+  return (
+    <div className="modal-back" onPointerDown={(e) => { if (e.target === e.currentTarget) p.onClose(); }}>
+      <div className="win daily-win" role="dialog" aria-modal="true">
+        <header className="win-head">
+          <h2>{tr(L, "daily")}</h2>
+          <button className="win-x" onClick={p.onClose} aria-label={tr(L, "close")}>×</button>
+        </header>
+        <div className="daily-grid">
+          {DAILY_REWARDS.map((r, i) => {
+            const done = i < p.day || (!p.claimable && i === p.day);
+            const cur = p.claimable && i === p.day;
+            return (
+              <div key={i} className={`daily-tile ${done ? "done" : ""} ${cur ? "cur" : ""} ${i === 6 ? "big" : ""}`}>
+                <small>{tr(L, "day")} {i + 1}</small>
+                <b>₵</b>
+                <strong>{r.toLocaleString("fr-FR")}</strong>
+                {done && <em>✓</em>}
+              </div>
+            );
+          })}
+        </div>
+        <div className="daily-foot">
+          {p.claimable ? (
+            <button className="cta" onClick={p.onClaim}>{tr(L, "claim")}</button>
+          ) : (
+            <span>{tr(L, "comeBack")}</span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export const codeValue = (c: string): number | undefined => REDEEM_CODES[c.trim().toUpperCase()];
