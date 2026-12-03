@@ -2468,3 +2468,6 @@ kbd:hover { border-color: var(--amber); color: var(--amber); }
   .menu-buttons { flex-direction: row; flex-wrap: wrap; gap: 8px; }
   .menu-buttons .primary-button, .menu-buttons .guide-button { flex: 1 1 45%; padding-top: 8px; padding-bottom: 8px; }
 }
+
+.touch-btn.rev { width: 46px; height: 46px; border-radius: 50%; border-color: #ffb300; color: #ffb300; font-weight: 800; font-size: 16px; }
+.touch-ui .touch-btn.rev { width: 46px; height: 46px; }

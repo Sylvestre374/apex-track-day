@@ -300,7 +300,7 @@ export default function App() {
         setGyroDead(false);
         window.setTimeout(() => {
           if (!gyro.state.seen && phaseRef.current !== "home") { setGyroDead(true); setMsg(tr(saveRef.current.settings.lang, "gyroFallback")); }
-        }, 2500);
+        }, 1500);
       }
     }
     if (phase !== "race" && phase !== "countdown") game().setSteer(save.touchMode === "gyro" && isTouch ? null : null);
@@ -313,7 +313,7 @@ export default function App() {
     game().setMobile(true);
     const useGyro = save.touchMode === "gyro";
     if (!useGyro && !settingsOpen) { gyro.stop(); setTiltOn(false); game().setSteer(null); return; }
-    const GMAX = 0.5;
+    const GMAX = 0.32;
     gyro.start(() => {
       setTiltOn(true);
       setGyroDead(false);
@@ -323,9 +323,9 @@ export default function App() {
       if (phaseRef.current !== "race" && phaseRef.current !== "countdown") return;
       let v = (gyro.state.raw - gyroBaseRef.current) / GMAX;
       v = Math.max(-1, Math.min(1, v));
-      const dz = 0.07;
+      const dz = 0.05;
       v = Math.abs(v) < dz ? 0 : Math.sign(v) * ((Math.abs(v) - dz) / (1 - dz));
-      gyroSmoothRef.current += (v - gyroSmoothRef.current) * 0.4;
+      gyroSmoothRef.current += (v - gyroSmoothRef.current) * 0.55;
       game().setSteer(gyroSmoothRef.current);
     });
     if (!useGyro) game().setSteer(null);
@@ -612,6 +612,7 @@ export default function App() {
                   );
                 })}
               </nav>
+              <div className="star-rule"><Star on /> {totalStars} · {t("starRule")}</div>
               <div className="series-body">
                 <div className="tiles">
                   {Array.from({ length: SERIES[seriesTab].to - SERIES[seriesTab].from + 1 }, (_, k) => {
@@ -636,6 +637,10 @@ export default function App() {
                     <b>🔒</b>
                     <strong>{t("starsReq")}</strong>
                     <span><Star on /> {totalStars} / {SERIES[seriesTab].stars}</span>
+                    {totalStars < SERIES[seriesTab].stars
+                      ? <em>{t("starsMissing", { n: SERIES[seriesTab].stars - totalStars })}</em>
+                      : <em>{t("needLevel")}</em>}
+                    <small>{t("starRule")}<br />{t("starHelp")}</small>
                   </div>
                 )}
               </div>
@@ -722,6 +727,8 @@ export default function App() {
                 <div className="h2-right">
                   <div className="nitro-col"><i ref={nitroBarRef} /></div>
                   <button className={`touch-btn nitro${hl("nitro")}`} onPointerDown={(e) => { e.preventDefault(); dismissTutPause(); game().input("nitro", true); }} onPointerUp={() => game().input("nitro", false)} onPointerLeave={() => game().input("nitro", false)} onPointerCancel={() => game().input("nitro", false)}>{t("nitro")}{tut === "nitro" && <Hand />}</button>
+                  <button className="touch-btn rev" onPointerDown={(e) => { e.preventDefault(); game().input("rev", true); }} onPointerUp={() => game().input("rev", false)} onPointerLeave={() => game().input("rev", false)} onPointerCancel={() => game().input("rev", false)}>R</button>
+                  <button className="touch-btn rev respawn" onPointerDown={(e) => { e.preventDefault(); game().respawn(); }}>↺</button>
                   <button className={`touch-btn brake${hl("drift")}`} onPointerDown={(e) => { e.preventDefault(); dismissTutPause(); game().input("down", true); }} onPointerUp={() => game().input("down", false)} onPointerLeave={() => game().input("down", false)} onPointerCancel={() => game().input("down", false)}>{t("brake")}{tut === "drift" && <Hand />}</button>
                 </div>
               </div>
@@ -858,9 +865,11 @@ export default function App() {
 }
 
 function MiniMap({ path, dots }: { path: string; dots?: MutableRefObject<(SVGCircleElement | null)[]> }) {
+  const [main, alt] = path.split("|");
   return (
     <svg viewBox="0 0 100 66" className="minimap2" aria-hidden="true">
-      <polyline points={path} className="map-line" />
+      <polyline points={main} className="map-line" />
+      {alt && <polyline points={alt} className="map-line alt" />}
       {dots && DOT_COLORS.map((c, i) => {
         const you = i === DOT_COLORS.length - 1;
         return <circle key={c} ref={(el) => { dots.current[i] = el; }} r={you ? 3.1 : 2} cx="50" cy="60" fill={c} className={you ? "map-dot you" : "map-dot"} />;
@@ -868,4 +877,3 @@ function MiniMap({ path, dots }: { path: string; dots?: MutableRefObject<(SVGCir
     </svg>
   );
 }
-

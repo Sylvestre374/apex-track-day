@@ -10,6 +10,7 @@ export const LANGS: { id: Lang; label: string }[] = [
 type Dict = Record<string, string>;
 
 const fr: Dict = {
+  series_coast: "CÔTE", series_mountain: "MONTAGNE", series_desert: "DÉSERT", series_forest: "FORÊT", series_night: "NUIT", series_elite: "ÉLITE", series_legend: "LÉGENDE", starsMissing: "Il te manque {n} ★", starRule: "1er = 3 ★ · 2e = 2 ★ · 3e = 1 ★", starHelp: "Rejoue des courses pour gagner plus d'étoiles.", reverse: "MARCHE ARRIÈRE",
   career: "CARRIÈRE", pvp: "DUEL EN LIGNE", pvpLocked: "Bientôt disponible", garage: "GARAGE",
   settings: "RÉGLAGES", daily: "RÉCOMPENSE DU JOUR", repair: "RÉPARER", select: "CHOISIR", selected: "CHOISIE",
   buy: "ACHETER", locked: "VERROUILLÉE", unlockAt: "Niveau {n} requis", speed: "VITESSE", accel: "ACCÉL.", grip: "ADHÉRENCE",
@@ -33,6 +34,7 @@ const fr: Dict = {
 };
 
 const en: Dict = {
+  series_coast: "COAST", series_mountain: "MOUNTAIN", series_desert: "DESERT", series_forest: "FOREST", series_night: "NIGHT", series_elite: "ELITE", series_legend: "LEGEND", starsMissing: "You need {n} more ★", starRule: "1st = 3 ★ · 2nd = 2 ★ · 3rd = 1 ★", starHelp: "Replay races to earn more stars.", reverse: "REVERSE",
   ...fr,
   career: "CAREER", pvp: "ONLINE DUEL", pvpLocked: "Coming soon", garage: "GARAGE", settings: "SETTINGS", daily: "DAILY REWARD", repair: "REPAIR", select: "SELECT", selected: "SELECTED",
   buy: "BUY", locked: "LOCKED", unlockAt: "Level {n} required", speed: "SPEED", accel: "ACCEL.", grip: "GRIP", back: "BACK", classic: "CLASSIC", racing: "RACE", best: "BEST TIME", rewards: "REWARDS",
@@ -53,6 +55,7 @@ const en: Dict = {
 };
 
 const es: Dict = {
+  series_coast: "COSTA", series_mountain: "MONTAÑA", series_desert: "DESIERTO", series_forest: "BOSQUE", series_night: "NOCHE", series_elite: "ÉLITE", series_legend: "LEYENDA", starsMissing: "Te faltan {n} ★", starRule: "1º = 3 ★ · 2º = 2 ★ · 3º = 1 ★", starHelp: "Repite carreras para ganar más estrellas.", reverse: "MARCHA ATRÁS",
   ...en,
   career: "CARRERA", pvp: "DUELO ONLINE", pvpLocked: "Próximamente", garage: "GARAJE", settings: "AJUSTES", daily: "RECOMPENSA DIARIA", repair: "REPARAR", select: "ELEGIR", selected: "ELEGIDO",
   buy: "COMPRAR", locked: "BLOQUEADO", unlockAt: "Nivel {n} requerido", speed: "VELOCIDAD", accel: "ACELER.", grip: "AGARRE", back: "VOLVER", classic: "CLÁSICA", racing: "CARRERA", best: "MEJOR TIEMPO", rewards: "RECOMPENSAS",
@@ -71,6 +74,7 @@ const es: Dict = {
 };
 
 const pt: Dict = {
+  series_coast: "COSTA", series_mountain: "MONTANHA", series_desert: "DESERTO", series_forest: "FLORESTA", series_night: "NOITE", series_elite: "ELITE", series_legend: "LENDA", starsMissing: "Faltam {n} ★", starRule: "1º = 3 ★ · 2º = 2 ★ · 3º = 1 ★", starHelp: "Repita corridas para ganhar mais estrelas.", reverse: "MARCHA À RÉ",
   ...en,
   career: "CARREIRA", pvp: "DUELO ONLINE", pvpLocked: "Em breve", garage: "GARAGEM", settings: "AJUSTES", daily: "RECOMPENSA DIÁRIA", repair: "REPARAR", select: "ESCOLHER", selected: "ESCOLHIDO",
   buy: "COMPRAR", locked: "BLOQUEADO", unlockAt: "Nível {n} necessário", speed: "VELOCIDADE", accel: "ACELER.", grip: "ADERÊNCIA", back: "VOLTAR", classic: "CLÁSSICA", racing: "CORRIDA", best: "MELHOR TEMPO", rewards: "RECOMPENSAS",

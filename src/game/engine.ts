@@ -13,8 +13,8 @@ import { AI_TUNING, RADAR_FINE, RIVALS, RIVAL_STYLES } from "./data";
 
 const N = 900;
 const PLAYER_TOP_BOOST = 1.15; // vitesse de pointe réelle du joueur = topSpeed de la fiche × ce facteur
-const HALF_W = 9; // demi-largeur de piste
-const BARRIER_AT = HALF_W + 6;
+let HALF_W = 9; // demi-largeur de piste (varie selon le circuit)
+let BARRIER_AT = HALF_W + 6;
 
 export interface FrameData {
   speedKmh: number;
@@ -82,9 +82,10 @@ export interface GameAPI {
   setMusic(on: boolean): void;
     setVolume(v: number): void;
     setMusicLevel(v: number): void;
-    input(name: "up" | "down" | "left" | "right" | "hand" | "nitro", on: boolean): void;
+    input(name: "up" | "down" | "left" | "right" | "hand" | "nitro" | "rev", on: boolean): void;
     setSteer(v: number | null): void;
     setMobile(on: boolean): void;
+    respawn(): void;
     setOptions(o: { camera?: "behind" | "up"; quality?: "medium" | "high"; autoSteer?: boolean }): void;
     showroom(car: CarDef): void;
     dispose(): void;
@@ -162,7 +163,7 @@ function canvasTex(cv: HTMLCanvasElement, rx = 1, ry = 1): THREE.CanvasTexture {
 
 /** Rayon minimal de la ligne centrale. Doit dépasser la demi-largeur piste + vibreurs
  *  + glissières (BARRIER_AT = 15 m) sinon les rubans de bord se replient sur eux-mêmes. */
-const MIN_RADIUS = 22;
+let MIN_RADIUS = 22;
 
 /** Rayon du cercle passant par les points i-k, i, i+k (grand = ligne droite). */
 function loopRadius(xs: number[], zs: number[], i: number, k = 4): number {
@@ -225,6 +226,21 @@ function limitCurvature(xs: number[], zs: number[]): void {
 }
 
 /* ---------------- textures ---------------- */
+
+function dirtCanvas(): HTMLCanvasElement {
+  return makeCanvas(256, 256, (c) => {
+    c.fillStyle = "#8a6a43";
+    c.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 3200; i++) {
+      const g = 90 + Math.random() * 70;
+      c.fillStyle = `rgba(${g + 30},${g},${g - 30},${0.25 + Math.random() * 0.3})`;
+      c.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+    }
+    c.fillStyle = "rgba(40,28,16,0.28)";
+    c.fillRect(70, 0, 22, 256);
+    c.fillRect(164, 0, 22, 256);
+  });
+}
 
 function asphaltCanvas(): HTMLCanvasElement {
   return makeCanvas(256, 256, (c) => {
@@ -370,6 +386,8 @@ function radarSignCanvas(limit: number): HTMLCanvasElement {
 /* ---------------- état voiture ---------------- */
 
 interface CarState {
+  route: number; // 0 = piste principale, 1 = raccourci
+  wantBranch: boolean;
   group: THREE.Group;
   body: THREE.Group;
   wheelsSpin: THREE.Mesh[];
@@ -427,7 +445,28 @@ interface RadarState {
   lastLap: number;
 }
 
+/** Un itinéraire (piste principale cyclique, ou raccourci ouvert prolongé par la piste principale). */
+interface Route {
+  samples: THREE.Vector3[];
+  tangents: THREE.Vector3[];
+  normals: THREE.Vector3[];
+  kappa: number[];
+  n: number;
+  cyc: boolean;
+}
+
+interface BranchInfo {
+  r: Route;
+  a: number; // échantillon principal de départ
+  b: number; // échantillon principal d'arrivée
+  span: number; // nombre d'échantillons principaux court-circuités
+  m: number; // échantillons propres au raccourci
+  len: number; // longueur du raccourci (m)
+}
+
 interface TrackData {
+  main: Route;
+  branch: BranchInfo | null;
   curve: THREE.CatmullRomCurve3;
   samples: THREE.Vector3[];
   tangents: THREE.Vector3[];
@@ -437,7 +476,10 @@ interface TrackData {
   trackLen: number;
   mapPath: string;
   radars: RadarState[];
+  inTunnel: boolean[];
 }
+
+const rix = (r: Route, i: number): number => (r.cyc ? ((i % r.n) + r.n) % r.n : Math.max(0, Math.min(r.n - 1, i)));
 
 /* ====================================================================== */
 
@@ -546,8 +588,12 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   }
   scene.add(cloudGroup);
 
+  const baseFog = new THREE.Color(0x7d4f38);
+  let baseSun = 2.6;
+  let tunnelK = 0;
   function applyTheme(t: TrackDef["theme"]): void {
     (scene.fog as THREE.Fog).color.set(t.fog);
+    baseFog.set(t.fog);
     skyMat.uniforms.uZenith.value.set(t.zenith);
     skyMat.uniforms.uMid.value.set(t.mid);
     skyMat.uniforms.uHorizon.value.set(t.horizon);
@@ -558,6 +604,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     hemi.groundColor.set(t.hemiGround).lerp(new THREE.Color(0x8a9070), 0.35);
     hemi.intensity = 1.55;
     sun.intensity = t.sunIntensity * 1.12;
+    baseSun = sun.intensity;
+    tunnelK = 0;
     cloudGroup.children.forEach((ch) => {
       const m = (ch as THREE.Sprite).material as THREE.SpriteMaterial;
       m.opacity = t.sunIntensity > 2 ? 0.35 + Math.random() * 0.25 : 0.5 + Math.random() * 0.3;
@@ -588,6 +636,9 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const g = new THREE.Group();
 
     const SC = track.scale;
+    HALF_W = track.width ?? 9;
+    BARRIER_AT = HALF_W + 6;
+    MIN_RADIUS = Math.max(22, BARRIER_AT + 8);
     const rawCurve = new THREE.CatmullRomCurve3(
       track.pts.map(([x, z]) => new THREE.Vector3(x * SC, 0, z * SC)),
       true,
@@ -623,13 +674,142 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       kappa.push(dAng / (ds || 1));
     }
 
+    /* masque des portions en tunnel (indices d'échantillons) */
+    const inTunnel: boolean[] = new Array(N).fill(false);
+    for (const tn of track.tunnels ?? []) {
+      for (let f = Math.floor(tn.a * N); f <= Math.floor(tn.b * N); f++) inTunnel[f % N] = true;
+    }
+    const nearTunnel = (i: number, m: number) => {
+      for (let d = -m; d <= m; d++) if (inTunnel[(i + d + N * 4) % N]) return true;
+      return false;
+    };
+
     let startIdx = 0;
-    {
+    if (track.autoStart) {
+      /* plus longue ligne droite hors tunnel : grille et ligne de départ y sont posées */
+      let bestScore = Infinity;
+      for (let i = 0; i < N; i++) {
+        if (nearTunnel(i, 70)) continue;
+        let worst = 0;
+        for (let d = -50; d <= 70; d += 5) worst = Math.max(worst, Math.abs(kappa[(i + d + N * 2) % N]));
+        if (worst < bestScore) { bestScore = worst; startIdx = i; }
+      }
+    } else {
       const target = new THREE.Vector3(track.pts[1][0] * 0.4 * SC, 0, track.pts[1][1] * SC);
       let best = Infinity;
       for (let i = 0; i < N; i++) {
         const d = samples[i].distanceToSquared(target);
         if (d < best) { best = d; startIdx = i; }
+      }
+    }
+
+    /* ---------- raccourci : tronçon alternatif qui rejoint la piste plus loin ---------- */
+    let branch: BranchInfo | null = null;
+    if (track.shortcut) {
+      const ds0 = trackLen / N;
+      const SEP = BARRIER_AT * 2 + 8;
+      const cyc = (i: number) => ((i % N) + N) % N;
+      let best: { a: number; b: number; span: number; pts: THREE.Vector3[]; L: number; score: number } | null = null;
+      const bez = (p0: THREE.Vector3, p1: THREE.Vector3, p2: THREE.Vector3, p3: THREE.Vector3, t: number) => {
+        const u = 1 - t;
+        return new THREE.Vector3(
+          u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x, 0,
+          u * u * u * p0.z + 3 * u * u * t * p1.z + 3 * u * t * t * p2.z + t * t * t * p3.z
+        );
+      };
+      for (let span = 46; span <= 300; span += 8) {
+        for (let a = 0; a < N; a += 5) {
+          const b = cyc(a + span);
+          let bad = false;
+          for (let k = -14; k <= span + 14 && !bad; k += 6) {
+            const ii = cyc(a + k);
+            if (inTunnel[ii]) bad = true;
+            const rel = (ii - startIdx + N) % N;
+            if (rel > N - 95 || rel < 50) bad = true;
+          }
+          if (bad) continue;
+          const mainLen = cum[b] - cum[a] + (b < a ? trackLen : 0);
+          const u = samples[b].clone().sub(samples[a]);
+          const c = u.length();
+          if (c < 40) continue;
+          u.multiplyScalar(1 / c);
+          if (tangents[a].dot(u) < 0.5 || tangents[b].dot(u) < 0.5) continue;
+          if ((mainLen - 1.064 * c * 1.07) / 24 < 3.0) continue;
+          const dh = c * 0.4;
+          const p1 = samples[a].clone().addScaledVector(tangents[a], dh);
+          const p2 = samples[b].clone().addScaledVector(tangents[b], -dh);
+          const dense: THREE.Vector3[] = [];
+          for (let q = 0; q <= 80; q++) dense.push(bez(samples[a], p1, p2, samples[b], q / 80));
+          let L = 0;
+          for (let q = 1; q < dense.length; q++) L += dense[q].distanceTo(dense[q - 1]);
+          const G = (mainLen - 1.064 * L) / 24;
+          if (G < 4.0 || G > 7.6) continue;
+          let rOk = true;
+          for (let q = 2; q < dense.length - 2 && rOk; q += 2) {
+            const A = dense[q - 2], B = dense[q], C = dense[q + 2];
+            const ab = A.distanceTo(B), bc = B.distanceTo(C), ca = C.distanceTo(A);
+            const area2 = Math.abs((B.x - A.x) * (C.z - A.z) - (B.z - A.z) * (C.x - A.x));
+            const R = area2 < 1e-6 ? Infinity : (ab * bc * ca) / (2 * area2);
+            if (R < 32) rOk = false;
+          }
+          if (!rOk) continue;
+          // séparation avec le reste de la piste (hors extrémités)
+          let sOk = true;
+          let acc = 0;
+          for (let q = 1; q < dense.length && sOk; q++) {
+            acc += dense[q].distanceTo(dense[q - 1]);
+            if (acc < 90 || acc > L - 90) continue;
+            const pp = dense[q];
+            for (let j = 0; j < N; j++) {
+              const ra = Math.min((j - a + N) % N, (a - j + N) % N);
+              const rb = Math.min((j - b + N) % N, (b - j + N) % N);
+              if (ra < 30 || rb < 30) continue;
+              const dx = samples[j].x - pp.x, dz = samples[j].z - pp.z;
+              if (dx * dx + dz * dz < SEP * SEP) { sOk = false; break; }
+            }
+          }
+          if (!sOk) continue;
+          const score = Math.abs(G - 5.7);
+          if (!best || score < best.score) best = { a, b, span, pts: dense, L, score };
+        }
+      }
+      if (best) {
+        // rééchantillonnage à pas régulier
+        const M = Math.max(14, Math.round(best.L / ds0) + 1);
+        const arc: number[] = [0];
+        for (let q = 1; q < best.pts.length; q++) arc.push(arc[q - 1] + best.pts[q].distanceTo(best.pts[q - 1]));
+        const pts: THREE.Vector3[] = [];
+        let seg = 0;
+        for (let k = 0; k < M; k++) {
+          const target = (k / (M - 1)) * best.L;
+          while (seg < arc.length - 2 && arc[seg + 1] < target) seg++;
+          const f = (target - arc[seg]) / Math.max(1e-6, arc[seg + 1] - arc[seg]);
+          pts.push(best.pts[seg].clone().lerp(best.pts[seg + 1], Math.min(1, Math.max(0, f))));
+        }
+        pts[0].copy(samples[best.a]);
+        pts[M - 1].copy(samples[best.b]);
+        const EXT = 70;
+        const bs: THREE.Vector3[] = pts.map((p) => p.clone());
+        const bt: THREE.Vector3[] = pts.map((p, k) => {
+          if (k === 0) return tangents[best!.a].clone();
+          if (k === M - 1) return tangents[best!.b].clone();
+          return new THREE.Vector3(pts[k + 1].x - pts[k - 1].x, 0, pts[k + 1].z - pts[k - 1].z).normalize();
+        });
+        for (let e = 1; e <= EXT; e++) {
+          const ii = cyc(best.b + e);
+          bs.push(samples[ii].clone());
+          bt.push(tangents[ii].clone());
+        }
+        const bn = bt.map((t) => new THREE.Vector3(-t.z, 0, t.x));
+        const bk: number[] = [];
+        const dsB = best.L / (M - 1);
+        for (let k = 0; k < bs.length; k++) {
+          if (k >= M) { bk.push(kappa[cyc(best.b + (k - M + 1))]); continue; }
+          const a2 = bt[k];
+          const b2 = bt[Math.min(bs.length - 1, k + 9)];
+          bk.push(Math.atan2(a2.x * b2.z - a2.z * b2.x, a2.x * b2.x + a2.z * b2.z) / (9 * dsB));
+        }
+        branch = { r: { samples: bs, tangents: bt, normals: bn, kappa: bk, n: bs.length, cyc: false }, a: best.a, b: best.b, span: best.span, m: M, len: best.L };
       }
     }
 
@@ -643,10 +823,16 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const mOffX = (MW - (maxX - minX) * mScale) / 2;
     const mOffY = (MH - (maxZ - minZ) * mScale) / 2;
     const toMap = (x: number, z: number) => ({ x: (x - minX) * mScale + mOffX, y: (maxZ - z) * mScale + mOffY });
-    const mapPath = samples.filter((_, i) => i % 6 === 0).map((s) => {
+    let mapPath = samples.filter((_, i) => i % 6 === 0).map((s) => {
       const p = toMap(s.x, s.z);
       return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
     }).join(" ");
+    if (branch) {
+      mapPath += "|" + branch.r.samples.slice(0, branch.m).filter((_, i) => i % 4 === 0 || i === branch!.m - 1).map((s) => {
+        const p = toMap(s.x, s.z);
+        return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+      }).join(" ");
+    }
 
     function ribbon(offA: number, offB: number, y: number, period: number): THREE.BufferGeometry {
       const vScale = Math.max(1, Math.round(trackLen / period)) / trackLen;
@@ -761,11 +947,18 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
           q.setFromUnitVectors(xAxis, dir);
           mid.addVectors(pa, pb).multiplyScalar(0.5);
           mid.y = 0.62;
-          sc.set(len + 0.3, 1, 1);
+          let hid = false;
+          if (branch) {
+            for (let k = 0; k < branch.m && !hid; k++) {
+              const dx = branch.r.samples[k].x - mid.x, dz = branch.r.samples[k].z - mid.z;
+              if (dx * dx + dz * dz < (HALF_W + 3.5) * (HALF_W + 3.5)) hid = true;
+            }
+          }
+          sc.set(hid ? 0.0001 : len + 0.3, hid ? 0.0001 : 1, hid ? 0.0001 : 1);
           m.compose(mid, q, sc);
           barriers.setMatrixAt(bi, m);
           // poteau au raccord
-          m.compose(new THREE.Vector3(pa.x, 0.5, pa.z), q, new THREE.Vector3(1, 1, 1));
+          m.compose(new THREE.Vector3(pa.x, 0.5, pa.z), q, hid ? new THREE.Vector3(0.0001, 0.0001, 0.0001) : new THREE.Vector3(1, 1, 1));
           posts.setMatrixAt(bi, m);
           bi++;
         }
@@ -777,6 +970,123 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     barriers.frustumCulled = false;
     posts.frustumCulled = false;
     g.add(barriers, posts);
+
+    /* ---------- rendu du raccourci : piste de terre + glissières + panneau ---------- */
+    if (branch) {
+      const B = branch;
+      const R2 = B.r;
+      const Mb = B.m;
+      const cumB: number[] = [0];
+      for (let k = 1; k < Mb; k++) cumB.push(cumB[k - 1] + R2.samples[k].distanceTo(R2.samples[k - 1]));
+      const lenB = cumB[Mb - 1];
+      const ribbonB = (offA: number, offB: number, y: number, period: number): THREE.BufferGeometry => {
+        const vScale = Math.max(1, Math.round(lenB / period)) / lenB;
+        const pos: number[] = [];
+        const uv: number[] = [];
+        const idx: number[] = [];
+        for (let k = 0; k < Mb; k++) {
+          const sp = R2.samples[k];
+          const nr = R2.normals[k];
+          pos.push(sp.x + nr.x * offA, y, sp.z + nr.z * offA);
+          uv.push(0, cumB[k] * vScale);
+          pos.push(sp.x + nr.x * offB, y, sp.z + nr.z * offB);
+          uv.push(1, cumB[k] * vScale);
+        }
+        for (let k = 0; k < Mb - 1; k++) {
+          const a = k * 2;
+          idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+      };
+      const dirt = new THREE.Mesh(
+        ribbonB(HALF_W, -HALF_W, 0.012, 9),
+        new THREE.MeshStandardMaterial({ map: canvasTex(dirtCanvas()), roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+      );
+      dirt.receiveShadow = true;
+      g.add(dirt);
+      const edgeMat = new THREE.MeshStandardMaterial({ color: 0xe3b23c, roughness: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+      g.add(new THREE.Mesh(ribbonB(HALF_W - 0.3, HALF_W - 0.6, 0.02, 1), edgeMat), new THREE.Mesh(ribbonB(-HALF_W + 0.6, -HALF_W + 0.3, 0.02, 1), edgeMat));
+      // glissières propres au raccourci (jamais sur la piste principale)
+      const maxBar = Mb * 2;
+      const bBars = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.85, 0.28), barrierMat, maxBar);
+      const bPosts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 1.0, 0.22), barrierPostMat, maxBar);
+      {
+        const m = new THREE.Matrix4();
+        const q = new THREE.Quaternion();
+        const xAxis = new THREE.Vector3(1, 0, 0);
+        const dir = new THREE.Vector3();
+        const pa = new THREE.Vector3();
+        const pb = new THREE.Vector3();
+        const mid = new THREE.Vector3();
+        const sc = new THREE.Vector3(1, 1, 1);
+        let c = 0;
+        for (const side of [1, -1]) {
+          for (let k = 0; k + 2 < Mb; k += 2) {
+            pa.copy(R2.samples[k]).addScaledVector(R2.normals[k], side * BARRIER_AT);
+            pb.copy(R2.samples[k + 2]).addScaledVector(R2.normals[k + 2], side * BARRIER_AT);
+            mid.addVectors(pa, pb).multiplyScalar(0.5);
+            let onMain = false;
+            for (let j = -50; j <= B.span + 50 && !onMain; j++) {
+              const sm = samples[(B.a + j + N * 2) % N];
+              const dx = sm.x - mid.x, dz = sm.z - mid.z;
+              if (dx * dx + dz * dz < (HALF_W + 3.5) * (HALF_W + 3.5)) onMain = true;
+            }
+            if (onMain) continue;
+            dir.subVectors(pb, pa);
+            const len = dir.length();
+            dir.normalize();
+            q.setFromUnitVectors(xAxis, dir);
+            mid.y = 0.62;
+            sc.set(len + 0.3, 1, 1);
+            m.compose(mid, q, sc);
+            bBars.setMatrixAt(c, m);
+            m.compose(new THREE.Vector3(pa.x, 0.5, pa.z), q, new THREE.Vector3(1, 1, 1));
+            bPosts.setMatrixAt(c, m);
+            c++;
+          }
+        }
+        bBars.count = c;
+        bPosts.count = c;
+        bBars.instanceMatrix.needsUpdate = true;
+        bPosts.instanceMatrix.needsUpdate = true;
+      }
+      bBars.castShadow = true;
+      bBars.frustumCulled = false;
+      bPosts.frustumCulled = false;
+      g.add(bBars, bPosts);
+      // panneau d'entrée "RACCOURCI" avec flèche
+      {
+        const ia = (B.a - 18 + N * 2) % N;
+        const probe = R2.samples[Math.min(40, Mb - 1)];
+        const sideS = Math.sign((probe.x - samples[B.a].x) * normals[B.a].x + (probe.z - samples[B.a].z) * normals[B.a].z) || 1;
+        const cv = makeCanvas(256, 128, (c) => {
+          c.fillStyle = "#e3b23c";
+          c.fillRect(0, 0, 256, 128);
+          c.strokeStyle = "#14161a";
+          c.lineWidth = 8;
+          c.strokeRect(4, 4, 248, 120);
+          c.fillStyle = "#14161a";
+          c.font = "900 46px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+          c.textAlign = "center";
+          c.textBaseline = "middle";
+          c.fillText("RACCOURCI", 128, 46);
+          c.font = "900 54px sans-serif";
+          c.fillText(sideS > 0 ? "◄" : "►", 128, 98);
+        });
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.7), new THREE.MeshBasicMaterial({ map: canvasTex(cv), side: THREE.DoubleSide }));
+        const p = samples[ia].clone().addScaledVector(normals[ia], sideS * (HALF_W + 4.4));
+        sign.position.copy(p).setY(2.4);
+        sign.rotation.y = Math.atan2(-tangents[ia].x, -tangents[ia].z);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 6), steel);
+        post.position.copy(p).setY(1.2);
+        g.add(sign, post);
+      }
+    }
 
     /* virages : panneaux + pneus */
     const cornerIdx: number[] = [];
@@ -1350,10 +1660,245 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       g.add(chev);
     }
 
+    /* ---------- tunnels : voûte sombre + bandeaux lumineux ---------- */
+    if (track.tunnels?.length) {
+      const TW = BARRIER_AT + 1.6; // demi-largeur intérieure
+      const WALL = 3.2;
+      const ROOF = 6.2;
+      const ARC = 12;
+      const pos: number[] = [];
+      const idx: number[] = [];
+      let rows = 0;
+      const lightPos: THREE.Vector3[] = [];
+      const lightQ: number[] = [];
+      for (const tn of track.tunnels) {
+        const i0 = Math.floor(tn.a * N);
+        const i1 = Math.floor(tn.b * N);
+        const base = rows;
+        for (let i = i0; i <= i1; i += 2) {
+          const sp = samples[i % N];
+          const nr = normals[i % N];
+          const prof: [number, number][] = [[TW, -0.4], [TW, WALL]];
+          for (let a = 1; a < ARC; a++) {
+            const ph = (a / ARC) * Math.PI;
+            prof.push([TW * Math.cos(ph), WALL + ROOF * Math.sin(ph)]);
+          }
+          prof.push([-TW, WALL], [-TW, -0.4]);
+          for (const [off, y] of prof) pos.push(sp.x + nr.x * off, y, sp.z + nr.z * off);
+          rows++;
+          if (((i - i0) / 2) % 4 === 0) { lightPos.push(sp.clone()); lightQ.push(Math.atan2(tangents[i % N].x, tangents[i % N].z)); }
+        }
+        const P = ARC + 3; // points par section
+        const nRows = rows - base;
+        for (let r = 0; r < nRows - 1; r++) {
+          for (let c = 0; c < P - 1; c++) {
+            const a = (base + r) * P + c;
+            const b = a + 1;
+            const c2 = a + P;
+            const d = c2 + 1;
+            idx.push(a, c2, b, b, c2, d);
+          }
+        }
+      }
+      const tg = new THREE.BufferGeometry();
+      tg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      tg.setIndex(idx);
+      tg.computeVertexNormals();
+      const shell = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ color: 0x2b2e34, roughness: 0.95, metalness: 0.05, side: THREE.DoubleSide }));
+      shell.frustumCulled = false;
+      g.add(shell);
+      /* bandeaux de plafond + balises orange sur les parois */
+      const stripGeo = new THREE.BoxGeometry(0.7, 0.12, 4.2);
+      const stripMat = new THREE.MeshBasicMaterial({ color: 0xffeccc });
+      const strips = new THREE.InstancedMesh(stripGeo, stripMat, Math.max(1, lightPos.length));
+      const beaconGeo = new THREE.BoxGeometry(0.16, 0.4, 2.4);
+      const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff8a2a });
+      const beacons = new THREE.InstancedMesh(beaconGeo, beaconMat, Math.max(1, lightPos.length * 2));
+      const mm = new THREE.Matrix4();
+      const qq = new THREE.Quaternion();
+      const one = new THREE.Vector3(1, 1, 1);
+      lightPos.forEach((p, k) => {
+        qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), lightQ[k]);
+        mm.compose(new THREE.Vector3(p.x, WALL + ROOF - 0.15, p.z), qq, one);
+        strips.setMatrixAt(k, mm);
+        const nrm = new THREE.Vector3(Math.cos(lightQ[k]), 0, -Math.sin(lightQ[k]));
+        for (let sd = 0; sd < 2; sd++) {
+          const o = (sd === 0 ? 1 : -1) * (TW - 0.2);
+          mm.compose(new THREE.Vector3(p.x + nrm.x * o, 1.6, p.z + nrm.z * o), qq, one);
+          beacons.setMatrixAt(k * 2 + sd, mm);
+        }
+      });
+      strips.count = lightPos.length;
+      beacons.count = lightPos.length * 2;
+      strips.frustumCulled = beacons.frustumCulled = false;
+      g.add(strips, beacons);
+    }
+
+    /* ---------- falaises : parois rocheuses déchiquetées le long de la piste ---------- */
+    for (const cf of track.cliffs ?? []) {
+      const sides = cf.side === 0 ? [1, -1] : [cf.side];
+      const i0 = Math.floor(cf.a * N);
+      const i1 = Math.floor(cf.b * N);
+      for (const sd of sides) {
+        const pos: number[] = [];
+        const idx: number[] = [];
+        let n = 0;
+        const hash = (k: number) => { const x = Math.sin(k * 12.9898 + sd * 78.233) * 43758.5453; return x - Math.floor(x); };
+        for (let i = i0; i <= i1; i += 3) {
+          if (inTunnel[i % N]) continue;
+          const sp = samples[i % N];
+          const nr = normals[i % N];
+          const h = 11 + hash(i) * 20;
+          const rows3: [number, number][] = [
+            [BARRIER_AT + 4, -1],
+            [BARRIER_AT + 6 + hash(i + 7) * 4, h],
+            [BARRIER_AT + 17 + hash(i + 3) * 6, h * (0.7 + hash(i + 5) * 0.3)],
+            [BARRIER_AT + 30, -2],
+          ];
+          for (const [off, y] of rows3) pos.push(sp.x + nr.x * off * sd, y, sp.z + nr.z * off * sd);
+          if (n > 0) {
+            for (let c = 0; c < 3; c++) {
+              const a = (n - 1) * 4 + c;
+              idx.push(a, a + 4, a + 1, a + 1, a + 4, a + 5);
+            }
+          }
+          n++;
+        }
+        if (n < 2) continue;
+        const cg = new THREE.BufferGeometry();
+        cg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        cg.setIndex(idx);
+        cg.computeVertexNormals();
+        const rock = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({
+          color: track.env === "coast" ? 0x6b665c : track.env === "desert" ? 0x9a6a46 : 0x5b5a57, roughness: 1, flatShading: true, side: THREE.DoubleSide,
+        }));
+        rock.frustumCulled = false;
+        g.add(rock);
+      }
+    }
+
+
+    /* ---------- décor propre à chaque circuit (graine = identifiant du circuit) ---------- */
+    {
+      let h = 2166136261;
+      for (const ch of track.id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+      let st = h >>> 0;
+      const sr = () => { st = (Math.imul(st, 1664525) + 1013904223) >>> 0; return st / 4294967296; };
+      const clearAll = (px: number, pz: number, d: number): boolean => {
+        if (!clearOfTrack(px, pz, d)) return false;
+        if (branch) {
+          const dd = d * d;
+          for (let k = 0; k < branch.m; k += 2) {
+            const dx = branch.r.samples[k].x - px, dz = branch.r.samples[k].z - pz;
+            if (dx * dx + dz * dz < dd) return false;
+          }
+        }
+        return true;
+      };
+      const mm = new THREE.Matrix4();
+      const qq = new THREE.Quaternion();
+      const ee = new THREE.Euler();
+      const sc = new THREE.Vector3();
+      const pp = new THREE.Vector3();
+      /** place `count` objets à côté de la piste (ou loin), renvoie les positions retenues */
+      const scatter = (count: number, offMin: number, offMax: number, clear: number): THREE.Vector3[] => {
+        const out: THREE.Vector3[] = [];
+        for (let n = 0; n < count; n++) {
+          for (let a = 0; a < 6; a++) {
+            const si = Math.floor(sr() * N);
+            if (inTunnel[si]) continue;
+            const sd = sr() < 0.5 ? 1 : -1;
+            pp.copy(samples[si]).addScaledVector(normals[si], sd * (offMin + sr() * (offMax - offMin)));
+            if (clearAll(pp.x, pp.z, clear)) { out.push(pp.clone()); break; }
+          }
+        }
+        return out;
+      };
+      const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, pts: THREE.Vector3[], fn: (p: THREE.Vector3) => { y: number; s: THREE.Vector3; rx?: number }) => {
+        const im = new THREE.InstancedMesh(geo, mat, Math.max(1, pts.length));
+        pts.forEach((p, k) => {
+          const r = fn(p);
+          ee.set(r.rx ?? 0, sr() * Math.PI * 2, 0);
+          qq.setFromEuler(ee);
+          mm.compose(new THREE.Vector3(p.x, r.y, p.z), qq, r.s);
+          im.setMatrixAt(k, mm);
+        });
+        im.count = pts.length;
+        im.instanceMatrix.needsUpdate = true;
+        im.frustumCulled = false;
+        g.add(im);
+        return im;
+      };
+      const green = [0x2d5b2f, 0x3a6a36, 0x24502e, 0x4a7a3a][Math.floor(sr() * 4)];
+      if (track.env === "coast") {
+        const pts = scatter(70 + Math.floor(sr() * 60), BARRIER_AT + 6, BARRIER_AT + 60, BARRIER_AT + 5);
+        inst(new THREE.CylinderGeometry(0.22, 0.38, 7.5, 6), new THREE.MeshStandardMaterial({ color: 0x6b5236, roughness: 1 }), pts, () => ({ y: 3.75, s: sc.set(1, 0.8 + sr() * 0.5, 1).clone() }));
+        inst(new THREE.ConeGeometry(3.1, 1.3, 7), new THREE.MeshStandardMaterial({ color: green, roughness: 0.9, flatShading: true }), pts, () => ({ y: 7.4, s: sc.set(1, 1, 1).clone(), rx: 0.15 }));
+      } else if (track.env === "forest" || track.env === "mountain") {
+        const dense = track.env === "forest";
+        const pts = scatter(dense ? 320 : 90, BARRIER_AT + 5, BARRIER_AT + (dense ? 90 : 40), BARRIER_AT + 4);
+        inst(new THREE.CylinderGeometry(0.3, 0.45, 3, 6), new THREE.MeshStandardMaterial({ color: 0x4a3a28, roughness: 1 }), pts, () => ({ y: 1.5, s: sc.set(1, 1, 1).clone() }));
+        inst(new THREE.ConeGeometry(2.6, 6.5, 7), new THREE.MeshStandardMaterial({ color: green, roughness: 0.95, flatShading: true }), pts, () => { const k = 0.8 + sr() * 0.9; return { y: 3 + 3.25 * k, s: sc.set(k, k, k).clone() }; });
+        if (track.env === "mountain") {
+          const rk = scatter(70, BARRIER_AT + 4, BARRIER_AT + 40, BARRIER_AT + 3);
+          inst(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x6d6a66, roughness: 1, flatShading: true }), rk, () => { const k = 0.8 + sr() * 2.4; return { y: k * 0.4, s: sc.set(k, k * 0.7, k).clone() }; });
+        }
+      } else if (track.env === "desert") {
+        const cac = scatter(60, BARRIER_AT + 5, BARRIER_AT + 70, BARRIER_AT + 4);
+        inst(new THREE.CylinderGeometry(0.35, 0.4, 3.6, 7), new THREE.MeshStandardMaterial({ color: 0x4f7a43, roughness: 1 }), cac, () => ({ y: 1.8, s: sc.set(1, 0.7 + sr() * 0.9, 1).clone() }));
+        const mesas = scatter(10 + Math.floor(sr() * 8), 140, 520, 120);
+        inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: [0x9a5a3a, 0xb06a44, 0x8c5236][Math.floor(sr() * 3)], roughness: 1, flatShading: true }), mesas, () => {
+          const w = 60 + sr() * 100, hh = 22 + sr() * 45;
+          return { y: hh / 2 - 1, s: sc.set(w, hh, w * (0.6 + sr() * 0.6)).clone() };
+        });
+      } else if (track.env === "city") {
+        const pan = scatter(8 + Math.floor(sr() * 6), BARRIER_AT + 4, BARRIER_AT + 10, BARRIER_AT + 3);
+        const cols = [0xe3b23c, 0x2f7fd0, 0xd63a2f];
+        cols.forEach((c, ci) => {
+          const mine = pan.filter((_, k) => k % 3 === ci);
+          inst(new THREE.BoxGeometry(9, 3.8, 0.3), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: track.theme.sunIntensity < 1.6 ? 0.9 : 0.15, roughness: 0.7 }), mine, () => ({ y: 6.4, s: sc.set(1, 1, 1).clone() }));
+          inst(new THREE.CylinderGeometry(0.18, 0.18, 6.4, 6), steel, mine, () => ({ y: 3.2, s: sc.set(1, 1, 1).clone() }));
+        });
+      }
+      /* passerelles au-dessus de la piste (toutes ambiances sauf montagne et désert) */
+      if (track.env !== "mountain" && track.env !== "desert") {
+        const nOver = 2 + Math.floor(sr() * 3);
+        const deckMat = new THREE.MeshStandardMaterial({ color: 0x5b6068, roughness: 0.85 });
+        for (let k = 0; k < nOver; k++) {
+          for (let a = 0; a < 12; a++) {
+            const si = Math.floor(sr() * N);
+            const rel = (si - startIdx + N) % N;
+            if (inTunnel[si] || nearTunnel(si, 30) || rel > N - 120 || rel < 60) continue;
+            if (branch) {
+              const rb = (si - branch.a + N) % N;
+              if (rb < branch.span + 40 || rb > N - 40) continue;
+            }
+            const nr = normals[si];
+            const W = (BARRIER_AT + 4) * 2;
+            const deck = new THREE.Mesh(new THREE.BoxGeometry(W, 1.1, 7), deckMat);
+            deck.position.copy(samples[si]).setY(7.4);
+            deck.rotation.y = Math.atan2(-nr.z, nr.x);
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(W, 0.5, 7.2), new THREE.MeshStandardMaterial({ color: 0xd8a01d, roughness: 0.7 }));
+            rail.position.copy(deck.position).setY(8.2);
+            rail.rotation.y = deck.rotation.y;
+            rail.scale.set(1, 0.4, 1);
+            g.add(deck, rail);
+            for (const sd of [1, -1]) {
+              const pil = new THREE.Mesh(new THREE.BoxGeometry(1.8, 7.4, 2.4), deckMat);
+              pil.position.copy(samples[si]).addScaledVector(nr, sd * (BARRIER_AT + 3.2)).setY(3.7);
+              pil.rotation.y = deck.rotation.y;
+              g.add(pil);
+            }
+            break;
+          }
+        }
+      }
+    }
+
     scene.add(g);
     world = g;
 
-    const data: TrackData = { curve, samples, tangents, normals, kappa, startIdx, trackLen, mapPath, radars };
+    const data: TrackData = { main: { samples, tangents, normals, kappa, n: N, cyc: true }, branch, curve, samples, tangents, normals, kappa, startIdx, trackLen, mapPath, radars, inTunnel };
     trackFlags = flags;
     return data;
   }
@@ -1442,7 +1987,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.36, 14);
     const wheelMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.92 });
     const rimGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.38, 8);
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.35, metalness: 0.8 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: def.style === "classic" ? 0xe6e9ee : def.style === "wedge" ? 0x1a1c20 : def.style === "hyper" ? 0xdfeaf5 : 0x9aa0a8, roughness: 0.35, metalness: 0.8 });
     const trackW = def.style === "openwheel" ? 1.18 : 0.98;
     const wp: [number, number, boolean][] = [
       [trackW, 1.5, true], [-trackW, 1.5, true], [trackW, -1.5, false], [-trackW, -1.5, false],
@@ -1597,6 +2142,82 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         rd.rotation.y = sx * Math.PI / 2;
         body.add(rd);
       }
+    } else if (def.style === "classic") {
+      // GT classique : long capot, cabine reculée, pare-chocs chromés, phares ronds
+      const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.18, metalness: 0.95 });
+      add(new THREE.BoxGeometry(1.86, 0.46, 4.7), paint, 0, 0.56, 0);
+      add(new THREE.BoxGeometry(1.6, 0.26, 1.9), paint, 0, 0.78, 1.6);
+      add(new THREE.BoxGeometry(1.5, 0.46, 1.5), paint, 0, 1.0, -0.55);
+      const wind = add(new THREE.BoxGeometry(1.44, 0.4, 0.1), glass, 0, 0.98, 0.25);
+      wind.rotation.x = -0.7;
+      const rearW = add(new THREE.BoxGeometry(1.4, 0.34, 0.1), glass, 0, 0.98, -1.35);
+      rearW.rotation.x = 0.62;
+      for (const sx of [1, -1]) {
+        add(new THREE.BoxGeometry(0.34, 0.4, 1.4), paint, sx * 1.0, 0.52, 1.5);
+        add(new THREE.BoxGeometry(0.36, 0.44, 1.5), paint, sx * 1.02, 0.54, -1.5);
+        add(new THREE.BoxGeometry(0.04, 0.28, 0.9), glass, sx * 0.76, 1.0, -0.55);
+        add(new THREE.BoxGeometry(0.05, 0.05, 4.2), chrome, sx * 0.94, 0.36, 0);
+      }
+      add(new THREE.BoxGeometry(1.95, 0.1, 0.16), chrome, 0, 0.42, 2.42);
+      add(new THREE.BoxGeometry(1.95, 0.1, 0.16), chrome, 0, 0.42, -2.42);
+      add(new THREE.BoxGeometry(0.9, 0.34, 0.06), chrome, 0, 0.64, 2.37);
+      const hl = new THREE.CylinderGeometry(0.19, 0.19, 0.1, 14);
+      hl.rotateX(Math.PI / 2);
+      add(hl, lightMat, 0.68, 0.72, 2.34);
+      add(hl.clone(), lightMat, -0.68, 0.72, 2.34);
+      if (def.stripe !== null) {
+        const sm = new THREE.MeshStandardMaterial({ color: def.stripe, roughness: 0.5 });
+        add(new THREE.BoxGeometry(1.88, 0.02, 0.1), sm, 0, 0.8, 0.2).scale.set(1, 1, 1);
+      }
+    } else if (def.style === "hyper") {
+      // hypercar futuriste : fuselage bas, bandeaux LED cyan, grand aileron, accents bleus
+      const ledMat = new THREE.MeshStandardMaterial({ color: 0xbff6ff, emissive: 0x2fe6ff, emissiveIntensity: 2.2 });
+      const accent = new THREE.MeshStandardMaterial({ color: def.stripe ?? 0x1f6bff, roughness: 0.35, metalness: 0.5 });
+      add(new THREE.BoxGeometry(2.0, 0.36, 4.7), paint, 0, 0.5, 0);
+      add(new THREE.BoxGeometry(1.7, 0.2, 1.7), paint, 0, 0.4, 2.35).rotation.x = 0.08;
+      const cab = new THREE.Mesh(new THREE.SphereGeometry(0.7, 14, 8), glass);
+      cab.scale.set(1.1, 0.6, 1.5);
+      cab.position.set(0, 0.8, -0.2);
+      body.add(cab);
+      add(new THREE.BoxGeometry(1.5, 0.22, 1.5), paint, 0, 0.82, -1.35);
+      for (const sx of [1, -1]) {
+        add(new THREE.BoxGeometry(0.34, 0.4, 1.6), paint, sx * 1.03, 0.5, -1.3);
+        add(new THREE.BoxGeometry(0.1, 0.26, 2.3), accent, sx * 1.02, 0.46, 0.2);
+        add(new THREE.BoxGeometry(0.5, 0.05, 0.08), ledMat, sx * 0.6, 0.55, 2.82);
+        add(new THREE.BoxGeometry(0.62, 0.04, 0.06), ledMat, sx * 0.55, 0.47, 2.84);
+        add(new THREE.BoxGeometry(0.08, 0.5, 0.34), accent, sx * 0.8, 1.15, -2.2);
+      }
+      add(new THREE.BoxGeometry(2.2, 0.07, 0.75), paint, 0, 1.42, -2.25);
+      add(new THREE.BoxGeometry(2.24, 0.03, 0.12), accent, 0, 1.46, -2.58);
+      add(new THREE.BoxGeometry(2.1, 0.05, 0.6), accent, 0, 0.26, 2.75);
+      add(new THREE.BoxGeometry(0.9, 0.02, 3.6), accent, 0, 0.7, 0.3);
+    } else if (def.style === "wedge") {
+      // supercar anguleuse : nez en coin, prises d'air sur le capot, grand aileron, roues noires
+      add(new THREE.BoxGeometry(2.0, 0.38, 4.7), paint, 0, 0.5, 0);
+      const nose = add(new THREE.BoxGeometry(1.9, 0.16, 1.9), paint, 0, 0.48, 2.5);
+      nose.rotation.x = 0.1;
+      const cab = add(new THREE.BoxGeometry(1.5, 0.42, 1.7), paint, 0, 0.92, -0.35);
+      const wind = add(new THREE.BoxGeometry(1.44, 0.4, 0.1), glass, 0, 0.9, 0.62);
+      wind.rotation.x = -0.82;
+      const rearW = add(new THREE.BoxGeometry(1.4, 0.3, 0.1), glass, 0, 0.92, -1.3);
+      rearW.rotation.x = 0.7;
+      void cab;
+      for (const sx of [1, -1]) {
+        add(new THREE.BoxGeometry(0.36, 0.34, 1.5), paint, sx * 1.04, 0.52, 1.45);
+        add(new THREE.BoxGeometry(0.38, 0.4, 1.7), paint, sx * 1.06, 0.55, -1.45);
+        add(new THREE.BoxGeometry(0.28, 0.03, 0.9), dark, sx * 0.4, 0.7, 1.7);
+        add(new THREE.BoxGeometry(0.1, 0.4, 0.34), dark, sx * 0.8, 1.1, -2.25);
+        add(new THREE.BoxGeometry(0.04, 0.2, 1.5), dark, sx * 1.0, 0.4, 0);
+      }
+      add(new THREE.BoxGeometry(2.2, 0.08, 0.7), dark, 0, 1.36, -2.3);
+      add(new THREE.BoxGeometry(2.0, 0.05, 0.5), dark, 0, 0.28, 2.85);
+      add(new THREE.BoxGeometry(0.5, 0.05, 0.4), dark, 0, 0.7, -0.3);
+      if (def.stripe !== null) {
+        const sm = new THREE.MeshStandardMaterial({ color: def.stripe, roughness: 0.5 });
+        add(new THREE.BoxGeometry(0.2, 0.02, 4.72), sm, 0, 0.7, 0);
+      }
+      add(new THREE.BoxGeometry(0.5, 0.07, 0.06), lightMat, 0.62, 0.54, 3.05);
+      add(new THREE.BoxGeometry(0.5, 0.07, 0.06), lightMat, -0.62, 0.54, 3.05);
     } else if (def.style === "proto") {
       add(new THREE.BoxGeometry(1.9, 0.34, 4.8), paint, 0, 0.42, 0);
       add(new THREE.BoxGeometry(1.5, 0.22, 1.4), paint, 0, 0.34, 2.4);
@@ -1732,6 +2353,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         topSpeed: d.top,
         latAccel: d.isPlayer ? 17.5 * playerDef.grip * playerDef.grip + 3.5 : lerp(AI_TUNING.cornerGripStart, AI_TUNING.cornerGripEnd, t) * gripF * (0.94 + 0.06 * d.skill),
         accel: d.isPlayer ? playerDef.accel : playerDef.accel * lerp(AI_TUNING.paceStart, AI_TUNING.paceEnd, t),
+        route: 0, wantBranch: !d.isPlayer && Math.random() < 0.3 + 0.5 * d.skill,
         idx: 0, progress: 0, linePasses: 0, lapStart: 0, raceStart: null,
         lapTimes: [], bestLap: Infinity, finished: false, finishTotal: 0,
         offTrack: false, onCurb: false, lateral: 0, wrongWayT: 0, stuckT: 0, mapX: 0, mapY: 0,
@@ -1760,6 +2382,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       car.steerVis = 0;
       car.drift = 0;
       car.idx = gi;
+      car.route = 0;
       car.progress = ((gi - tr.startIdx + N) % N) / N;
       car.linePasses = 0;
       car.lapTimes = [];
@@ -1958,7 +2581,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
   interface Inputs { throttle: number; brake: number; steer: number; handbrake: boolean; reverse: boolean; nitro: boolean }
 
-  const keys = { up: false, down: false, left: false, right: false, hand: false, nitro: false };
+  const keys = { up: false, down: false, left: false, right: false, hand: false, nitro: false, rev: false };
   let nitroActive = false;
   let steerOverride: number | null = null; // pilotage analogique (gyroscope mobile)
   let autoThrottle = false; // accélération automatique (mobile)
@@ -1981,8 +2604,9 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   }
   function respawnPlayer(): void {
     if (mode !== "race" || paused || !player || !T || player.finished) return;
-    const tan = T.tangents[player.idx];
-    player.pos.copy(T.samples[player.idx]);
+    const PR = rt(player);
+    const tan = PR.tangents[player.idx];
+    player.pos.copy(PR.samples[player.idx]);
     player.heading = Math.atan2(tan.x, tan.z);
     player.speed = 0;
     player.drift = 0;
@@ -2005,23 +2629,81 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", onBlurClear);
 
+  function rt(c: { route: number }): Route {
+    return c.route && T!.branch ? T!.branch.r : T!.main;
+  }
+
+  /** Indice équivalent sur la piste principale (sert à la progression et aux classements). */
+  function eqIdx(c: CarState): number {
+    const B = T!.branch;
+    if (!c.route || !B) return c.idx;
+    return (B.a + (Math.min(c.idx, B.m - 1) / (B.m - 1)) * B.span) % N;
+  }
+
   function nearestIdx(car: CarState): void {
     if (!T) return;
+    const r = rt(car);
     let best = car.idx;
     let bestD = Infinity;
     // fenêtre volontairement courte : évite de "sauter" sur un autre
     // segment du tracé dans les chicanes (faux hors-piste)
     for (let o = -14; o <= 14; o++) {
-      const i = (car.idx + o + N * 2) % N;
-      const d = T.samples[i].distanceToSquared(car.pos);
+      const i = rix(r, car.idx + o);
+      const d = r.samples[i].distanceToSquared(car.pos);
       if (d < bestD) { bestD = d; best = i; }
     }
     car.idx = best;
   }
 
+  /** Passage piste principale <-> raccourci : géométrique pour tous, volontaire pour les IA. */
+  function switchRoute(car: CarState): void {
+    const B = T!.branch;
+    if (!B) return;
+    const Mn = T!.main;
+    const br = B.r;
+    if (!car.route) {
+      const rel = (car.idx - B.a + N) % N;
+      if (rel > 90 || rel > B.span - 3) return;
+      if (!car.isPlayer && car.wantBranch && rel <= 3) { car.route = 1; car.idx = 0; return; }
+      let bd = Infinity, bk = 0;
+      const kmax = Math.min(B.m - 1, 85);
+      for (let k = 0; k <= kmax; k++) {
+        const d = br.samples[k].distanceToSquared(car.pos);
+        if (d < bd) { bd = d; bk = k; }
+      }
+      const dm = Mn.samples[car.idx].distanceToSquared(car.pos);
+      if (bk > 1 && Math.sqrt(bd) + 1 < Math.sqrt(dm)) { car.route = 1; car.idx = bk; }
+    } else {
+      const k = car.idx;
+      if (k >= B.m - 1) {
+        car.route = 0;
+        car.idx = B.b;
+        if (!car.isPlayer) car.wantBranch = Math.random() < 0.3 + 0.5 * car.skill;
+        return;
+      }
+      let lo: number, hi: number;
+      if (k > B.m - 90) { lo = B.b - 75; hi = B.b + 4; }
+      else if (k < 75) { lo = B.a - 4; hi = B.a + 85; }
+      else return;
+      let bd = Infinity, bi = 0;
+      for (let i = lo; i <= hi; i++) {
+        const ii = (i + N * 2) % N;
+        const d = Mn.samples[ii].distanceToSquared(car.pos);
+        if (d < bd) { bd = d; bi = ii; }
+      }
+      const dbr = br.samples[k].distanceToSquared(car.pos);
+      if (Math.sqrt(bd) + 1 < Math.sqrt(dbr)) {
+        car.route = 0;
+        car.idx = bi;
+        if (!car.isPlayer && k > B.m - 90) car.wantBranch = Math.random() < 0.3 + 0.5 * car.skill;
+      }
+    }
+  }
+
   function stepCar(car: CarState, inp: Inputs, dt: number, raceT: number): void {
     if (!T) return;
     let vmax = car.topSpeed * (1 - car.damage * 0.0025); // dégâts => perte de pointe
+    if (car.route) vmax *= 0.92; // piste de terre : plus lente
     const dmgAccel = 1 - car.damage * 0.002;
     // NITRO (tous les pilotes) — recharge lente, consommation rapide
     let carNitro = false;
@@ -2085,8 +2767,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     if (car.onCurb && Math.abs(car.speed) > 18 && car.hopY === 0 && Math.random() < 6 * dt) car.hopV = 1.1 + Math.random() * 0.9;
 
     nearestIdx(car);
-    const s = T.samples[car.idx];
-    const nrm = T.normals[car.idx];
+    switchRoute(car);
+    const Rr = rt(car);
+    const s = Rr.samples[car.idx];
+    const nrm = Rr.normals[car.idx];
     const lat = (car.pos.x - s.x) * nrm.x + (car.pos.z - s.z) * nrm.z;
     car.lateral = lat;
     const aLat = Math.abs(lat);
@@ -2099,7 +2783,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       car.pos.x = s.x + nrm.x * cl;
       car.pos.z = s.z + nrm.z * cl;
       // angle d'attaque : 0 = on frotte la glissière, 1 = on la percute de face
-      const tg = T.tangents[car.idx];
+      const tg = Rr.tangents[car.idx];
       const along = Math.sin(car.heading) * tg.x + Math.cos(car.heading) * tg.z;
       const sinA = Math.sqrt(Math.max(0, 1 - along * along));
       const sp = Math.abs(car.speed);
@@ -2129,7 +2813,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
     const prev = car.progress;
     // progression relative à la VRAIE ligne de départ : 0 sur la ligne, continue sur tout le tour
-    car.progress = ((car.idx - T.startIdx + N) % N) / N;
+    car.progress = ((eqIdx(car) - T.startIdx + N) % N) / N;
     const lpPrev = prev;
     const lpNew = car.progress;
     if (lpPrev > 0.92 && lpNew < 0.08 && raceT > 0.4) {
@@ -2178,9 +2862,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     else car.stuckT = 0;
     if (car.stuckT > 5.5) {
       // sauvetage : recentrage sur la piste pour garantir la fin de course
-      const s = T.samples[car.idx];
+      const RR = rt(car);
+      const s = RR.samples[car.idx];
       car.pos.copy(s);
-      car.heading = Math.atan2(T.tangents[car.idx].x, T.tangents[car.idx].z);
+      car.heading = Math.atan2(RR.tangents[car.idx].x, RR.tangents[car.idx].z);
       car.speed = 0;
       car.stuckT = 0;
       inp.throttle = 1;
@@ -2196,9 +2881,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
     const horizon = 12 + Math.abs(car.speed) * 1.15;
     let minV = car.topSpeed;
+    const AR = rt(car);
     for (let o = 0; o < horizon; o += 2) {
-      const j = (car.idx + o) % N;
-      const k = Math.abs(T.kappa[j]);
+      const j = rix(AR, car.idx + o);
+      const k = Math.abs(AR.kappa[j]);
       if (k > 0.0004) {
         const v = Math.sqrt(car.latAccel / k);
         if (v < minV) minV = v;
@@ -2268,14 +2954,14 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     // (sinon la voiture vise en travers du virage et coupe à travers la glissière intérieure)
     const dsStep = T.trackLen / N;
     let kLook = 0;
-    for (let o = 0; o < 16; o += 2) kLook = Math.max(kLook, Math.abs(T.kappa[(car.idx + o) % N]));
+    for (let o = 0; o < 16; o += 2) kLook = Math.max(kLook, Math.abs(AR.kappa[rix(AR, car.idx + o)]));
     const sagLimit = kLook > 0.002 ? Math.sqrt(5 / kLook) : Infinity; // flèche de la corde <= 2,5 m
     const lookM = Math.max(5, Math.min(6 + Math.abs(car.speed) * 0.5, sagLimit));
     const la = Math.max(2, Math.round(lookM / dsStep));
-    const j = (car.idx + la) % N;
+    const j = rix(AR, car.idx + la);
     // ligne de course personnalisée : certains cordent serré, d'autres roulent large
-    const off = clamp(-clamp(T.kappa[j] * 260, -3.2, 3.2) + car.lineBias, -HALF_W + 2, HALF_W - 2);
-    const tp = T.samples[j].clone().addScaledVector(T.normals[j], off);
+    const off = clamp(-clamp(AR.kappa[j] * 260, -3.2, 3.2) + car.lineBias, -HALF_W + 2, HALF_W - 2);
+    const tp = AR.samples[j].clone().addScaledVector(AR.normals[j], off);
     const err = wrapAngle(Math.atan2(tp.x - car.pos.x, tp.z - car.pos.z) - car.heading);
     inp.steer = clamp(inp.steer + err * 2.1, -1, 1);
     // convention : steer positif => gauche ; physique tourne avec -steer
@@ -2284,7 +2970,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     // nitro IA : ligne droite dégagée ou attaque en cours
     let straight = true;
     for (let o = 2; o < 24; o += 4) {
-      if (Math.abs(T.kappa[(car.idx + o) % N]) > 0.0045) { straight = false; break; }
+      if (Math.abs(AR.kappa[rix(AR, car.idx + o)]) > 0.0045) { straight = false; break; }
     }
     inp.nitro =
       (straight && inp.throttle > 0.5 && car.nitroRes > 20) ||
@@ -2495,6 +3181,9 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     if (mode === "showroom") {
       const a = t * 0.32 + 0.9;
       const c = player.pos;
+      player.group.visible = true;
+      player.group.position.copy(c);
+      player.group.rotation.y = player.heading;
       const desired = new THREE.Vector3(c.x + Math.cos(a) * 7.4, 2.1 + Math.sin(t * 0.5) * 0.25, c.z + Math.sin(a) * 7.4);
       camPos.lerp(desired, 1 - Math.exp(-5 * dt));
       camera.position.copy(camPos);
@@ -2551,6 +3240,15 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
 
+    /* ambiance de tunnel : lumière du jour et brouillard s'éteignent progressivement */
+    if (T && player) {
+      const k = !player.route && T.inTunnel[player.idx] && mode !== "showroom" && mode !== "attract" ? 1 : 0;
+      tunnelK += (k - tunnelK) * Math.min(1, dt * 3.5);
+      sun.intensity = baseSun * (1 - 0.94 * tunnelK);
+      hemi.intensity = 1.55 * (1 - tunnelK) + 1.05 * tunnelK;
+      (scene.fog as THREE.Fog).color.copy(baseFog).multiplyScalar(1 - 0.88 * tunnelK);
+    }
+
     try {
     if (!paused) {
       for (const f of trackFlags) f.mesh.rotation.y = f.baseRot + Math.sin(t * 5 + f.seed) * 0.45;
@@ -2584,11 +3282,11 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
               ? { throttle: 0, brake: mode === "finished" ? 0.4 : 1, steer: 0, handbrake: false, reverse: false, nitro: false }
               : (() => {
                   const base: Inputs = {
-                    throttle: keys.up || autoThrottle ? 1 : 0,
+                    throttle: keys.rev ? 0 : keys.up || autoThrottle ? 1 : 0,
                     brake: keys.down ? 1 : 0,
                     steer: steerOverride !== null ? steerOverride : (keys.left ? -1 : 0) + (keys.right ? 1 : 0),
                     handbrake: keys.hand,
-                    reverse: keys.down && !autoThrottle,
+                    reverse: keys.rev || (keys.down && !autoThrottle),
                     nitro: keys.nitro,
                   };
                   if (autoSteer && mode === "race") {
@@ -2614,7 +3312,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         collideCars(dt);
 
         if (mode === "race" && player) {
-          const tan = T!.tangents[player.idx];
+          const tan = rt(player).tangents[player.idx];
           const dot = Math.sin(player.heading) * tan.x + Math.cos(player.heading) * tan.z;
           if (dot < -0.2 && player.speed > 3) player.wrongWayT += dt;
           else if (dot > 0.2) player.wrongWayT = 0;
@@ -2624,7 +3322,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
           // radars
           let inRadar: number | null = null;
           for (const r of T!.radars) {
-            const d = (player.idx - r.idx + N) % N;
+            const d = (Math.floor(eqIdx(player)) - r.idx + N) % N;
             if (d >= N - 38 || d <= 8) inRadar = r.limit;
             if (d <= 8 && r.lastLap !== player.linePasses) {
               r.lastLap = player.linePasses;
@@ -2707,13 +3405,14 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       const ahead: number[] = [];
       if (T) {
         const ds = T.trackLen / N;
+        const PV = rt(player);
         for (let o = 2; o < 130; o += 2) {
-          const k = T.kappa[(player.idx + o) % N];
+          const k = PV.kappa[rix(PV, player.idx + o)];
           if (Math.abs(k) > 0.0075) { turnDir = k > 0 ? 1 : -1; turnDist = o * ds; turnSharp = Math.abs(k) > 0.014; break; }
         }
         const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
         for (let o = 0; o <= 150; o += 10) {
-          const sp = T.samples[(player.idx + o) % N];
+          const sp = PV.samples[rix(PV, player.idx + o)];
           const rx = sp.x - player.pos.x, rz = sp.z - player.pos.z;
           ahead.push(rz * fx - rx * fz, rx * fx + rz * fz);
         }
@@ -2846,11 +3545,14 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     setMusic(on: boolean): void { audio.setMusic(on); },
     setVolume(v: number): void { audio.setMasterVolume(v); },
     setMusicLevel(v: number): void { audio.setMusicLevel(v); },
-    input(name: "up" | "down" | "left" | "right" | "hand" | "nitro", on: boolean): void {
+    input(name: "up" | "down" | "left" | "right" | "hand" | "nitro" | "rev", on: boolean): void {
       keys[name] = on;
     },
     setSteer(v: number | null): void {
       steerOverride = v;
+    },
+    respawn(): void {
+      respawnPlayer();
     },
     setMobile(on: boolean): void {
       autoThrottle = on;
@@ -2888,6 +3590,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         Object.assign(player, built);
         showroomDef = def;
       }
+      /* la nouvelle carrosserie est créée à l'origine : on la pose sur la grille, sinon on ne voit rien */
+      player.group.visible = true;
+      player.group.position.copy(player.pos);
+      player.group.rotation.y = player.heading;
       mode = "showroom";
       cars.forEach((c) => { c.group.visible = c.isPlayer; });
       cb.onSession("SALLE D'EXPOSITION");

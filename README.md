@@ -91,6 +91,15 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.5 — 100 niveaux, circuits variés, nouvelles voitures
+
+- **100 niveaux / 10 séries** (Côte, Montagne, Désert, Forêt, Nuit, Élite, Légende…). Règle d'étoiles claire : 1er = 3 ★, 2e = 2 ★, 3e = 1 ★ ; chaque série demande un total d'étoiles, affiché (« Il te manque N ★ »).
+- **Circuits générés** plus longs et plus larges, archétypes différents (épingles serrées, enchaînements rapides, montagne…), **tunnels**, falaises, décors propres à chaque circuit.
+- **Raccourcis** : une route en terre rejoint la piste plus loin et fait gagner ~5–6 s ; l'IA l'utilise aussi.
+- **Mobile** : bouton marche arrière (R) et « retour piste » (↺), direction au gyroscope plus réactive, repli sur les boutons plus rapide.
+- **3 nouvelles voitures** : CLASSICA GT (GT d'époque bordeaux), AURORA X (hypercar blanche/bleue à LED), VEKTOR W (supercar anguleuse).
+- Correctif : les voitures étaient invisibles dans le showroom.
+
 ## v1.4 — nouvelle interface
 - **Accueil showroom** : la voiture tourne en 3D, onglets de classe D/C/B/A/S, barres de stats, flèches précédent/suivant, achat/choix/réparation, bouton CARRIÈRE, duel en ligne verrouillé.
 - **Carrière dans sa propre fenêtre** : 5 séries (Amateur, Urbain, Club, Championnat, Maîtres) avec onglets, tuiles, étoiles requises pour entrer ; fenêtre de détail de course (récompenses 3e/2e/1er, meilleur temps, tracé, voiture + score, bouton COURSE).
