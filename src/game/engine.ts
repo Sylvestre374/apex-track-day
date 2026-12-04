@@ -244,14 +244,14 @@ function dirtCanvas(): HTMLCanvasElement {
 
 function asphaltCanvas(): HTMLCanvasElement {
   return makeCanvas(256, 256, (c) => {
-    c.fillStyle = "#2a2c30";
+    c.fillStyle = "#484b52";
     c.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 2600; i++) {
-      const g = 30 + Math.random() * 34;
+      const g = 62 + Math.random() * 40;
       c.fillStyle = `rgba(${g},${g},${g + 4},${0.25 + Math.random() * 0.3})`;
       c.fillRect(Math.random() * 256, Math.random() * 256, 1.6, 1.6);
     }
-    c.fillStyle = "rgba(10,10,12,0.20)";
+    c.fillStyle = "rgba(10,10,12,0.12)";
     c.fillRect(70, 0, 26, 256);
     c.fillRect(160, 0, 26, 256);
   });
@@ -552,7 +552,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     })
   );
   sunSprite.position.copy(SUN_DIR).multiplyScalar(1250);
-  sunSprite.scale.setScalar(420);
+  sunSprite.scale.setScalar(230);
+  sunSprite.material.opacity = 0.55;
   scene.add(sunSprite);
 
   const hemi = new THREE.HemisphereLight(0x7587a8, 0x3c4a2c, 0.95);
@@ -590,6 +591,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
   const baseFog = new THREE.Color(0x7d4f38);
   let baseSun = 2.6;
+  let baseHemi = 2.0;
   let tunnelK = 0;
   function applyTheme(t: TrackDef["theme"]): void {
     (scene.fog as THREE.Fog).color.set(t.fog);
@@ -602,7 +604,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     sun.intensity = t.sunIntensity;
     hemi.color.set(t.hemiSky);
     hemi.groundColor.set(t.hemiGround).lerp(new THREE.Color(0x8a9070), 0.35);
-    hemi.intensity = 2.0;
+    baseHemi = t.sunIntensity < 1.6 ? 2.7 : 2.0;
+    hemi.intensity = baseHemi;
     sun.intensity = t.sunIntensity * 1.12;
     baseSun = sun.intensity;
     tunnelK = 0;
@@ -1005,11 +1008,11 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       };
       const dirt = new THREE.Mesh(
         ribbonB(HALF_W, -HALF_W, 0.012, 9),
-        new THREE.MeshStandardMaterial({ map: canvasTex(dirtCanvas()), roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+        new THREE.MeshStandardMaterial({ map: canvasTex(asphaltCanvas()), roughness: 0.94, metalness: 0.02, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
       );
       dirt.receiveShadow = true;
       g.add(dirt);
-      const edgeMat = new THREE.MeshStandardMaterial({ color: 0xe3b23c, roughness: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+      const edgeMat = lineMat;
       g.add(new THREE.Mesh(ribbonB(HALF_W - 0.3, HALF_W - 0.6, 0.02, 1), edgeMat), new THREE.Mesh(ribbonB(-HALF_W + 0.6, -HALF_W + 0.3, 0.02, 1), edgeMat));
       // glissières propres au raccourci (jamais sur la piste principale)
       const maxBar = Mb * 2;
@@ -1084,7 +1087,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         sign.rotation.y = Math.atan2(-tangents[ia].x, -tangents[ia].z);
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 6), steel);
         post.position.copy(p).setY(1.2);
-        g.add(sign, post);
+        void sign; void post; // raccourci dissimulé : pas de panneau
       }
     }
 
@@ -1326,6 +1329,15 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         const dx = s.x - px;
         const dz = s.z - pz;
         if (dx * dx + dz * dz < md) return false;
+      }
+      if (branch) {
+        const bm = branch;
+        const md2 = (minD + 4) * (minD + 4);
+        for (let k = 0; k < bm.m; k += 2) {
+          const dx = bm.r.samples[k].x - px;
+          const dz = bm.r.samples[k].z - pz;
+          if (dx * dx + dz * dz < md2) return false;
+        }
       }
       return true;
     };
@@ -1990,7 +2002,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   }
 
   /* surface lissée : sections super-elliptiques le long de l'axe z (avant = +z), interpolées en spline */
-  function loftGeo(stIn: St[], e = 2.6, N = 24, sub = 7): THREE.BufferGeometry {
+  function loftGeo(stIn: St[], e0 = 2.6, N = 24, sub = 7): THREE.BufferGeometry {
+    const e = Math.min(e0, 2.4);
     const first = stIn[0], last = stIn[stIn.length - 1];
     const cap = (s: St, dir: number, k: number): St => {
       const yc = (s[2] + s[3]) / 2, hh = (s[3] - s[2]) / 2;
@@ -2061,7 +2074,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const group = new THREE.Group();
     const body = new THREE.Group();
     group.add(body);
-    const paint = new THREE.MeshStandardMaterial({ color: def.paint, roughness: 0.28, metalness: 0.5 });
+    const paint = new THREE.MeshStandardMaterial({ color: def.paint, roughness: 0.34, metalness: 0.1 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.6, metalness: 0.3 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x0d1116, roughness: 0.15, metalness: 0.7 });
     const wheelsSpin: THREE.Mesh[] = [];
@@ -2081,11 +2094,11 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       return ms;
     };
 
-    const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.36, 14);
+    const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 18);
     const wheelMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.92 });
-    const rimGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.38, 8);
+    const rimGeo = new THREE.CylinderGeometry(0.23, 0.23, 0.32, 12);
     const rimMat = new THREE.MeshStandardMaterial({ color: def.style === "classic" ? 0xe6e9ee : def.style === "wedge" ? 0x1a1c20 : def.style === "hyper" ? 0xdfeaf5 : 0x9aa0a8, roughness: 0.35, metalness: 0.8 });
-    const trackW = def.style === "openwheel" ? 1.18 : 0.98;
+    const trackW = def.style === "openwheel" ? 1.18 : 0.9;
     const wp: [number, number, boolean][] = [
       [trackW, 1.5, true], [-trackW, 1.5, true], [trackW, -1.5, false], [-trackW, -1.5, false],
     ];
@@ -2134,8 +2147,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       addLoft(CB, glass, 2.3);
       addLoft(roofOf(CB), paint, 2.3);
       for (const sx of [1, -1]) {
-        add(new THREE.BoxGeometry(0.34, 0.42, 1.5), paint, sx * 1.02, 0.52, 1.45);
-        add(new THREE.BoxGeometry(0.36, 0.46, 1.7), paint, sx * 1.04, 0.54, -1.45);
       }
       if (def.stripe !== null) {
         const sm = new THREE.MeshStandardMaterial({ color: def.stripe, roughness: 0.5 });
@@ -2181,7 +2192,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       addLoft(roofOf(CB), paint, 3.0);
       for (const sx of [1, -1]) {
         add(new THREE.BoxGeometry(0.28, 0.38, 1.35), paint, sx * 0.99, 0.58, 1.4);
-        add(new THREE.BoxGeometry(0.32, 0.4, 1.5), paint, sx * 1.0, 0.58, -1.4);
       }
       add(new THREE.BoxGeometry(1.76, 0.07, 0.4), under, 0, 1.0, -2.1);
       add(new THREE.BoxGeometry(1.9, 0.07, 0.5), dark, 0, 1.47, -2.2);
@@ -2206,8 +2216,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       addLoft(CB, glass, 2.3);
       addLoft(roofOf(CB), paint, 2.3);
       for (const sx of [1, -1]) {
-        add(new THREE.BoxGeometry(0.34, 0.42, 1.5), paint, sx * 1.03, 0.54, 1.4);
-        add(new THREE.BoxGeometry(0.38, 0.44, 1.6), paint, sx * 1.05, 0.56, -1.4);
       }
       add(new THREE.BoxGeometry(0.5, 0.06, 0.6), trim, 0, 0.74, 1.3);
       add(new THREE.BoxGeometry(1.9, 0.08, 0.34), trim, 0, 0.3, 2.55);
@@ -2235,8 +2243,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       addLoft(CB, glass, 2.3);
       addLoft(roofOf(CB), paint, 2.3);
       for (const sx of [1, -1]) {
-        add(new THREE.BoxGeometry(0.3, 0.42, 1.4), paint, sx * 0.98, 0.54, 1.5);
-        add(new THREE.BoxGeometry(0.32, 0.44, 1.5), paint, sx * 1.0, 0.54, -1.5);
         add(new THREE.BoxGeometry(0.05, 0.05, 4.2), chrome, sx * 0.97, 0.38, 0);
       }
       add(new THREE.BoxGeometry(1.95, 0.1, 0.16), chrome, 0, 0.44, 2.82);
@@ -2256,7 +2262,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       addLoft(CB, glass, 2.1);
       addLoft(roofOf(CB), accent, 2.2);
       for (const sx of [1, -1]) {
-        add(new THREE.BoxGeometry(0.34, 0.4, 1.6), paint, sx * 1.04, 0.5, -1.35);
         add(new THREE.BoxGeometry(0.1, 0.22, 2.3), accent, sx * 1.02, 0.44, 0.3);
         add(new THREE.BoxGeometry(0.5, 0.05, 0.08), ledMat, sx * 0.58, 0.5, 2.7);
         add(new THREE.BoxGeometry(0.62, 0.04, 0.06), ledMat, sx * 0.52, 0.42, 2.76);
@@ -2274,8 +2279,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       addLoft(CB, glass, 2.6);
       addLoft(roofOf(CB), paint, 2.6);
       for (const sx of [1, -1]) {
-        add(new THREE.BoxGeometry(0.34, 0.34, 1.5), paint, sx * 1.04, 0.52, 1.45);
-        add(new THREE.BoxGeometry(0.36, 0.4, 1.7), paint, sx * 1.06, 0.55, -1.45);
         add(new THREE.BoxGeometry(0.26, 0.04, 0.9), dark, sx * 0.4, 0.62, 1.6);
         add(new THREE.BoxGeometry(0.1, 0.4, 0.34), dark, sx * 0.8, 1.12, -2.25);
       }
@@ -2325,6 +2328,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       tl.z = -2.0; tl.y = 0.62;
     }
 
+    if (def.style !== "openwheel") {
+      for (const fz of [1.5, -1.5]) for (const sx of [1, -1]) add(new THREE.BoxGeometry(0.36, 0.3, 1.9), paint, sx * 0.99, 0.7, fz);
+      body.scale.y = def.style === "hyper" || def.style === "wedge" ? 1.2 : def.style === "proto" ? 1.1 : 1.15;
+    }
     add(new THREE.BoxGeometry(0.46, 0.12, 0.06), brakeMat, tl.x, tl.y, tl.z);
     add(new THREE.BoxGeometry(0.46, 0.12, 0.06), brakeMat, -tl.x, tl.y, tl.z);
 
@@ -2531,7 +2538,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       void main(){
         vCol = aColor; vA = aAlpha;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = aSize * uScale / max(-mv.z, 1.0);
+        gl_PointSize = min(aSize * uScale / max(-mv.z, 1.0), 64.0);
+        vA = aAlpha * smoothstep(4.0, 12.0, -mv.z);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
@@ -2628,7 +2636,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       const [wx, wz] = rear(side);
       if (car.offTrack && sp > 5 && rate(34 * Math.min(1, sp / 28))) {
         emit(dirtCol, wx, 0.25, wz, -fx * sp * 0.22 + rnd(-1.2, 1.2), rnd(1.4, 3.2), -fz * sp * 0.22 + rnd(-1.2, 1.2),
-          rnd(0.9, 1.5), rnd(1.5, 2.4), 2.6, 0.55, 1.0);
+          rnd(0.7, 1.1), rnd(0.8, 1.3), 1.6, 0.3, 1.0);
       } else if (car.onCurb && sp > 14 && rate(10)) {
         emit(dirtCol, wx, 0.15, wz, rnd(-0.8, 0.8), rnd(0.6, 1.4), rnd(-0.8, 0.8), rnd(0.5, 0.8), 0.9, 1.6, 0.35, 1.0);
       }
@@ -2858,7 +2866,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       if (car.wallT <= 0 && sp > 6) {
         // vrai impact : dégâts selon la composante normale, rebond vers le centre, cap redressé
         const impactN = sp * sinA;
-        car.damage = clamp(car.damage + impactN * 0.55 + 0.4, 0, 100);
+        car.damage = clamp(car.damage + (impactN > 14 ? (impactN - 14) * 0.6 + 0.5 : 0), 0, 100);
         car.speed *= 1 - (0.06 + 0.5 * sinA);
         car.kickX = -nrm.x * side * clamp(impactN * 0.45, 2, 14);
         car.kickZ = -nrm.z * side * clamp(impactN * 0.45, 2, 14);
@@ -2874,7 +2882,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       } else if (sp > 2) {
         // frottement continu (par seconde) : ralentit et abîme doucement
         car.speed -= Math.sign(car.speed) * 14 * dt;
-        car.damage = clamp(car.damage + 2.2 * dt, 0, 100);
+        car.damage = clamp(car.damage + (sp > 40 ? 0.8 * dt : 0), 0, 100);
         if (Math.random() < 14 * dt) emitImpact(car, nrm.x * side, nrm.z * side, 0.3);
       }
     }
@@ -3090,7 +3098,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
               const crossB = fBx * nz - fBz * nx;
               A.heading += clamp(crossA * j * 0.012, -0.12, 0.12);
               B.heading -= clamp(crossB * j * 0.012, -0.12, 0.12);
-              const dmg = (rel * 0.32 + 0.4) * (A.isPlayer || B.isPlayer ? 1 : 0.2);
+              const dmg = rel > 13 ? ((rel - 13) * 0.45 + 0.5) * (A.isPlayer || B.isPlayer ? 1 : 0.2) : 0;
               A.damage = clamp(A.damage + dmg, 0, 100);
               B.damage = clamp(B.damage + dmg, 0, 100);
               A.hopV = Math.max(A.hopV, clamp(rel * 0.12, 1.0, 2.6));
@@ -3111,7 +3119,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
               }
             } else {
               // frottement / appui prolongé : dégâts par seconde, indépendants du framerate
-              const rub = (A.isPlayer || B.isPlayer ? 1.8 : 0.3) * dt;
+              const rub = 0 * dt;
               A.damage = clamp(A.damage + rub, 0, 100);
               B.damage = clamp(B.damage + rub, 0, 100);
             }
@@ -3313,7 +3321,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       const k = !player.route && T.inTunnel[player.idx] && mode !== "showroom" && mode !== "attract" ? 1 : 0;
       tunnelK += (k - tunnelK) * Math.min(1, dt * 3.5);
       sun.intensity = baseSun * (1 - 0.94 * tunnelK);
-      hemi.intensity = 2.0 * (1 - tunnelK) + 1.05 * tunnelK;
+      hemi.intensity = baseHemi * (1 - tunnelK) + 1.05 * tunnelK;
       (scene.fog as THREE.Fog).color.copy(baseFog).multiplyScalar(1 - 0.88 * tunnelK);
     }
 
@@ -3374,7 +3382,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
           carFx(car, inp, dt);
           if (car.isPlayer) {
             const slipping = (inp.handbrake && Math.abs(car.speed) > 8) || (car.offTrack && Math.abs(car.speed) > 5);
-            if (slipping && Math.abs(car.speed) > 6) addSkid(car);
+            if (slipping && Math.abs(car.speed) > 6 && !car.offTrack) addSkid(car);
           }
         }
         collideCars(dt);
@@ -3599,6 +3607,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     restart(): void { audio.resume(); this.startRace(); },
     toMenu(): void {
       audio.resume();
+      audio.silenceRace();
       paused = false;
       cb.onPauseChange(false);
       mode = "attract";

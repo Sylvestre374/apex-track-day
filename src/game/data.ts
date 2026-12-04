@@ -642,6 +642,7 @@ export interface SaveData {
   daily: { last: string; streak: number }; // dernier jour réclamé (AAAA-MM-JJ) et série en cours
   redeemed: string[];
   bestMs: number[]; // meilleur temps total par niveau (0 = aucun)
+  upgrades: Record<string, number[]>; // [moteur, pneus, aéro] niveaux 0..5 par voiture
 }
 
 export function repairCost(damage: number): number {
@@ -665,6 +666,7 @@ export function defaultSave(): SaveData {
     daily: { last: "", streak: 0 },
     redeemed: [],
     bestMs: Array(TOTAL_LEVELS).fill(0),
+    upgrades: {},
   };
 }
 
@@ -695,6 +697,7 @@ export function loadSave(): SaveData {
       daily: d.daily && typeof d.daily.last === "string" ? { last: d.daily.last, streak: Number(d.daily.streak) || 0 } : base.daily,
       redeemed: Array.isArray(d.redeemed) ? d.redeemed.filter((x) => typeof x === "string") : [],
       bestMs: padTo(d.bestMs, base.bestMs),
+      upgrades: d.upgrades && typeof d.upgrades === "object" ? (d.upgrades as Record<string, number[]>) : {},
     };
   } catch {
     return defaultSave();
@@ -779,3 +782,23 @@ export function dailyState(daily: { last: string; streak: number }): { claimable
 }
 
 export const REDEEM_CODES: Record<string, number> = { APEX2026: 2000, DRIFT: 1000, TAKUMI: 1500, SAKURA: 1500 };
+
+
+/* ------------------------------ améliorations ------------------------------ */
+
+export const UPG_MAX = 5;
+export const UPG_KEYS = ["motor", "tires", "aero"] as const;
+
+export function upgradedCar(c: CarDef, u?: number[]): CarDef {
+  const [m = 0, t = 0, a = 0] = u ?? [];
+  return {
+    ...c,
+    topSpeed: c.topSpeed + m * 0.9 + a * 0.5,
+    accel: c.accel + m * 0.02,
+    grip: c.grip + t * 0.03 + a * 0.012,
+  };
+}
+
+export function upgradeCost(c: CarDef, lvl: number): number {
+  return Math.round((300 + c.price * 0.06) * (lvl + 1));
+}

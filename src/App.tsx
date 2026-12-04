@@ -4,7 +4,7 @@ import { createGame, type FrameData, type ResultsData } from "./game/engine";
 import {
   CARS, TOTAL_LEVELS, PILOTS, SERIES, CLASS_LETTERS, RIVALS,
   levelDef, carById, loadSave, persistSave, payoutFor, starsForPosition, repairCost, RADAR_FINE,
-  seriesOfLevel, seriesOpen, carScore, carClass, rewardFor, dailyState, todayKey, DAILY_REWARDS,
+  seriesOfLevel, seriesOpen, upgradedCar, upgradeCost, UPG_MAX, UPG_KEYS, carScore, carClass, rewardFor, dailyState, todayKey, DAILY_REWARDS,
   type SaveData, type Settings,
 } from "./game/data";
 import { tr } from "./i18n";
@@ -76,6 +76,7 @@ export default function App() {
   const [viewId, setViewId] = useState(() => loadSave().selected);
   const [classTab, setClassTab] = useState(() => carClass(carById(loadSave().selected)));
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [upgOpen, setUpgOpen] = useState(false);
   const [dailyOpen, setDailyOpen] = useState(false);
   const [tut, setTutState] = useState<Tut>(null);
   const tutRef = useRef<Tut>(null);
@@ -246,9 +247,9 @@ export default function App() {
     apiRef.current = api as unknown as { [k: string]: unknown };
     const s = loadSave();
     const lv = Math.min(s.unlocked - 1, TOTAL_LEVELS - 1);
-    loadedKeyRef.current = `${lv}|${s.selected}|${s.damage[s.selected] ?? 0}`;
+    loadedKeyRef.current = `${lv}|${s.selected}|${s.damage[s.selected] ?? 0}|${(s.upgrades[s.selected] ?? []).join(",")}`;
     pendingLabelRef.current = levelDef(lv).track.name;
-    (api as ReturnType<typeof createGame>).loadLevel(levelDef(lv), carById(s.selected), s.damage[s.selected] ?? 0);
+    (api as ReturnType<typeof createGame>).loadLevel(levelDef(lv), upgradedCar(carById(s.selected), s.upgrades[s.selected]), s.damage[s.selected] ?? 0);
     return () => { (api as ReturnType<typeof createGame>).dispose(); apiRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -342,9 +343,9 @@ export default function App() {
 
   const ensureLoaded = (lv: number, force = false) => {
     const dmg = save.damage[save.selected] ?? 0;
-    const key = `${lv}|${save.selected}|${dmg}`;
+    const key = `${lv}|${save.selected}|${dmg}|${(save.upgrades[save.selected] ?? []).join(",")}`;
     if (force || loadedKeyRef.current !== key) {
-      game().loadLevel(levelDef(lv), carById(save.selected), dmg);
+      game().loadLevel(levelDef(lv), upgradedCar(carById(save.selected), save.upgrades[save.selected]), dmg);
       loadedKeyRef.current = key;
     }
   };
@@ -433,6 +434,7 @@ export default function App() {
   const owned = save.owned.includes(viewCar.id);
   const avail = save.unlocked >= viewCar.unlockLevel;
   const carDmg = save.damage[viewCar.id] ?? 0;
+  const viewUp = upgradedCar(viewCar, save.upgrades[viewCar.id]);
   const nav = (d: number) => {
     const list = classCars.length ? classCars : CARS;
     const i = Math.max(0, list.findIndex((c) => c.id === viewId));
@@ -566,16 +568,17 @@ export default function App() {
             <aside className="car-card">
               <h2>{viewCar.name}<em>N°{viewCar.number}</em></h2>
               <div className="bars">
-                <span><label>{t("speed")}</label><i><b style={{ width: `${clamp01((viewCar.topSpeed - 70) / 24) * 100}%` }} /></i></span>
-                <span><label>{t("accel")}</label><i><b style={{ width: `${clamp01((viewCar.accel - 1) / 0.36) * 100}%` }} /></i></span>
-                <span><label>{t("grip")}</label><i><b style={{ width: `${clamp01((viewCar.grip - 1) / 0.26) * 100}%` }} /></i></span>
+                <span><label>{t("speed")}</label><i><b style={{ width: `${clamp01((viewUp.topSpeed - 70) / 24) * 100}%` }} /></i></span>
+                <span><label>{t("accel")}</label><i><b style={{ width: `${clamp01((viewUp.accel - 1) / 0.36) * 100}%` }} /></i></span>
+                <span><label>{t("grip")}</label><i><b style={{ width: `${clamp01((viewUp.grip - 1) / 0.26) * 100}%` }} /></i></span>
               </div>
-              <div className="score-line">{t("score")} <b>{carScore(viewCar)}</b> · {CLASS_LETTERS[carClass(viewCar)]}</div>
+              <div className="score-line">{t("score")} <b>{carScore(viewUp)}</b> · {CLASS_LETTERS[carClass(viewCar)]}</div>
               {owned && carDmg > 0 && (
                 <button className="cta-s" disabled={save.credits < repairCost(carDmg)} onClick={() => update((s) => ({ ...s, credits: s.credits - repairCost(carDmg), damage: { ...s.damage, [viewCar.id]: 0 } }))}>
                   🔧 {t("repair")} ₵{repairCost(carDmg).toLocaleString("fr-FR")}
                 </button>
               )}
+              {owned && avail && <button className="cta-s" onClick={() => setUpgOpen(true)}>⚙ {t("upgrade")}</button>}
               {!avail ? (
                 <div className="lock-line">🔒 {t("unlockAt", { n: viewCar.unlockLevel })}</div>
               ) : owned ? (
@@ -584,6 +587,37 @@ export default function App() {
                 <button className="cta-s buy" disabled={save.credits < viewCar.price} onClick={buyOrSelect}>{t("buy")} ₵{viewCar.price.toLocaleString("fr-FR")}</button>
               )}
             </aside>
+
+            {upgOpen && (
+              <div className="modal-back" onPointerDown={(e) => { if (e.target === e.currentTarget) setUpgOpen(false); }}>
+                <section className="win upg-win" role="dialog" aria-modal="true">
+                  <header className="win-head">
+                    <h2>{viewCar.name}</h2>
+                    <span className="chip-cur"><b>₵</b>{save.credits.toLocaleString("fr-FR")}</span>
+                    <button className="win-back" onClick={() => setUpgOpen(false)} aria-label={t("back")}>✕</button>
+                  </header>
+                  <div className="upg-body">
+                    {UPG_KEYS.map((k, ki) => {
+                      const lvl = (save.upgrades[viewCar.id] ?? [0, 0, 0])[ki] ?? 0;
+                      const cost = upgradeCost(viewCar, lvl);
+                      const maxed = lvl >= UPG_MAX;
+                      const name = t(k === "motor" ? "upgMotor" : k === "tires" ? "upgTires" : "upgAero");
+                      return (
+                        <div className="upg-row" key={k}>
+                          <strong>{name}</strong>
+                          <span className="pips">{Array.from({ length: UPG_MAX }, (_, p) => <i key={p} className={p < lvl ? "on" : ""} />)}</span>
+                          <button className="cta-s" disabled={maxed || save.credits < cost} onClick={() => update((s) => {
+                            const cur = [...(s.upgrades[viewCar.id] ?? [0, 0, 0])];
+                            cur[ki] = (cur[ki] ?? 0) + 1;
+                            return { ...s, credits: s.credits - cost, upgrades: { ...s.upgrades, [viewCar.id]: cur } };
+                          })}>{maxed ? t("upgMax") : `₵${cost.toLocaleString("fr-FR")}`}</button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
+            )}
 
             <div className="home-actions">
               <button className="pvp" onClick={() => setMsg(t("pvpLocked"))}><span>🔒 {t("pvp")}</span></button>
@@ -681,6 +715,9 @@ export default function App() {
             <div className="h2-tl">
               {(phase === "race" || phase === "countdown") && (
                 <button className="h2-pause" aria-label={t("pause")} onPointerDown={(e) => { e.preventDefault(); game().pause(); }}><i /><i /></button>
+              )}
+              {(phase === "race" || phase === "countdown") && (
+                <button className="h2-pause h2-gear" aria-label={t("settings")} onPointerDown={(e) => { e.preventDefault(); game().pause(); setSettingsOpen(true); }}>⚙</button>
               )}
               <div className="h2-pos"><small>{t("position")}</small><strong><span ref={posRef}>8</span><i>/{PILOTS}</i></strong></div>
               <div className="h2-pos"><small>{t("lap")}</small><strong><span ref={lapRef}>1</span><i>/{levelDef(level).laps}</i></strong></div>

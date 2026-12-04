@@ -91,6 +91,16 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.5.2 — retours vidéo
+
+- Raccourci **dissimulé** : même asphalte et mêmes lignes que la piste, plus de panneau ni de bords jaunes, et plus aucun arbre ni bâtiment sur son tracé.
+- Plus de traces de dérapage hors piste ; poussière réduite, plafonnée et estompée près de la caméra (fini les « barrages » beiges) ; halo du soleil adouci.
+- **Plus clair** : asphalte plus clair, ambiance nocturne relevée, peinture des voitures non métallique (elles ne sont plus noires).
+- **Voitures** : plus de volume (carrosserie rehaussée), ailes qui recouvrent les roues, roues moins larges et rentrées, sections plus arrondies.
+- **Dégâts** : uniquement lors d'un choc à forte vitesse (voiture ou glissière), plus de dégâts au simple contact.
+- **Réglages en course** : bouton ⚙ dans le HUD, met en pause et ouvre les réglages ; le son moteur est coupé en quittant la course.
+- **Améliorations** de voiture : moteur, pneus, aéro (5 niveaux chacun, payés en crédits), appliquées en course.
+
 ## v1.5.1 — éclairage, carrosseries lissées, verrouillage clair
 
 - **Carrière** : un écran de verrouillage montre deux conditions avec ✔/✘ (étoiles requises ET course précédente terminée sur le podium) ; plus de « 30 / 24 » trompeur.

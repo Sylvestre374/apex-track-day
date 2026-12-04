@@ -132,6 +132,15 @@ export class RaceAudio {
     this.engGain.gain.setTargetAtTime(vol, t, 0.05);
   }
 
+  silenceRace(): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.engGain?.gain.setTargetAtTime(0, t, 0.02);
+    this.skidGain?.gain.setTargetAtTime(0, t, 0.02);
+    this.windGain?.gain.setTargetAtTime(0, t, 0.02);
+    this.rumbleGain?.gain.setTargetAtTime(0, t, 0.02);
+  }
+
   setSkid(v: number): void {
     if (!this.ctx || !this.skidGain) return;
     this.skidGain.gain.setTargetAtTime(Math.min(0.28, v * 0.28), this.ctx.currentTime, 0.06);

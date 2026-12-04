@@ -296,3 +296,10 @@ button { -webkit-tap-highlight-color: transparent; }
 
 .series-lock .req { display: flex; gap: 8px; align-items: center; font-family: "DM Mono", monospace; font-size: 15px; }
 .series-lock .req.ok { color: #6be39a; } .series-lock .req.ko { color: #ff8a80; }
+
+.h2-gear { color: #fff; font-size: 22px; align-items: center; }
+
+.upg-win { width: min(460px, 94vw); }
+.upg-body { padding: 14px; display: grid; gap: 10px; }
+.upg-row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; font-family: "Barlow Condensed", sans-serif; font-style: italic; text-transform: uppercase; font-size: 20px; }
+.pips { display: flex; gap: 4px; } .pips i { width: 14px; height: 14px; border-radius: 3px; background: #1b2536; border: 1px solid var(--card-line); } .pips i.on { background: var(--cyan); }
