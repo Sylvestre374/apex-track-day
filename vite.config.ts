@@ -12,7 +12,7 @@ const __dirname = path.dirname(__filename);
 export default defineConfig({
   // chemins relatifs : fonctionne en site web, en PWA, dans Electron (file://) et dans Capacitor
   base: "./",
-  define: { __APP_VERSION__: JSON.stringify("1.5.2") },
+  define: { __APP_VERSION__: JSON.stringify("1.5.3") },
   plugins: [react(), tailwindcss(), viteSingleFile()],
   resolve: {
     alias: {

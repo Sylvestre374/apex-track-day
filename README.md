@@ -91,6 +91,10 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.5.3 — modèles de voitures d'origine
+
+- Retour aux modèles de voitures de la v1.5 (formes d'origine, y compris CLASSICA GT, AURORA X, VEKTOR W) ; seule la peinture reste moins métallique pour qu'elles ne paraissent plus noires.
+
 ## v1.5.2 — retours vidéo
 
 - Raccourci **dissimulé** : même asphalte et mêmes lignes que la piste, plus de panneau ni de bords jaunes, et plus aucun arbre ni bâtiment sur son tracé.

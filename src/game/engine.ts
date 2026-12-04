@@ -1978,115 +1978,17 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     return cv;
   }
 
-  type St = [number, number, number, number]; // z, demi-largeur, y bas, y haut
-
-  function roundedBoxGeo(w: number, h: number, d: number, r: number): THREE.BufferGeometry {
-    const g = new THREE.BoxGeometry(w, h, d, 2, 2, 2);
-    const p = g.attributes.position as THREE.BufferAttribute;
-    const n = g.attributes.normal as THREE.BufferAttribute;
-    const hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      const ix = Math.max(-hx, Math.min(hx, x));
-      const iy = Math.max(-hy, Math.min(hy, y));
-      const iz = Math.max(-hz, Math.min(hz, z));
-      let dx = x - ix, dy = y - iy, dz = z - iz;
-      const l = Math.hypot(dx, dy, dz);
-      if (l > 1e-6) {
-        dx /= l; dy /= l; dz /= l;
-        p.setXYZ(i, ix + dx * r, iy + dy * r, iz + dz * r);
-        n.setXYZ(i, dx, dy, dz);
-      }
-    }
-    return g;
-  }
-
-  /* surface lissée : sections super-elliptiques le long de l'axe z (avant = +z), interpolées en spline */
-  function loftGeo(stIn: St[], e0 = 2.6, N = 24, sub = 7): THREE.BufferGeometry {
-    const e = Math.min(e0, 2.4);
-    const first = stIn[0], last = stIn[stIn.length - 1];
-    const cap = (s: St, dir: number, k: number): St => {
-      const yc = (s[2] + s[3]) / 2, hh = (s[3] - s[2]) / 2;
-      const f = k === 1 ? 0.62 : 0.14;
-      const dz = k === 1 ? 0.09 : 0.16;
-      return [s[0] + dir * dz, s[1] * f, yc - hh * f, yc + hh * f];
-    };
-    const st: St[] = [cap(first, -1, 2), cap(first, -1, 1), ...stIn, cap(last, 1, 1), cap(last, 1, 2)];
-    const get = (i: number) => st[Math.max(0, Math.min(st.length - 1, i))];
-    const rows: number[][] = [];
-    for (let i = 0; i < st.length - 1; i++) {
-      for (let s = 0; s < sub; s++) {
-        const u = s / sub;
-        const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
-        const row: number[] = [p1[0] + (p2[0] - p1[0]) * u];
-        for (let k = 1; k < 4; k++) {
-          const a = p0[k], b = p1[k], c = p2[k], d = p3[k];
-          row.push(0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (-a + 3 * b - 3 * c + d) * u * u * u));
-        }
-        rows.push(row);
-      }
-    }
-    rows.push([...st[st.length - 1]]);
-    const R = rows.length;
-    const pos = new Float32Array(R * N * 3);
-    const cen = new Float32Array(R * N * 3);
-    const ex = 2 / e;
-    for (let j = 0; j < R; j++) {
-      const hw = Math.max(0.02, rows[j][1]);
-      const y0 = rows[j][2];
-      const y1 = Math.max(y0 + 0.03, rows[j][3]);
-      const yc = (y0 + y1) / 2, hh = (y1 - y0) / 2;
-      for (let k = 0; k < N; k++) {
-        const t = (k / N) * Math.PI * 2;
-        const c = Math.cos(t), s = Math.sin(t);
-        const o = (j * N + k) * 3;
-        pos[o] = hw * Math.sign(c) * Math.pow(Math.abs(c), ex);
-        pos[o + 1] = yc + hh * Math.sign(s) * Math.pow(Math.abs(s), ex);
-        pos[o + 2] = rows[j][0];
-        cen[o] = 0; cen[o + 1] = yc; cen[o + 2] = rows[j][0];
-      }
-    }
-    const idx: number[] = [];
-    for (let j = 0; j < R - 1; j++) {
-      for (let k = 0; k < N; k++) {
-        const a = j * N + k, b = j * N + ((k + 1) % N), c = (j + 1) * N + k, d = (j + 1) * N + ((k + 1) % N);
-        idx.push(a, c, b, b, c, d);
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    const nr = g.attributes.normal as THREE.BufferAttribute;
-    let dot = 0;
-    for (let i = 0; i < R * N; i++) {
-      dot += nr.getX(i) * (pos[i * 3] - cen[i * 3]) + nr.getY(i) * (pos[i * 3 + 1] - cen[i * 3 + 1]);
-    }
-    if (dot < 0) {
-      for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
-      g.setIndex(idx);
-      g.computeVertexNormals();
-    }
-    return g;
-  }
-
   function buildCarMesh(def: { style: string; paint: number; stripe: number | null; number: string; css: string }, isPlayer: boolean) {
     const group = new THREE.Group();
     const body = new THREE.Group();
     group.add(body);
-    const paint = new THREE.MeshStandardMaterial({ color: def.paint, roughness: 0.34, metalness: 0.1 });
+    const paint = new THREE.MeshStandardMaterial({ color: def.paint, roughness: 0.4, metalness: 0.12 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.6, metalness: 0.3 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x0d1116, roughness: 0.15, metalness: 0.7 });
     const wheelsSpin: THREE.Mesh[] = [];
     const wheelsSteer: THREE.Group[] = [];
 
-    const add = (geo0: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
-      let geo = geo0;
-      if (geo0 instanceof THREE.BoxGeometry) {
-        const pr = geo0.parameters;
-        const m = Math.min(pr.width, pr.height, pr.depth);
-        if (m >= 0.08) geo = roundedBoxGeo(pr.width, pr.height, pr.depth, Math.min(m * 0.4, 0.14));
-      }
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
       const ms = new THREE.Mesh(geo, mat);
       ms.position.set(x, y, z);
       ms.castShadow = true;
@@ -2094,11 +1996,11 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       return ms;
     };
 
-    const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 18);
+    const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.36, 14);
     const wheelMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.92 });
-    const rimGeo = new THREE.CylinderGeometry(0.23, 0.23, 0.32, 12);
+    const rimGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.38, 8);
     const rimMat = new THREE.MeshStandardMaterial({ color: def.style === "classic" ? 0xe6e9ee : def.style === "wedge" ? 0x1a1c20 : def.style === "hyper" ? 0xdfeaf5 : 0x9aa0a8, roughness: 0.35, metalness: 0.8 });
-    const trackW = def.style === "openwheel" ? 1.18 : 0.9;
+    const trackW = def.style === "openwheel" ? 1.18 : 0.98;
     const wp: [number, number, boolean][] = [
       [trackW, 1.5, true], [-trackW, 1.5, true], [trackW, -1.5, false], [-trackW, -1.5, false],
     ];
@@ -2119,221 +2021,256 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const brakeMat = new THREE.MeshStandardMaterial({ color: 0x3a0a0a, emissive: 0xff2222, emissiveIntensity: 0.7 });
     const lightMat = new THREE.MeshStandardMaterial({ color: 0xfff2cc, emissive: def.style === "coupe65" ? 0xffd75e : 0xffe9b0, emissiveIntensity: 1.6 });
 
-    /* ---------- carrosseries lissées (loft) : sections arrondies, profils différents ---------- */
-    const addLoft = (st: St[], mat: THREE.Material, e = 2.6, ox = 0) => {
-      const ms = new THREE.Mesh(loftGeo(st, e), mat);
-      ms.position.x = ox;
-      ms.castShadow = true;
-      body.add(ms);
-      return ms;
-    };
-    const topStrip = (st: St[], w: number, mat: THREE.Material, ox = 0, z0 = -9, z1 = 9) =>
-      addLoft(st.filter((s) => s[0] >= z0 && s[0] <= z1).map(([z, hw, , y1]) => [z, Math.min(w, hw * 0.6), y1 - 0.01, y1 + 0.012] as St), mat, 2, ox);
-    const roofOf = (cb: St[]) => {
-      const top = Math.max(...cb.map((s) => s[3]));
-      return cb.filter((s) => s[3] >= top - 0.14).map(([z, hw, , y1]) => [z, hw * 0.94, y1 - 0.08, y1 + 0.012] as St);
-    };
-    const tl = { y: 0.66, z: -2.45, x: 0.6 };
-    const sideX = (hu: St[], z: number) => {
-      let best = hu[0];
-      for (const s of hu) if (Math.abs(s[0] - z) < Math.abs(best[0] - z)) best = s;
-      return best[1];
-    };
-
     if (def.style === "coupe65") {
-      const HU: St[] = [[-2.5, 0.6, 0.38, 0.82], [-2.2, 0.88, 0.32, 0.93], [-1.2, 0.96, 0.3, 0.98], [-0.2, 0.98, 0.3, 0.94], [0.8, 0.98, 0.3, 0.86], [1.8, 0.93, 0.3, 0.78], [2.4, 0.8, 0.32, 0.64], [2.8, 0.52, 0.36, 0.52]];
-      const CB: St[] = [[-1.55, 0.5, 0.9, 0.96], [-1.1, 0.68, 0.88, 1.3], [-0.3, 0.72, 0.88, 1.36], [0.45, 0.7, 0.88, 1.3], [0.95, 0.58, 0.86, 1.0]];
-      addLoft(HU, paint, 2.7);
-      addLoft(CB, glass, 2.3);
-      addLoft(roofOf(CB), paint, 2.3);
-      for (const sx of [1, -1]) {
-      }
+      add(new THREE.BoxGeometry(1.95, 0.52, 4.6), paint, 0, 0.58, 0);
+      add(new THREE.BoxGeometry(1.7, 0.3, 1.15), paint, 0, 0.5, 2.25);
+      // capot bombé + habitacle fastback
+      add(new THREE.BoxGeometry(1.5, 0.5, 1.95), paint, 0, 1.06, -0.3);
+      const wind = add(new THREE.BoxGeometry(1.44, 0.42, 0.1), glass, 0, 0.98, 0.72);
+      wind.rotation.x = -0.5;
+      const rearW = add(new THREE.BoxGeometry(1.44, 0.36, 0.1), glass, 0, 1.0, -1.3);
+      rearW.rotation.x = 0.42;
+      // ailes élargies
+      add(new THREE.BoxGeometry(0.34, 0.42, 1.5), paint, 1.05, 0.52, 1.45);
+      add(new THREE.BoxGeometry(0.34, 0.42, 1.5), paint, -1.05, 0.52, 1.45);
+      add(new THREE.BoxGeometry(0.36, 0.46, 1.7), paint, 1.08, 0.54, -1.45);
+      add(new THREE.BoxGeometry(0.36, 0.46, 1.7), paint, -1.08, 0.54, -1.45);
+      // bandes doubles
       if (def.stripe !== null) {
         const sm = new THREE.MeshStandardMaterial({ color: def.stripe, roughness: 0.5 });
-        for (const sx of [-0.3, 0.3]) topStrip(HU, 0.12, sm, sx);
+        for (const sx of [-0.34, 0.34]) {
+          add(new THREE.BoxGeometry(0.3, 0.02, 4.62), sm, sx, 0.85, 0);
+          add(new THREE.BoxGeometry(0.3, 0.02, 1.9), sm, sx, 1.32, -0.3);
+        }
       }
-      const hl = new THREE.CylinderGeometry(0.17, 0.17, 0.08, 14);
+      // phares ronds jaunes
+      const hl = new THREE.CylinderGeometry(0.17, 0.17, 0.08, 12);
       hl.rotateX(Math.PI / 2);
-      add(hl, lightMat, 0.58, 0.62, 2.72);
-      add(hl.clone(), lightMat, -0.58, 0.62, 2.72);
-      add(new THREE.BoxGeometry(0.9, 0.14, 0.1), dark, 0, 0.5, 2.78);
-      const rt = canvasTex(roundelCanvas(def.number, cssOf(def.stripe ?? 0xf2f0e6), "#14161a"));
-      const rm = new THREE.MeshBasicMaterial({ map: rt, transparent: true });
-      for (const sx of [1, -1]) {
-        const rd = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), rm);
-        rd.position.set(sx * 1.075, 0.7, -0.25);
-        rd.rotation.y = sx * Math.PI / 2;
-        body.add(rd);
+      add(hl, lightMat, 0.6, 0.68, 2.83);
+      add(hl.clone(), lightMat, -0.6, 0.68, 2.83);
+      // roundel de portière
+      if (isPlayer || true) {
+        const rt = canvasTex(roundelCanvas(def.number, cssOf(def.stripe ?? 0xf2f0e6), "#14161a"));
+        const rm = new THREE.MeshBasicMaterial({ map: rt, transparent: true });
+        for (const sx of [1, -1]) {
+          const rd = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), rm);
+          rd.position.set(sx * 1.01, 0.72, -0.25);
+          rd.rotation.y = sx * Math.PI / 2;
+          body.add(rd);
+        }
       }
     } else if (def.style === "gt") {
-      const HU: St[] = [[-2.5, 0.55, 0.34, 0.72], [-2.2, 0.92, 0.3, 0.88], [-1.2, 1.0, 0.28, 0.92], [-0.3, 1.0, 0.28, 0.88], [0.8, 1.0, 0.28, 0.78], [1.8, 0.96, 0.28, 0.64], [2.5, 0.82, 0.28, 0.5], [2.85, 0.48, 0.3, 0.42]];
-      const CB: St[] = [[-1.7, 0.55, 0.82, 0.9], [-1.2, 0.74, 0.8, 1.2], [-0.4, 0.76, 0.8, 1.27], [0.35, 0.72, 0.8, 1.18], [0.95, 0.58, 0.78, 0.9]];
-      addLoft(HU, paint, 2.9);
-      addLoft(CB, glass, 2.3);
-      addLoft(roofOf(CB), paint, 2.3);
-      for (const sx of [1, -1]) add(new THREE.BoxGeometry(0.2, 0.2, 2.4), dark, sx * 1.01, 0.36, 0);
-      add(new THREE.BoxGeometry(2.05, 0.08, 0.62), dark, 0, 1.3, -2.25);
-      for (const sx of [0.72, -0.72]) add(new THREE.BoxGeometry(0.09, 0.42, 0.3), dark, sx, 1.07, -2.2);
-      add(new THREE.BoxGeometry(1.7, 0.1, 0.36), dark, 0, 0.3, 2.85);
+      add(new THREE.BoxGeometry(2.0, 0.42, 4.7), paint, 0, 0.5, 0);
+      add(new THREE.BoxGeometry(1.75, 0.26, 1.3), paint, 0, 0.42, 2.3);
+      add(new THREE.BoxGeometry(1.5, 0.42, 1.7), paint, 0, 0.92, -0.45);
+      const wind = add(new THREE.BoxGeometry(1.46, 0.4, 0.1), glass, 0, 0.86, 0.5);
+      wind.rotation.x = -0.62;
+      add(new THREE.BoxGeometry(0.3, 0.3, 2.4), dark, 1.02, 0.4, 0);
+      add(new THREE.BoxGeometry(0.3, 0.3, 2.4), dark, -1.02, 0.4, 0);
+      // gros aileron
+      add(new THREE.BoxGeometry(2.05, 0.08, 0.62), dark, 0, 1.28, -2.15);
+      add(new THREE.BoxGeometry(0.09, 0.42, 0.3), dark, 0.72, 1.05, -2.15);
+      add(new THREE.BoxGeometry(0.09, 0.42, 0.3), dark, -0.72, 1.05, -2.15);
       if (def.stripe !== null) {
         const sm = new THREE.MeshStandardMaterial({ color: def.stripe, roughness: 0.5 });
-        topStrip(HU, 0.26, sm, 0);
+        add(new THREE.BoxGeometry(0.55, 0.02, 4.72), sm, 0, 0.72, 0);
       }
-      add(new THREE.BoxGeometry(0.44, 0.07, 0.07), lightMat, 0.6, 0.5, 2.7);
-      add(new THREE.BoxGeometry(0.44, 0.07, 0.07), lightMat, -0.6, 0.5, 2.7);
-      tl.y = 0.72;
+      add(new THREE.BoxGeometry(0.42, 0.09, 0.06), lightMat, 0.62, 0.56, 2.95);
+      add(new THREE.BoxGeometry(0.42, 0.09, 0.06), lightMat, -0.62, 0.56, 2.95);
     } else if (def.style === "drift80") {
+      /* coupé compact boxy des années 80, bicolore, façon voiture de drift */
       const under = new THREE.MeshStandardMaterial({ color: def.stripe ?? 0x141a3a, roughness: 0.45, metalness: 0.35 });
-      const HU: St[] = [[-2.15, 0.78, 0.36, 0.86], [-1.95, 0.88, 0.34, 0.94], [-1.0, 0.9, 0.32, 0.98], [0.9, 0.9, 0.32, 0.92], [1.7, 0.88, 0.32, 0.84], [2.1, 0.8, 0.34, 0.76], [2.25, 0.55, 0.38, 0.68]];
-      const CB: St[] = [[-1.55, 0.64, 0.92, 1.1], [-1.3, 0.72, 0.9, 1.46], [0.15, 0.72, 0.9, 1.46], [0.75, 0.64, 0.88, 1.0]];
-      addLoft(HU, paint, 3.4);
-      addLoft(HU.map(([z, hw, y0]) => [z, hw + 0.012, y0, y0 + 0.18] as St), under, 3.4);
-      addLoft(CB, glass, 3.0);
-      addLoft(roofOf(CB), paint, 3.0);
+      add(new THREE.BoxGeometry(1.78, 0.3, 4.15), under, 0, 0.4, 0);
+      add(new THREE.BoxGeometry(1.76, 0.34, 4.1), paint, 0, 0.7, 0);
+      add(new THREE.BoxGeometry(1.6, 0.14, 1.2), paint, 0, 0.92, 1.45); // capot plat
+      add(new THREE.BoxGeometry(1.5, 0.46, 1.9), paint, 0, 1.1, -0.35); // habitacle
+      const wind = add(new THREE.BoxGeometry(1.44, 0.4, 0.08), glass, 0, 1.08, 0.66);
+      wind.rotation.x = -0.72;
+      const rearW = add(new THREE.BoxGeometry(1.44, 0.36, 0.08), glass, 0, 1.08, -1.34);
+      rearW.rotation.x = 0.6;
+      for (const sx of [1, -1]) add(new THREE.BoxGeometry(0.04, 0.3, 1.5), glass, sx * 0.76, 1.1, -0.35);
+      // ailes élargies et bas de caisse sombre
       for (const sx of [1, -1]) {
-        add(new THREE.BoxGeometry(0.28, 0.38, 1.35), paint, sx * 0.99, 0.58, 1.4);
+        add(new THREE.BoxGeometry(0.3, 0.38, 1.35), paint, sx * 0.98, 0.58, 1.35);
+        add(new THREE.BoxGeometry(0.34, 0.4, 1.5), paint, sx * 1.0, 0.58, -1.35);
+        add(new THREE.BoxGeometry(0.1, 0.16, 2.2), under, sx * 0.95, 0.34, 0);
       }
-      add(new THREE.BoxGeometry(1.76, 0.07, 0.4), under, 0, 1.0, -2.1);
-      add(new THREE.BoxGeometry(1.9, 0.07, 0.5), dark, 0, 1.47, -2.2);
-      for (const sx of [0.8, -0.8]) add(new THREE.BoxGeometry(0.07, 0.4, 0.3), dark, sx, 1.24, -2.15);
+      // pare-chocs sombres + becquet queue de canard + petit aileron
+      add(new THREE.BoxGeometry(1.8, 0.26, 0.3), under, 0, 0.42, 2.1);
+      add(new THREE.BoxGeometry(1.8, 0.28, 0.3), under, 0, 0.44, -2.1);
+      add(new THREE.BoxGeometry(1.76, 0.07, 0.4), under, 0, 0.98, -2.0);
+      add(new THREE.BoxGeometry(1.9, 0.07, 0.5), dark, 0, 1.45, -2.05);
+      for (const sx of [0.8, -0.8]) add(new THREE.BoxGeometry(0.07, 0.4, 0.3), dark, sx, 1.22, -2.05);
+      // livrée : vague diagonale + bande latérale + numéro
       const lv = canvasTex(driftLiveryCanvas(def.number, "#2bb7a6", "#ff9a1f"));
       const lm = new THREE.MeshBasicMaterial({ map: lv, transparent: true });
       for (const sx of [1, -1]) {
         const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.6), lm);
-        pl.position.set(sx * 0.94, 0.72, 0.05);
+        pl.position.set(sx * 0.9, 0.72, 0.05);
         pl.rotation.y = sx * Math.PI / 2;
         body.add(pl);
       }
-      add(new THREE.BoxGeometry(0.36, 0.14, 0.06), lightMat, 0.55, 0.78, 2.22);
-      add(new THREE.BoxGeometry(0.36, 0.14, 0.06), lightMat, -0.55, 0.78, 2.22);
-      tl.z = -2.12; tl.y = 0.72;
+      // phares escamotables carrés
+      const sq = new THREE.BoxGeometry(0.36, 0.14, 0.06);
+      add(sq, lightMat, 0.55, 0.88, 2.07);
+      add(sq.clone(), lightMat, -0.55, 0.88, 2.07);
     } else if (def.style === "jdm") {
+      /* coupé sport japonais bas et large, phares escamotables, gros aileron */
       const trim = new THREE.MeshStandardMaterial({ color: def.stripe ?? 0x14171c, roughness: 0.5, metalness: 0.3 });
-      const HU: St[] = [[-2.45, 0.8, 0.36, 0.84], [-2.15, 0.93, 0.32, 0.92], [-1.0, 0.98, 0.3, 0.9], [0.2, 0.98, 0.3, 0.84], [1.2, 0.95, 0.3, 0.7], [2.1, 0.88, 0.3, 0.58], [2.55, 0.66, 0.32, 0.48]];
-      const CB: St[] = [[-1.6, 0.58, 0.82, 0.96], [-1.1, 0.7, 0.8, 1.2], [-0.3, 0.72, 0.8, 1.24], [0.4, 0.66, 0.8, 1.0]];
-      addLoft(HU, paint, 2.8);
-      addLoft(HU.map(([z, hw, y0]) => [z, hw + 0.01, y0, y0 + 0.14] as St), trim, 2.8);
-      addLoft(CB, glass, 2.3);
-      addLoft(roofOf(CB), paint, 2.3);
+      add(new THREE.BoxGeometry(1.92, 0.4, 4.4), paint, 0, 0.5, 0);
+      add(new THREE.BoxGeometry(1.7, 0.2, 1.5), paint, 0, 0.58, 1.95);
+      const hood = add(new THREE.BoxGeometry(1.6, 0.1, 1.5), paint, 0, 0.74, 1.35);
+      hood.rotation.x = 0.06;
+      add(new THREE.BoxGeometry(1.46, 0.36, 1.5), paint, 0, 0.93, -0.25); // cabine basse
+      const wind = add(new THREE.BoxGeometry(1.4, 0.4, 0.08), glass, 0, 0.9, 0.62);
+      wind.rotation.x = -0.9;
+      const fast = add(new THREE.BoxGeometry(1.4, 0.5, 0.08), glass, 0, 0.92, -1.22);
+      fast.rotation.x = 0.95;
+      const tail = add(new THREE.BoxGeometry(1.8, 0.3, 0.9), paint, 0, 0.62, -1.9);
+      tail.rotation.x = 0.0;
       for (const sx of [1, -1]) {
+        add(new THREE.BoxGeometry(0.36, 0.42, 1.5), paint, sx * 1.02, 0.54, 1.4);
+        add(new THREE.BoxGeometry(0.4, 0.44, 1.6), paint, sx * 1.04, 0.56, -1.4);
+        add(new THREE.BoxGeometry(0.1, 0.14, 2.6), trim, sx * 0.97, 0.3, 0);
       }
-      add(new THREE.BoxGeometry(0.5, 0.06, 0.6), trim, 0, 0.74, 1.3);
-      add(new THREE.BoxGeometry(1.9, 0.08, 0.34), trim, 0, 0.3, 2.55);
-      add(new THREE.BoxGeometry(1.5, 0.12, 0.3), trim, 0, 0.3, -2.45);
-      add(new THREE.BoxGeometry(2.0, 0.07, 0.55), trim, 0, 1.3, -2.2);
-      for (const sx of [0.72, -0.72]) add(new THREE.BoxGeometry(0.07, 0.42, 0.3), trim, sx, 1.07, -2.2);
+      // prise d'air de capot + lèvre avant + diffuseur
+      add(new THREE.BoxGeometry(0.5, 0.06, 0.6), trim, 0, 0.8, 1.2);
+      add(new THREE.BoxGeometry(1.9, 0.07, 0.34), trim, 0, 0.3, 2.3);
+      add(new THREE.BoxGeometry(1.5, 0.12, 0.3), trim, 0, 0.3, -2.3);
+      // aileron haut sur jambes
+      add(new THREE.BoxGeometry(2.0, 0.07, 0.55), trim, 0, 1.28, -2.0);
+      for (const sx of [0.72, -0.72]) add(new THREE.BoxGeometry(0.07, 0.42, 0.3), trim, sx, 1.05, -2.0);
+      // bande de capot + phares
       const sm = new THREE.MeshStandardMaterial({ color: 0xf2f0e6, roughness: 0.5 });
-      for (const sx of [-0.28, 0.28]) topStrip(HU, 0.07, sm, sx, -1.0, 2.2);
-      add(new THREE.BoxGeometry(0.42, 0.12, 0.06), lightMat, 0.62, 0.58, 2.45);
-      add(new THREE.BoxGeometry(0.42, 0.12, 0.06), lightMat, -0.62, 0.58, 2.45);
+      add(new THREE.BoxGeometry(0.16, 0.02, 4.1), sm, 0.28, 0.77, 0.3);
+      add(new THREE.BoxGeometry(0.16, 0.02, 4.1), sm, -0.28, 0.77, 0.3);
+      add(new THREE.BoxGeometry(0.42, 0.12, 0.06), lightMat, 0.62, 0.7, 2.7);
+      add(new THREE.BoxGeometry(0.42, 0.12, 0.06), lightMat, -0.62, 0.7, 2.7);
       const rt = canvasTex(roundelCanvas(def.number, "#f2f0e6", "#14161a"));
       const rm = new THREE.MeshBasicMaterial({ map: rt, transparent: true });
       for (const sx of [1, -1]) {
         const rd = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), rm);
-        rd.position.set(sx * (sideX(HU, 0) + 0.02), 0.62, 0.0);
+        rd.position.set(sx * 0.98, 0.62, 0.0);
         rd.rotation.y = sx * Math.PI / 2;
         body.add(rd);
       }
-      tl.z = -2.42;
     } else if (def.style === "classic") {
+      // GT classique : long capot, cabine reculée, pare-chocs chromés, phares ronds
       const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.18, metalness: 0.95 });
-      const HU: St[] = [[-2.5, 0.62, 0.4, 0.86], [-2.2, 0.88, 0.34, 0.95], [-1.3, 0.93, 0.32, 0.98], [-0.2, 0.93, 0.32, 0.92], [1.0, 0.92, 0.32, 0.86], [2.0, 0.88, 0.34, 0.8], [2.55, 0.8, 0.36, 0.72], [2.8, 0.64, 0.4, 0.62]];
-      const CB: St[] = [[-1.55, 0.55, 0.92, 1.0], [-1.05, 0.72, 0.9, 1.36], [-0.2, 0.74, 0.9, 1.4], [0.4, 0.7, 0.9, 1.3], [0.85, 0.58, 0.88, 1.0]];
-      addLoft(HU, paint, 2.5);
-      addLoft(CB, glass, 2.3);
-      addLoft(roofOf(CB), paint, 2.3);
+      add(new THREE.BoxGeometry(1.86, 0.46, 4.7), paint, 0, 0.56, 0);
+      add(new THREE.BoxGeometry(1.6, 0.26, 1.9), paint, 0, 0.78, 1.6);
+      add(new THREE.BoxGeometry(1.5, 0.46, 1.5), paint, 0, 1.0, -0.55);
+      const wind = add(new THREE.BoxGeometry(1.44, 0.4, 0.1), glass, 0, 0.98, 0.25);
+      wind.rotation.x = -0.7;
+      const rearW = add(new THREE.BoxGeometry(1.4, 0.34, 0.1), glass, 0, 0.98, -1.35);
+      rearW.rotation.x = 0.62;
       for (const sx of [1, -1]) {
-        add(new THREE.BoxGeometry(0.05, 0.05, 4.2), chrome, sx * 0.97, 0.38, 0);
+        add(new THREE.BoxGeometry(0.34, 0.4, 1.4), paint, sx * 1.0, 0.52, 1.5);
+        add(new THREE.BoxGeometry(0.36, 0.44, 1.5), paint, sx * 1.02, 0.54, -1.5);
+        add(new THREE.BoxGeometry(0.04, 0.28, 0.9), glass, sx * 0.76, 1.0, -0.55);
+        add(new THREE.BoxGeometry(0.05, 0.05, 4.2), chrome, sx * 0.94, 0.36, 0);
       }
-      add(new THREE.BoxGeometry(1.95, 0.1, 0.16), chrome, 0, 0.44, 2.82);
-      add(new THREE.BoxGeometry(1.95, 0.1, 0.16), chrome, 0, 0.44, -2.52);
-      add(new THREE.BoxGeometry(0.8, 0.3, 0.06), chrome, 0, 0.62, 2.78);
-      const hl = new THREE.CylinderGeometry(0.19, 0.19, 0.1, 16);
+      add(new THREE.BoxGeometry(1.95, 0.1, 0.16), chrome, 0, 0.42, 2.42);
+      add(new THREE.BoxGeometry(1.95, 0.1, 0.16), chrome, 0, 0.42, -2.42);
+      add(new THREE.BoxGeometry(0.9, 0.34, 0.06), chrome, 0, 0.64, 2.37);
+      const hl = new THREE.CylinderGeometry(0.19, 0.19, 0.1, 14);
       hl.rotateX(Math.PI / 2);
-      add(hl, lightMat, 0.66, 0.7, 2.68);
-      add(hl.clone(), lightMat, -0.66, 0.7, 2.68);
-      tl.z = -2.5;
+      add(hl, lightMat, 0.68, 0.72, 2.34);
+      add(hl.clone(), lightMat, -0.68, 0.72, 2.34);
+      if (def.stripe !== null) {
+        const sm = new THREE.MeshStandardMaterial({ color: def.stripe, roughness: 0.5 });
+        add(new THREE.BoxGeometry(1.88, 0.02, 0.1), sm, 0, 0.8, 0.2).scale.set(1, 1, 1);
+      }
     } else if (def.style === "hyper") {
+      // hypercar futuriste : fuselage bas, bandeaux LED cyan, grand aileron, accents bleus
       const ledMat = new THREE.MeshStandardMaterial({ color: 0xbff6ff, emissive: 0x2fe6ff, emissiveIntensity: 2.2 });
       const accent = new THREE.MeshStandardMaterial({ color: def.stripe ?? 0x1f6bff, roughness: 0.35, metalness: 0.5 });
-      const HU: St[] = [[-2.5, 0.55, 0.3, 0.62], [-2.15, 0.95, 0.26, 0.8], [-1.0, 1.0, 0.25, 0.82], [0.3, 1.0, 0.25, 0.7], [1.4, 0.96, 0.25, 0.52], [2.3, 0.84, 0.25, 0.4], [2.85, 0.52, 0.28, 0.36]];
-      const CB: St[] = [[-1.6, 0.5, 0.7, 0.82], [-1.0, 0.7, 0.68, 1.12], [-0.1, 0.72, 0.68, 1.2], [0.7, 0.68, 0.66, 0.96], [1.15, 0.55, 0.64, 0.74]];
-      addLoft(HU, paint, 3.0);
-      addLoft(CB, glass, 2.1);
-      addLoft(roofOf(CB), accent, 2.2);
+      add(new THREE.BoxGeometry(2.0, 0.36, 4.7), paint, 0, 0.5, 0);
+      add(new THREE.BoxGeometry(1.7, 0.2, 1.7), paint, 0, 0.4, 2.35).rotation.x = 0.08;
+      const cab = new THREE.Mesh(new THREE.SphereGeometry(0.7, 14, 8), glass);
+      cab.scale.set(1.1, 0.6, 1.5);
+      cab.position.set(0, 0.8, -0.2);
+      body.add(cab);
+      add(new THREE.BoxGeometry(1.5, 0.22, 1.5), paint, 0, 0.82, -1.35);
       for (const sx of [1, -1]) {
-        add(new THREE.BoxGeometry(0.1, 0.22, 2.3), accent, sx * 1.02, 0.44, 0.3);
-        add(new THREE.BoxGeometry(0.5, 0.05, 0.08), ledMat, sx * 0.58, 0.5, 2.7);
-        add(new THREE.BoxGeometry(0.62, 0.04, 0.06), ledMat, sx * 0.52, 0.42, 2.76);
-        add(new THREE.BoxGeometry(0.08, 0.5, 0.34), accent, sx * 0.8, 1.17, -2.25);
+        add(new THREE.BoxGeometry(0.34, 0.4, 1.6), paint, sx * 1.03, 0.5, -1.3);
+        add(new THREE.BoxGeometry(0.1, 0.26, 2.3), accent, sx * 1.02, 0.46, 0.2);
+        add(new THREE.BoxGeometry(0.5, 0.05, 0.08), ledMat, sx * 0.6, 0.55, 2.82);
+        add(new THREE.BoxGeometry(0.62, 0.04, 0.06), ledMat, sx * 0.55, 0.47, 2.84);
+        add(new THREE.BoxGeometry(0.08, 0.5, 0.34), accent, sx * 0.8, 1.15, -2.2);
       }
-      add(new THREE.BoxGeometry(2.2, 0.07, 0.75), paint, 0, 1.44, -2.3);
-      add(new THREE.BoxGeometry(2.24, 0.03, 0.12), accent, 0, 1.48, -2.64);
-      add(new THREE.BoxGeometry(2.1, 0.05, 0.6), accent, 0, 0.24, 2.85);
-      topStrip(HU, 0.3, accent, 0, -2.0, 1.2);
-      tl.y = 0.62; tl.z = -2.48;
+      add(new THREE.BoxGeometry(2.2, 0.07, 0.75), paint, 0, 1.42, -2.25);
+      add(new THREE.BoxGeometry(2.24, 0.03, 0.12), accent, 0, 1.46, -2.58);
+      add(new THREE.BoxGeometry(2.1, 0.05, 0.6), accent, 0, 0.26, 2.75);
+      add(new THREE.BoxGeometry(0.9, 0.02, 3.6), accent, 0, 0.7, 0.3);
     } else if (def.style === "wedge") {
-      const HU: St[] = [[-2.5, 0.78, 0.3, 0.88], [-2.2, 0.95, 0.28, 0.92], [-0.8, 1.0, 0.28, 0.92], [0.6, 1.0, 0.28, 0.78], [1.6, 0.95, 0.28, 0.58], [2.4, 0.85, 0.28, 0.42], [2.88, 0.5, 0.3, 0.36]];
-      const CB: St[] = [[-1.5, 0.6, 0.84, 0.96], [-0.9, 0.74, 0.82, 1.24], [0.0, 0.76, 0.82, 1.28], [0.8, 0.7, 0.8, 1.0], [1.3, 0.5, 0.78, 0.84]];
-      addLoft(HU, paint, 3.4);
-      addLoft(CB, glass, 2.6);
-      addLoft(roofOf(CB), paint, 2.6);
+      // supercar anguleuse : nez en coin, prises d'air sur le capot, grand aileron, roues noires
+      add(new THREE.BoxGeometry(2.0, 0.38, 4.7), paint, 0, 0.5, 0);
+      const nose = add(new THREE.BoxGeometry(1.9, 0.16, 1.9), paint, 0, 0.48, 2.5);
+      nose.rotation.x = 0.1;
+      const cab = add(new THREE.BoxGeometry(1.5, 0.42, 1.7), paint, 0, 0.92, -0.35);
+      const wind = add(new THREE.BoxGeometry(1.44, 0.4, 0.1), glass, 0, 0.9, 0.62);
+      wind.rotation.x = -0.82;
+      const rearW = add(new THREE.BoxGeometry(1.4, 0.3, 0.1), glass, 0, 0.92, -1.3);
+      rearW.rotation.x = 0.7;
+      void cab;
       for (const sx of [1, -1]) {
-        add(new THREE.BoxGeometry(0.26, 0.04, 0.9), dark, sx * 0.4, 0.62, 1.6);
-        add(new THREE.BoxGeometry(0.1, 0.4, 0.34), dark, sx * 0.8, 1.12, -2.25);
+        add(new THREE.BoxGeometry(0.36, 0.34, 1.5), paint, sx * 1.04, 0.52, 1.45);
+        add(new THREE.BoxGeometry(0.38, 0.4, 1.7), paint, sx * 1.06, 0.55, -1.45);
+        add(new THREE.BoxGeometry(0.28, 0.03, 0.9), dark, sx * 0.4, 0.7, 1.7);
+        add(new THREE.BoxGeometry(0.1, 0.4, 0.34), dark, sx * 0.8, 1.1, -2.25);
+        add(new THREE.BoxGeometry(0.04, 0.2, 1.5), dark, sx * 1.0, 0.4, 0);
       }
-      add(new THREE.BoxGeometry(2.2, 0.08, 0.7), dark, 0, 1.38, -2.3);
-      add(new THREE.BoxGeometry(2.0, 0.06, 0.5), dark, 0, 0.27, 2.85);
-      add(new THREE.BoxGeometry(0.5, 0.05, 0.4), dark, 0, 0.76, -0.1);
+      add(new THREE.BoxGeometry(2.2, 0.08, 0.7), dark, 0, 1.36, -2.3);
+      add(new THREE.BoxGeometry(2.0, 0.05, 0.5), dark, 0, 0.28, 2.85);
+      add(new THREE.BoxGeometry(0.5, 0.05, 0.4), dark, 0, 0.7, -0.3);
       if (def.stripe !== null) {
         const sm = new THREE.MeshStandardMaterial({ color: def.stripe, roughness: 0.5 });
-        topStrip(HU, 0.1, sm, 0, -2.2, 2.4);
+        add(new THREE.BoxGeometry(0.2, 0.02, 4.72), sm, 0, 0.7, 0);
       }
-      add(new THREE.BoxGeometry(0.5, 0.07, 0.06), lightMat, 0.6, 0.46, 2.74);
-      add(new THREE.BoxGeometry(0.5, 0.07, 0.06), lightMat, -0.6, 0.46, 2.74);
-      tl.y = 0.7;
+      add(new THREE.BoxGeometry(0.5, 0.07, 0.06), lightMat, 0.62, 0.54, 3.05);
+      add(new THREE.BoxGeometry(0.5, 0.07, 0.06), lightMat, -0.62, 0.54, 3.05);
     } else if (def.style === "proto") {
-      const HU: St[] = [[-2.5, 0.45, 0.3, 0.62], [-2.1, 0.88, 0.26, 0.64], [-0.5, 0.97, 0.26, 0.62], [1.0, 0.92, 0.26, 0.52], [2.0, 0.78, 0.26, 0.4], [2.8, 0.42, 0.28, 0.34]];
-      const CB: St[] = [[-1.4, 0.4, 0.6, 0.72], [-0.5, 0.62, 0.58, 1.02], [0.4, 0.58, 0.58, 0.98], [1.1, 0.36, 0.56, 0.7]];
-      addLoft(HU, paint, 3.0);
-      addLoft(CB, glass, 2.0);
-      add(new THREE.BoxGeometry(0.06, 0.5, 1.6), paint, 0, 0.98, -1.6);
-      add(new THREE.BoxGeometry(2.1, 0.06, 0.7), dark, 0, 1.02, -2.4);
-      add(new THREE.BoxGeometry(2.2, 0.05, 0.8), dark, 0, 0.22, 2.85);
+      add(new THREE.BoxGeometry(1.9, 0.34, 4.8), paint, 0, 0.42, 0);
+      add(new THREE.BoxGeometry(1.5, 0.22, 1.4), paint, 0, 0.34, 2.4);
+      // bulle fermée
+      const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 8), glass);
+      bubble.scale.set(1.15, 0.75, 1.9);
+      bubble.position.set(0, 0.72, -0.2);
+      bubble.castShadow = true;
+      body.add(bubble);
+      // dérive dorsale
+      add(new THREE.BoxGeometry(0.06, 0.5, 1.6), paint, 0, 0.85, -1.6);
+      add(new THREE.BoxGeometry(2.1, 0.06, 0.7), dark, 0, 0.95, -2.35);
+      add(new THREE.BoxGeometry(2.2, 0.05, 0.8), dark, 0, 0.22, 2.6);
       if (def.stripe !== null) {
         const sm = new THREE.MeshStandardMaterial({ color: def.stripe, roughness: 0.5 });
-        topStrip(HU, 0.22, sm, 0, -2.2, 2.4);
+        add(new THREE.BoxGeometry(0.5, 0.02, 4.82), sm, 0, 0.6, 0);
       }
-      add(new THREE.BoxGeometry(0.5, 0.07, 0.06), lightMat, 0, 0.4, 2.75);
-      tl.y = 0.56; tl.z = -2.48;
+      add(new THREE.BoxGeometry(0.5, 0.07, 0.06), lightMat, 0, 0.42, 3.1);
     } else {
-      // monoplace : pod central lissé, aileron, halo
-      const HU: St[] = [[-2.0, 0.2, 0.42, 0.62], [-1.0, 0.36, 0.34, 0.74], [0, 0.4, 0.34, 0.72], [1.0, 0.3, 0.36, 0.56], [2.0, 0.17, 0.4, 0.5], [2.6, 0.1, 0.42, 0.5]];
-      addLoft(HU, paint, 2.4);
-      for (const sx of [1, -1]) addLoft([[-1.4, 0.2, 0.36, 0.62], [-0.4, 0.3, 0.34, 0.66], [0.6, 0.3, 0.34, 0.58], [1.0, 0.18, 0.36, 0.5]], paint, 2.4, sx * 0.62);
-      add(new THREE.SphereGeometry(0.3, 12, 10), glass, 0, 0.82, -0.3).scale.set(1, 0.7, 1.4);
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.04, 8, 14, Math.PI), dark);
+      // openwheel
+      add(new THREE.BoxGeometry(0.72, 0.42, 3.4), paint, 0, 0.55, -0.2);
+      add(new THREE.BoxGeometry(0.4, 0.3, 1.3), paint, 0, 0.5, 1.9);
+      add(new THREE.SphereGeometry(0.34, 10, 8), glass, 0, 0.82, -0.4).scale.set(1, 0.8, 1.3);
+      // halo
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.04, 6, 12, Math.PI), dark);
       halo.position.set(0, 0.95, -0.4);
       halo.rotation.y = Math.PI / 2;
       body.add(halo);
-      add(new THREE.BoxGeometry(1.7, 0.05, 0.45), dark, 0, 0.34, 2.55);
-      add(new THREE.BoxGeometry(1.5, 0.06, 0.5), dark, 0, 1.1, -1.95);
-      add(new THREE.BoxGeometry(0.07, 0.5, 0.25), dark, 0.5, 0.85, -1.95);
-      add(new THREE.BoxGeometry(0.07, 0.5, 0.25), dark, -0.5, 0.85, -1.95);
+      add(new THREE.BoxGeometry(1.7, 0.05, 0.45), dark, 0, 0.34, 2.5);
+      add(new THREE.BoxGeometry(1.5, 0.06, 0.5), dark, 0, 1.1, -1.9);
+      add(new THREE.BoxGeometry(0.07, 0.5, 0.25), dark, 0.5, 0.85, -1.9);
+      add(new THREE.BoxGeometry(0.07, 0.5, 0.25), dark, -0.5, 0.85, -1.9);
       if (def.stripe !== null) {
         const sm = new THREE.MeshStandardMaterial({ color: def.stripe, roughness: 0.5 });
-        topStrip(HU, 0.1, sm, 0, -1.0, 2.0);
+        add(new THREE.BoxGeometry(0.24, 0.02, 3.42), sm, 0, 0.77, -0.2);
       }
-      add(new THREE.BoxGeometry(0.2, 0.08, 0.05), lightMat, 0, 0.5, 2.62);
-      tl.z = -2.0; tl.y = 0.62;
+      add(new THREE.BoxGeometry(0.2, 0.08, 0.05), lightMat, 0, 0.55, 2.56);
     }
 
-    if (def.style !== "openwheel") {
-      for (const fz of [1.5, -1.5]) for (const sx of [1, -1]) add(new THREE.BoxGeometry(0.36, 0.3, 1.9), paint, sx * 0.99, 0.7, fz);
-      body.scale.y = def.style === "hyper" || def.style === "wedge" ? 1.2 : def.style === "proto" ? 1.1 : 1.15;
-    }
-    add(new THREE.BoxGeometry(0.46, 0.12, 0.06), brakeMat, tl.x, tl.y, tl.z);
-    add(new THREE.BoxGeometry(0.46, 0.12, 0.06), brakeMat, -tl.x, tl.y, tl.z);
+    add(new THREE.BoxGeometry(0.46, 0.12, 0.06), brakeMat, 0.6, 0.7, -2.82);
+    add(new THREE.BoxGeometry(0.46, 0.12, 0.06), brakeMat, -0.6, 0.7, -2.82);
 
     // flammes de nitro (toutes les voitures)
     const flames: THREE.Mesh[] = [];
