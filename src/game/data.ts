@@ -570,7 +570,7 @@ export const RIVALS: RivalDef[] = [
   { name: "J. KOWALSKI", css: "#38d0c0", color: 0x38d0c0, mult: 0.95 },
 ];
 
-export const RIVAL_STYLES = ["coupe65", "drift80", "gt", "jdm", "proto", "drift80", "jdm"] as const;
+export const RIVAL_STYLES = ["coupe65", "drift80", "gt", "jdm", "classic", "hyper", "wedge", "proto"] as const;
 
 export const RIVAL_NAMES = RIVALS.map((r) => r.name);
 export const RIVAL_CSS = RIVALS.map((r) => r.css);
