@@ -643,6 +643,8 @@ export interface SaveData {
   redeemed: string[];
   bestMs: number[]; // meilleur temps total par niveau (0 = aucun)
   upgrades: Record<string, number[]>; // [moteur, pneus, aéro] niveaux 0..5 par voiture
+  chapters: string[]; // récompenses de chapitre réclamées, ex. "3:20"
+  paints: Record<string, number>; // peinture choisie par voiture (0 = d'origine)
 }
 
 export function repairCost(damage: number): number {
@@ -667,6 +669,8 @@ export function defaultSave(): SaveData {
     redeemed: [],
     bestMs: Array(TOTAL_LEVELS).fill(0),
     upgrades: {},
+    chapters: [],
+    paints: {},
   };
 }
 
@@ -676,37 +680,93 @@ function padTo(src: unknown, base: number[]): number[] {
   return base.map((v, i) => (typeof src[i] === "number" ? (src[i] as number) : v));
 }
 
+const clampN = (v: unknown, lo: number, hi: number, dflt: number): number =>
+  typeof v === "number" && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt;
+const clampArr = (src: unknown, base: number[], lo: number, hi: number, int = true): number[] =>
+  base.map((v, i) => {
+    const x = Array.isArray(src) ? src[i] : undefined;
+    const n = clampN(x, lo, hi, v);
+    return int ? Math.round(n) : n;
+  });
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const MAX_CREDITS = 9_999_999;
+
+/** Toute donnée lue dans le stockage local est considérée comme non fiable : types et bornes sont revalidés. */
 export function loadSave(): SaveData {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return defaultSave();
     const d = JSON.parse(raw) as Partial<SaveData>;
+    if (!d || typeof d !== "object") return defaultSave();
     const base = defaultSave();
     const tm = d.touchMode;
+    const ids = new Set(CARS.map((c) => c.id));
+    const owned = Array.isArray(d.owned) ? d.owned.filter((x) => typeof x === "string" && ids.has(x)) : [];
+    if (!owned.includes("gt65")) owned.unshift("gt65");
+    const selected = typeof d.selected === "string" && owned.includes(d.selected) ? d.selected : "gt65";
+    const damage: Record<string, number> = {};
+    const upgrades: Record<string, number[]> = {};
+    for (const id of ids) {
+      const dm = d.damage && typeof d.damage === "object" ? (d.damage as Record<string, unknown>)[id] : undefined;
+      if (typeof dm === "number") damage[id] = clampN(dm, 0, 100, 0);
+      const up = d.upgrades && typeof d.upgrades === "object" ? (d.upgrades as Record<string, unknown>)[id] : undefined;
+      if (Array.isArray(up)) upgrades[id] = [0, 1, 2].map((k) => Math.round(clampN(up[k], 0, UPG_MAX, 0)));
+    }
+    const ds = (d.settings ?? {}) as Partial<Settings>;
+    const settings: Settings = {
+      music: clampN(ds.music, 0, 1, base.settings.music),
+      sound: clampN(ds.sound, 0, 1, base.settings.sound),
+      blur: typeof ds.blur === "boolean" ? ds.blur : base.settings.blur,
+      camera: ds.camera === "up" ? "up" : "behind",
+      quality: ds.quality === "medium" ? "medium" : "high",
+      lang: ds.lang === "en" || ds.lang === "es" || ds.lang === "pt" || ds.lang === "fr" ? ds.lang : base.settings.lang,
+    };
+    const dl = d.daily as { last?: unknown; streak?: unknown } | undefined;
+    const daily = dl && typeof dl.last === "string" && (dl.last === "" || DAY_RE.test(dl.last))
+      ? { last: dl.last, streak: Math.round(clampN(dl.streak, 0, 100000, 0)) }
+      : base.daily;
     return {
-      credits: typeof d.credits === "number" ? d.credits : 0,
-      stars: padTo(d.stars, base.stars),
-      bestPos: padTo(d.bestPos, base.bestPos),
-      unlocked: typeof d.unlocked === "number" ? Math.min(TOTAL_LEVELS, Math.max(1, d.unlocked)) : 1,
-      owned: Array.isArray(d.owned) && d.owned.length ? d.owned : ["gt65"],
-      selected: typeof d.selected === "string" ? d.selected : "gt65",
+      credits: Math.round(clampN(d.credits, 0, MAX_CREDITS, 0)),
+      stars: clampArr(d.stars, base.stars, 0, 3),
+      bestPos: clampArr(d.bestPos, base.bestPos, 0, 8),
+      unlocked: Math.round(clampN(d.unlocked, 1, TOTAL_LEVELS, 1)),
+      owned,
+      selected,
       touchMode: tm === "gyro" || tm === "auto" ? tm : tm === "buttons" || (tm as unknown as string) === "stick" ? "buttons" : base.touchMode,
       tutorialDone: (d as { tutorialV2?: boolean }).tutorialV2 === true, /* le nouveau tutoriel se rejoue une fois */
-      damage: d.damage && typeof d.damage === "object" ? (d.damage as Record<string, number>) : {},
-      settings: { ...base.settings, ...(d.settings ?? {}) },
-      daily: d.daily && typeof d.daily.last === "string" ? { last: d.daily.last, streak: Number(d.daily.streak) || 0 } : base.daily,
-      redeemed: Array.isArray(d.redeemed) ? d.redeemed.filter((x) => typeof x === "string") : [],
-      bestMs: padTo(d.bestMs, base.bestMs),
-      upgrades: d.upgrades && typeof d.upgrades === "object" ? (d.upgrades as Record<string, number[]>) : {},
+      damage,
+      settings,
+      daily,
+      redeemed: Array.isArray(d.redeemed) ? d.redeemed.filter((x): x is string => typeof x === "string" && /^[A-Z0-9]{3,20}$/.test(x)).slice(0, 50) : [],
+      bestMs: clampArr(d.bestMs, base.bestMs, 0, 3_600_000, false),
+      upgrades,
+      paints: (() => {
+        const out: Record<string, number> = {};
+        for (const id of ids) {
+          const v = d.paints && typeof d.paints === "object" ? (d.paints as Record<string, unknown>)[id] : undefined;
+          if (typeof v === "number") out[id] = Math.round(clampN(v, 0, PAINTS.length, 0));
+        }
+        return out;
+      })(),
+      chapters: Array.isArray(d.chapters) ? d.chapters.filter((x): x is string => typeof x === "string" && /^\d{1,2}:(10|20|30)$/.test(x)) : [],
     };
   } catch {
     return defaultSave();
   }
 }
 
+export function eraseSave(): void {
+  try {
+    localStorage.removeItem(KEY);
+    localStorage.removeItem("apex-gyro-inv");
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
 export function persistSave(s: SaveData): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...s, tutorialV2: s.tutorialDone }));
+    localStorage.setItem(KEY, JSON.stringify({ ...s, credits: Math.min(Math.max(0, Math.round(s.credits)), MAX_CREDITS), tutorialV2: s.tutorialDone }));
   } catch {
     /* stockage indisponible : on continue en mémoire */
   }
@@ -773,6 +833,7 @@ export function todayKey(): string {
 
 export function dailyState(daily: { last: string; streak: number }): { claimable: boolean; day: number; streak: number } {
   const today = todayKey();
+  if (daily.last > today) return { claimable: false, day: Math.max(0, daily.streak - 1) % 7, streak: daily.streak }; // horloge reculée : pas de double récompense
   if (daily.last === today) return { claimable: false, day: Math.max(0, daily.streak - 1) % 7, streak: daily.streak };
   const y = new Date();
   y.setDate(y.getDate() - 1);
@@ -781,7 +842,26 @@ export function dailyState(daily: { last: string; streak: number }): { claimable
   return { claimable: true, day: streak % 7, streak };
 }
 
-export const REDEEM_CODES: Record<string, number> = { APEX2026: 2000, DRIFT: 1000, TAKUMI: 1500, SAKURA: 1500 };
+/* Les codes ne sont plus écrits en clair dans le code source : seules leurs empreintes le sont.
+   (Protection légère : un jeu 100 % local ne peut pas empêcher un joueur déterminé de tricher.) */
+function cyrb53(str: string, seed = 0x9e3779b9): number {
+  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+export const codeHash = (code: string): string => cyrb53("apex|" + code.trim().toUpperCase()).toString(36);
+const REDEEM_HASHES: Record<string, number> = { "29vaixy30v1": 2000, "12zq1zw2niz": 1000, "20yirw4p4h1": 1500, "1bbvgkisrtf": 1500 };
+export const redeemValue = (code: string): number | undefined => {
+  const c = code.trim().toUpperCase();
+  if (c.length < 3 || c.length > 20 || !/^[A-Z0-9]+$/.test(c)) return undefined;
+  return REDEEM_HASHES[codeHash(c)];
+};
 
 
 /* ------------------------------ améliorations ------------------------------ */
@@ -801,4 +881,32 @@ export function upgradedCar(c: CarDef, u?: number[]): CarDef {
 
 export function upgradeCost(c: CarDef, lvl: number): number {
   return Math.round((300 + c.price * 0.06) * (lvl + 1));
+}
+
+
+/* ------------------------------ récompenses de chapitre ------------------------------ */
+
+export const CHAPTER_MILESTONES = [10, 20, 30] as const;
+export function chapterReward(series: number, milestone: number): number {
+  return (milestone / 10) * 500 * (series + 1);
+}
+
+
+/* ------------------------------ peintures ------------------------------ */
+
+export const PAINTS: { name: string; hex: number; css: string }[] = [
+  { name: "Rouge course", hex: 0xd7262e, css: "#d7262e" },
+  { name: "Bleu cobalt", hex: 0x1f56d6, css: "#1f56d6" },
+  { name: "Jaune soleil", hex: 0xf2b705, css: "#f2b705" },
+  { name: "Vert british", hex: 0x1f8f55, css: "#1f8f55" },
+  { name: "Orange lave", hex: 0xf06a14, css: "#f06a14" },
+  { name: "Blanc nacré", hex: 0xeceff3, css: "#eceff3" },
+  { name: "Gris titane", hex: 0x8a9099, css: "#8a9099" },
+  { name: "Violet nuit", hex: 0x6a2fb8, css: "#6a2fb8" },
+];
+
+export function paintedCar(c: CarDef, idx?: number): CarDef {
+  if (!idx || idx < 1 || idx > PAINTS.length) return c;
+  const p = PAINTS[idx - 1];
+  return { ...c, paint: p.hex, paintCss: p.css };
 }

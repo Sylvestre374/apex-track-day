@@ -7,3 +7,13 @@ desktop/app/
 desktop/release/
 *.log
 .DS_Store
+
+# secrets : ne jamais versionner
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.keystore
+*.jks

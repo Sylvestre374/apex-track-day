@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { LANGS, tr } from "../i18n";
-import { DAILY_REWARDS, REDEEM_CODES, type Lang, type SaveData, type Settings } from "../game/data";
+import { DAILY_REWARDS, redeemValue, type Lang, type SaveData, type Settings } from "../game/data";
 import type { Gyro } from "../gyro";
 
 export const fmt = (ms: number | null): string => {
@@ -92,6 +92,12 @@ function Seg<T extends string>({ value, opts, onChange }: { value: T; opts: { id
   );
 }
 
+type SetTab = "general" | "controls" | "language" | "privacy";
+
+function KeyCap({ k, kind, wide }: { k: string; kind?: string; wide?: boolean }) {
+  return <span className={`kcap ${kind ?? ""} ${wide ? "wide" : ""}`}>{k}</span>;
+}
+
 export function SettingsWindow(p: {
   save: SaveData;
   isTouch: boolean;
@@ -101,69 +107,127 @@ export function SettingsWindow(p: {
   onMode: (m: SaveData["touchMode"]) => void;
   onRedeem: (code: string) => string;
   onAskSensor: () => void;
+  onErase: () => void;
   onClose: () => void;
 }) {
   const { save } = p;
   const s = save.settings;
   const L = s.lang;
+  const [tab, setTab] = useState<SetTab>("general");
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState("");
+  const [confirmErase, setConfirmErase] = useState(false);
   const st = p.gyro.state;
   const level = Math.round((st.raw + 1) * 50);
   void p.gyroTick;
+  const tabs: { id: SetTab; label: string }[] = [
+    { id: "general", label: tr(L, "tabGeneral") },
+    { id: "controls", label: tr(L, "tabControls") },
+    { id: "language", label: tr(L, "tabLang") },
+    { id: "privacy", label: tr(L, "tabPrivacy") },
+  ];
   return (
     <div className="modal-back" onPointerDown={(e) => { if (e.target === e.currentTarget) p.onClose(); }}>
-      <div className="win settings-win" role="dialog" aria-modal="true">
+      <div className="win settings-win" role="dialog" aria-modal="true" aria-label={tr(L, "settings")}>
         <header className="win-head">
           <h2>{tr(L, "settings")}</h2>
           <button className="win-x" onClick={p.onClose} aria-label={tr(L, "close")}>×</button>
         </header>
-        <div className="set-body">
-          <div className="set-col">
-            <Slider label="music" value={s.music} lang={L} onChange={(v) => p.onSettings({ music: v })} />
-            <Slider label="sound" value={s.sound} lang={L} onChange={(v) => p.onSettings({ sound: v })} />
-            <div className="set-row"><span className="set-label">{tr(L, "blur")}</span>
-              <Seg value={s.blur ? "on" : "off"} opts={[{ id: "on", label: tr(L, "on") }, { id: "off", label: tr(L, "off") }]} onChange={(v) => p.onSettings({ blur: v === "on" })} /></div>
-            <div className="set-row"><span className="set-label">{tr(L, "camera")}</span>
-              <Seg value={s.camera} opts={[{ id: "behind", label: tr(L, "camBehind") }, { id: "up", label: tr(L, "camUp") }]} onChange={(v) => p.onSettings({ camera: v })} /></div>
-            <div className="set-row"><span className="set-label">{tr(L, "quality")}</span>
-              <Seg value={s.quality} opts={[{ id: "medium", label: tr(L, "qMed") }, { id: "high", label: tr(L, "qHigh") }]} onChange={(v) => p.onSettings({ quality: v })} /></div>
-            <div className="set-row"><span className="set-label">{tr(L, "operate")}</span>
-              <Seg value={save.touchMode} opts={[
-                { id: "buttons", label: tr(L, "opButton") }, { id: "auto", label: tr(L, "opAuto") },
-                ...(p.isTouch ? [{ id: "gyro" as const, label: tr(L, "opTilt") }] : []),
-              ]} onChange={p.onMode} /></div>
-            {p.isTouch && save.touchMode === "gyro" && (
-              <div className="gyro-test">
-                <b>{tr(L, "gyroTest")}</b>
-                <div className="gyro-gauge"><i style={{ left: `${level}%` }} /><u /></div>
-                <small>{st.seen ? `${tr(L, "gyroOk")} (${st.source})` : tr(L, "gyroNone")}</small>
-                <div className="gyro-btns">
-                  <button onClick={p.onAskSensor}>{tr(L, "gyroAsk")}</button>
-                  <button onClick={() => { p.gyro.setInvert(!p.gyro.invert); p.onAskSensor(); }}>⇄ {p.gyro.invert ? "−" : "+"}</button>
+        <nav className="set-tabs" role="tablist">
+          {tabs.map((x) => (
+            <button key={x.id} role="tab" aria-selected={tab === x.id} className={tab === x.id ? "on" : ""} onClick={() => setTab(x.id)}>{x.label}</button>
+          ))}
+        </nav>
+        <div className="set-pane">
+          {tab === "general" && (
+            <div className="set-col">
+              <Slider label="music" value={s.music} lang={L} onChange={(v) => p.onSettings({ music: v })} />
+              <Slider label="sound" value={s.sound} lang={L} onChange={(v) => p.onSettings({ sound: v })} />
+              <div className="set-row"><span className="set-label">{tr(L, "blur")}</span>
+                <Seg value={s.blur ? "on" : "off"} opts={[{ id: "on", label: tr(L, "on") }, { id: "off", label: tr(L, "off") }]} onChange={(v) => p.onSettings({ blur: v === "on" })} /></div>
+              <div className="set-row"><span className="set-label">{tr(L, "camera")}</span>
+                <Seg value={s.camera} opts={[{ id: "behind", label: tr(L, "camBehind") }, { id: "up", label: tr(L, "camUp") }]} onChange={(v) => p.onSettings({ camera: v })} /></div>
+              <div className="set-row"><span className="set-label">{tr(L, "quality")}</span>
+                <Seg value={s.quality} opts={[{ id: "medium", label: tr(L, "qMed") }, { id: "high", label: tr(L, "qHigh") }]} onChange={(v) => p.onSettings({ quality: v })} /></div>
+              <div className="redeem">
+                <small>{tr(L, "redeem")}</small>
+                <div className="redeem-row">
+                  <input value={code} placeholder={tr(L, "redeemPh")} maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-label={tr(L, "redeem")} onChange={(e) => setCode(e.target.value)} />
+                  <button className="cta-s" onClick={() => { setMsg(p.onRedeem(code)); setCode(""); }}>{tr(L, "redeemGo")}</button>
                 </div>
+                {msg && <em role="status">{msg}</em>}
               </div>
-            )}
-          </div>
-          <div className="set-col">
-            <div className="lang-list" role="listbox" aria-label={tr(L, "language")}>
-              <small>{tr(L, "language")}</small>
+              <div className="ver">{tr(L, "version")} {__APP_VERSION__}</div>
+            </div>
+          )}
+          {tab === "controls" && (
+            <div className="set-col">
+              <div className="set-row"><span className="set-label">{tr(L, "operate")}</span>
+                <Seg value={save.touchMode} opts={[
+                  { id: "buttons", label: tr(L, "opButton") }, { id: "auto", label: tr(L, "opAuto") },
+                  ...(p.isTouch ? [{ id: "gyro" as const, label: tr(L, "opTilt") }] : []),
+                ]} onChange={p.onMode} /></div>
+              {p.isTouch && save.touchMode === "gyro" && (
+                <div className="gyro-test">
+                  <b>{tr(L, "gyroTest")}</b>
+                  <div className="gyro-gauge"><i style={{ left: `${level}%` }} /><u /></div>
+                  <small>{st.seen ? `${tr(L, "gyroOk")} (${st.source})` : tr(L, "gyroNone")}</small>
+                  <div className="gyro-btns">
+                    <button onClick={p.onAskSensor}>{tr(L, "gyroAsk")}</button>
+                    <button onClick={() => { p.gyro.setInvert(!p.gyro.invert); p.onAskSensor(); }}>⇄ {p.gyro.invert ? "−" : "+"}</button>
+                  </div>
+                </div>
+              )}
+              <div className="kb" aria-label={tr(L, "kbTitle")}>
+                <b className="kb-title">{tr(L, "kbTitle")}</b>
+                <div className="kb-rows">
+                  <div className="kb-row"><KeyCap k="Esc" kind="sys" /><span className="kb-gap" /><KeyCap k="R" kind="sys" /></div>
+                  <div className="kb-row"><KeyCap k="W / Z / ↑" kind="gas" wide /></div>
+                  <div className="kb-row"><KeyCap k="A / Q / ←" kind="steer" wide /><KeyCap k="S / ↓" kind="brake" wide /><KeyCap k="D / →" kind="steer" wide /></div>
+                  <div className="kb-row"><KeyCap k="Shift / N" kind="nitro" wide /><KeyCap k={tr(L, "kSpace")} kind="hand" wide /></div>
+                </div>
+                <ul className="kb-legend">
+                  <li><i className="gas" />{tr(L, "kGas")}</li>
+                  <li><i className="brake" />{tr(L, "kBrake")}</li>
+                  <li><i className="steer" />{tr(L, "kSteer")}</li>
+                  <li><i className="nitro" />{tr(L, "nitro")}</li>
+                  <li><i className="hand" />{tr(L, "kHand")}</li>
+                  <li><i className="sys" />Esc : {tr(L, "pause")} · R : {tr(L, "kRespawn")}</li>
+                </ul>
+              </div>
+            </div>
+          )}
+          {tab === "language" && (
+            <div className="lang-grid" role="listbox" aria-label={tr(L, "language")}>
               {LANGS.map((l) => (
                 <button key={l.id} role="option" aria-selected={l.id === L} className={l.id === L ? "on" : ""} onClick={() => p.onSettings({ lang: l.id })}>
-                  {l.label}{l.id === L && <b>✓</b>}
+                  <span>{l.label}</span>{l.id === L && <b>✓</b>}
                 </button>
               ))}
             </div>
-            <div className="redeem">
-              <small>{tr(L, "redeem")}</small>
-              <div className="redeem-row">
-                <input value={code} placeholder={tr(L, "redeemPh")} maxLength={20} onChange={(e) => setCode(e.target.value)} />
-                <button className="cta-s" onClick={() => { setMsg(p.onRedeem(code)); setCode(""); }}>{tr(L, "redeemGo")}</button>
-              </div>
-              {msg && <em>{msg}</em>}
+          )}
+          {tab === "privacy" && (
+            <div className="set-col privacy">
+              <h3>{tr(L, "privTitle")}</h3>
+              <ul>
+                <li>{tr(L, "priv1")}</li>
+                <li>{tr(L, "priv2")}</li>
+                <li>{tr(L, "priv3")}</li>
+                <li>{tr(L, "priv4")}</li>
+                <li>{tr(L, "priv5")}</li>
+              </ul>
+              <small className="legal">{tr(L, "legalLine")}</small>
+              {!confirmErase ? (
+                <button className="cta-s danger" onClick={() => setConfirmErase(true)}>{tr(L, "eraseData")}</button>
+              ) : (
+                <div className="erase-confirm" role="alertdialog">
+                  <span>{tr(L, "eraseConfirm")}</span>
+                  <button className="cta-s danger" onClick={p.onErase}>{tr(L, "eraseYes")}</button>
+                  <button className="cta-s" onClick={() => setConfirmErase(false)}>{tr(L, "close")}</button>
+                </div>
+              )}
             </div>
-            <div className="ver">{tr(L, "version")} {__APP_VERSION__}</div>
-          </div>
+          )}
         </div>
       </div>
     </div>
@@ -205,4 +269,4 @@ export function DailyWindow(p: { lang: Lang; day: number; claimable: boolean; on
   );
 }
 
-export const codeValue = (c: string): number | undefined => REDEEM_CODES[c.trim().toUpperCase()];
+export const codeValue = (c: string): number | undefined => redeemValue(c);

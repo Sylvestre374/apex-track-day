@@ -4,7 +4,7 @@ import { createGame, type FrameData, type ResultsData } from "./game/engine";
 import {
   CARS, TOTAL_LEVELS, PILOTS, SERIES, CLASS_LETTERS, RIVALS,
   levelDef, carById, loadSave, persistSave, payoutFor, starsForPosition, repairCost, RADAR_FINE,
-  seriesOfLevel, seriesOpen, upgradedCar, upgradeCost, UPG_MAX, UPG_KEYS, carScore, carClass, rewardFor, dailyState, todayKey, DAILY_REWARDS,
+  seriesOfLevel, seriesOpen, redeemValue, eraseSave, CHAPTER_MILESTONES, chapterReward, upgradedCar, paintedCar, PAINTS, upgradeCost, UPG_MAX, UPG_KEYS, carScore, carClass, rewardFor, dailyState, todayKey, DAILY_REWARDS,
   type SaveData, type Settings,
 } from "./game/data";
 import { tr } from "./i18n";
@@ -249,9 +249,9 @@ export default function App() {
     apiRef.current = api as unknown as { [k: string]: unknown };
     const s = loadSave();
     const lv = Math.min(s.unlocked - 1, TOTAL_LEVELS - 1);
-    loadedKeyRef.current = `${lv}|${s.selected}|${s.damage[s.selected] ?? 0}|${(s.upgrades[s.selected] ?? []).join(",")}`;
+    loadedKeyRef.current = `${lv}|${s.selected}|${s.damage[s.selected] ?? 0}|${(s.upgrades[s.selected] ?? []).join(",")}|${s.paints[s.selected] ?? 0}`;
     pendingLabelRef.current = levelDef(lv).track.name;
-    (api as ReturnType<typeof createGame>).loadLevel(levelDef(lv), upgradedCar(carById(s.selected), s.upgrades[s.selected]), s.damage[s.selected] ?? 0);
+    (api as ReturnType<typeof createGame>).loadLevel(levelDef(lv), paintedCar(upgradedCar(carById(s.selected), s.upgrades[s.selected]), s.paints[s.selected]), s.damage[s.selected] ?? 0);
     return () => { (api as ReturnType<typeof createGame>).dispose(); apiRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -339,15 +339,15 @@ export default function App() {
   /* showroom : la voiture sélectionnée tourne derrière l'accueil */
   const viewCar = carById(viewId);
   useEffect(() => {
-    if (ready && (phase === "home" || phase === "career" || phase === "detail")) game().showroom(viewCar);
+    if (ready && (phase === "home" || phase === "career" || phase === "detail")) game().showroom(paintedCar(viewCar, save.paints[viewId]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, phase, viewId]);
+  }, [ready, phase, viewId, save.paints[viewId]]);
 
   const ensureLoaded = (lv: number, force = false) => {
     const dmg = save.damage[save.selected] ?? 0;
-    const key = `${lv}|${save.selected}|${dmg}|${(save.upgrades[save.selected] ?? []).join(",")}`;
+    const key = `${lv}|${save.selected}|${dmg}|${(save.upgrades[save.selected] ?? []).join(",")}|${save.paints[save.selected] ?? 0}`;
     if (force || loadedKeyRef.current !== key) {
-      game().loadLevel(levelDef(lv), upgradedCar(carById(save.selected), save.upgrades[save.selected]), dmg);
+      game().loadLevel(levelDef(lv), paintedCar(upgradedCar(carById(save.selected), save.upgrades[save.selected]), save.paints[save.selected]), dmg);
       loadedKeyRef.current = key;
     }
   };
@@ -420,14 +420,33 @@ export default function App() {
     update((s) => ({ ...s, credits: s.credits + DAILY_REWARDS[ds.day], daily: { last: todayKey(), streak: ds.streak + 1 } }));
   };
 
+  const redeemFails = useRef({ n: 0, until: 0 });
   const redeem = (raw: string): string => {
     const code = raw.trim().toUpperCase();
-    const v = codeValue(code);
-    if (v === undefined) return t("redeemBad");
+    const now = Date.now();
+    if (now < redeemFails.current.until) return t("redeemWait", { n: Math.ceil((redeemFails.current.until - now) / 1000) });
+    const v = redeemValue(code);
+    if (v === undefined) {
+      redeemFails.current.n += 1;
+      if (redeemFails.current.n >= 5) redeemFails.current = { n: 0, until: now + 60000 }; // 5 essais ratés : pause d'une minute
+      return t("redeemBad");
+    }
+    redeemFails.current.n = 0;
     if (save.redeemed.includes(code)) return t("redeemUsed");
     update((s) => ({ ...s, credits: s.credits + v, redeemed: [...s.redeemed, code] }));
     return t("redeemOk", { n: v });
   };
+
+  const claimChapter = (series: number, m: number) => {
+    const key = `${series}:${m}`;
+    update((s) => {
+      if (s.chapters.includes(key)) return s;
+      const got = s.stars.slice(SERIES[series].from, SERIES[series].to + 1).reduce((x, y) => x + y, 0);
+      if (got < m) return s;
+      return { ...s, credits: s.credits + chapterReward(series, m), chapters: [...s.chapters, key] };
+    });
+  };
+  const eraseAll = () => { eraseSave(); window.location.reload(); };
 
   const setMode = (m: SaveData["touchMode"]) => { if (m === "gyro") askSensor(); update((s) => ({ ...s, touchMode: m })); setGyroDead(false); };
 
@@ -612,6 +631,17 @@ export default function App() {
                     <button className="win-back" onClick={() => setUpgOpen(false)} aria-label={t("back")}>✕</button>
                   </header>
                   <div className="upg-body">
+                    <div className="paint-row" role="radiogroup" aria-label={t("paint")}>
+                      <strong>{t("paint")}</strong>
+                      <div className="swatches">
+                        <button role="radio" aria-checked={!(save.paints[viewCar.id] ?? 0)} className={`sw sw-default ${!(save.paints[viewCar.id] ?? 0) ? "on" : ""}`} title={t("paintDefault")} aria-label={t("paintDefault")} style={{ background: viewCar.paintCss }}
+                          onClick={() => update((s) => ({ ...s, paints: { ...s.paints, [viewCar.id]: 0 } }))}><small>★</small></button>
+                        {PAINTS.map((pt, pi) => (
+                          <button key={pt.css} role="radio" aria-checked={(save.paints[viewCar.id] ?? 0) === pi + 1} aria-label={pt.name} title={pt.name} className={`sw ${(save.paints[viewCar.id] ?? 0) === pi + 1 ? "on" : ""}`} style={{ background: pt.css }}
+                            onClick={() => update((s) => ({ ...s, paints: { ...s.paints, [viewCar.id]: pi + 1 } }))} />
+                        ))}
+                      </div>
+                    </div>
                     {UPG_KEYS.map((k, ki) => {
                       const lvl = (save.upgrades[viewCar.id] ?? [0, 0, 0])[ki] ?? 0;
                       const cost = upgradeCost(viewCar, lvl);
@@ -662,6 +692,28 @@ export default function App() {
                 })}
               </nav>
               <div className="star-rule"><Star on /> {totalStars} · {t("starRule")}</div>
+              {(() => {
+                const sv = SERIES[seriesTab];
+                const got = save.stars.slice(sv.from, sv.to + 1).reduce((x, y) => x + y, 0);
+                return (
+                  <div className="chapter-bar">
+                    <strong>{t("chapter")} {seriesTab + 1} · <Star on /> {got}/30</strong>
+                    <div className="ch-track" role="progressbar" aria-valuemin={0} aria-valuemax={30} aria-valuenow={got}>
+                      <i style={{ width: `${(got / 30) * 100}%` }} />
+                      {CHAPTER_MILESTONES.map((m) => {
+                        const done = save.chapters.includes(`${seriesTab}:${m}`);
+                        const ready = got >= m && !done;
+                        return (
+                          <button key={m} className={`ch-ms ${done ? "done" : ""} ${ready ? "ready" : ""}`} style={{ left: `${(m / 30) * 100}%` }} disabled={!ready} onClick={() => claimChapter(seriesTab, m)}
+                            aria-label={`${m} ★ : ₵${chapterReward(seriesTab, m)}`}>
+                            <small>{m}★</small><b>{done ? "✓" : `₵${chapterReward(seriesTab, m).toLocaleString("fr-FR")}`}</b>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
               <div className="series-body">
                 <div className="tiles">
                   {Array.from({ length: SERIES[seriesTab].to - SERIES[seriesTab].from + 1 }, (_, k) => {
@@ -905,7 +957,7 @@ export default function App() {
         {settingsOpen && (
           <SettingsWindow
             save={save} isTouch={isTouch} gyro={gyro} gyroTick={gyroTick}
-            onSettings={patchSettings} onMode={setMode} onRedeem={redeem} onAskSensor={askSensor}
+            onSettings={patchSettings} onMode={setMode} onRedeem={redeem} onAskSensor={askSensor} onErase={eraseAll}
             onClose={() => setSettingsOpen(false)}
           />
         )}
