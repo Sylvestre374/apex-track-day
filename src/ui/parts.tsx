@@ -60,6 +60,22 @@ export function RoadGlyph({ pts }: { pts: number[] }) {
   );
 }
 
+const PASSING: [string, number, string, number][] = [["#2f8cff", 0.15, "24%", 0.8], ["#f5b301", 0.5, "17%", 0.7], ["#2fae76", 0.85, "30%", 0.75], ["#d84bd8", 1.3, "21%", 0.65], ["#e10600", 1.7, "27%", 0.7]];
+/** route animée + voitures de couleurs qui passent (ouverture et écran de chargement) */
+export function PassingCars({ loop }: { loop?: boolean }) {
+  return (
+    <div className={`i2-scene${loop ? " loop" : ""}`} aria-hidden="true">
+      <div className="i2-road"><i /><i /><i /><i /><i /></div>
+      {PASSING.map(([c, d, b, du], k) => (
+        <svg key={k} className="i2-car x" viewBox="0 0 220 56" style={{ bottom: b, animationDelay: `${d}s`, animationDuration: `${du}s`, filter: `drop-shadow(0 0 12px ${c})` }}>
+          <path d="M4 40 L24 28 L60 24 L88 8 L150 8 L186 26 L214 32 L214 42 L4 42 Z" fill={c} /><path d="M92 11 L146 11 L170 26 L84 26 Z" fill="#0b0f16" />
+          <circle cx="56" cy="43" r="11" fill="#0b0f16" /><circle cx="168" cy="43" r="11" fill="#0b0f16" />
+        </svg>
+      ))}
+    </div>
+  );
+}
+
 export function TurnSign({ dir, sharp }: { dir: number; sharp: boolean }) {
   return (
     <div className={`turn-sign ${sharp ? "sharp" : ""}`} style={{ transform: `rotate(45deg)` }}>

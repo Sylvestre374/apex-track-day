@@ -561,8 +561,8 @@ export function levelDef(i: number): LevelDef {
   const t = i / (TOTAL_LEVELS - 1);
   const aiSkill = Math.min(0.995, 0.86 + t * 0.15);
   const aiSpeed = 62 + t * 16;
-  const laps = i < 30 ? 2 : 3;
-  return { index: i, track, laps: isBoss(i) ? 3 : laps, aiSkill: isBoss(i) ? Math.min(0.997, aiSkill + 0.03) : aiSkill, aiSpeed, boss: isBoss(i) };
+  const laps = i < 20 ? 1 : i < 50 ? 2 : 3; // niveaux 1-20 : 1 tour · 21-50 : 2 tours · 51-100 : 3 tours
+  return { index: i, track, laps, aiSkill: isBoss(i) ? Math.min(0.997, aiSkill + 0.03) : aiSkill, aiSpeed, boss: isBoss(i) };
 }
 
 export interface RivalDef {

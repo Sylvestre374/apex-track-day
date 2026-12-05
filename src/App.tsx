@@ -9,7 +9,7 @@ import {
 } from "./game/data";
 import { tr } from "./i18n";
 import { Gyro } from "./gyro";
-import { Coach, DailyWindow, Hand, RoadGlyph, SettingsWindow, Star, TurnSign, codeValue, fmt } from "./ui/parts";
+import { Coach, DailyWindow, Hand, PassingCars, RoadGlyph, SettingsWindow, Star, TurnSign, codeValue, fmt } from "./ui/parts";
 import "./ui/screens.css";
 
 interface InstallPromptEvent extends Event {
@@ -529,10 +529,7 @@ export default function App() {
               <i className="i2-line" />
             </div>
             <svg className="i2-car" viewBox="0 0 220 56"><path d="M4 40 L24 28 L60 24 L88 8 L150 8 L186 26 L214 32 L214 42 L4 42 Z" fill="#e10600" /><path d="M92 11 L146 11 L170 26 L84 26 Z" fill="#0b0f16" /><circle cx="56" cy="43" r="11" fill="#0b0f16" /><circle cx="56" cy="43" r="4.5" fill="#aab2bd" /><circle cx="168" cy="43" r="11" fill="#0b0f16" /><circle cx="168" cy="43" r="4.5" fill="#aab2bd" /></svg>
-            <div className="i2-road" aria-hidden="true"><i /><i /><i /><i /><i /></div>
-            {[["#2f8cff", 0.15, "24%", 0.8], ["#f5b301", 0.5, "17%", 0.7], ["#2fae76", 0.85, "30%", 0.75], ["#d84bd8", 2.0, "21%", 0.65]].map(([c, d, b, du], k) => (
-              <svg key={k} className="i2-car x" viewBox="0 0 220 56" style={{ bottom: b as string, animationDelay: `${d}s`, animationDuration: `${du}s`, filter: `drop-shadow(0 0 12px ${c})` }}><path d="M4 40 L24 28 L60 24 L88 8 L150 8 L186 26 L214 32 L214 42 L4 42 Z" fill={c as string} /><path d="M92 11 L146 11 L170 26 L84 26 Z" fill="#0b0f16" /><circle cx="56" cy="43" r="11" fill="#0b0f16" /><circle cx="168" cy="43" r="11" fill="#0b0f16" /></svg>
-            ))}
+            <PassingCars />
             <i className="i2-flash" />
           </div>
         )}
@@ -542,6 +539,7 @@ export default function App() {
             <i className="cine-bar top" aria-hidden="true" />
             <i className="cine-bar bottom" aria-hidden="true" />
             <i className="cine-streaks" aria-hidden="true" />
+            <PassingCars loop />
             <div className="cine-logo" aria-hidden="true"><b>APEX</b><span>TRACK DAY</span></div>
             <div className="loader-card">
               <div className="eyebrow"><span className="eyebrow-line" /> PRÉPARATION DE LA SESSION</div>
