@@ -91,6 +91,14 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.6.0 — raccourcis discrets, ouverture, textes
+
+- **Raccourci** plus étroit (≈ 7 m), glissières adaptées, plus aucun lampadaire, panneau, drapeau, pneu, publicité ni radar sur son tracé, et plus affiché sur la mini-carte.
+- **Lignes d'écran** (effet « scanlines » sur PC) supprimées : c'étaient les filigranes qui défilaient.
+- **Animation d'ouverture** : faisceaux lumineux, logo APEX lettre par lettre, voiture qui traverse l'écran (toucher pour passer).
+- **Typographie** affinée (espacement, chiffres tabulaires, lissage) et textes corrigés (tutoiement homogène, « boost » retiré).
+- **Voitures** : museau allongé de 0,5 m et arrondi, phares et pare-chocs avant décalés en conséquence.
+
 ## v1.5.4 — voitures de la v1.5.1
 
 - Les voitures reviennent exactement à leur version v1.5.1 (carrosseries lissées, avant les retouches de volume, d'ailes et de roues). Le reste de la v1.5.2 est conservé.

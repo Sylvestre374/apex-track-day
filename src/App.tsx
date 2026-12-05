@@ -52,6 +52,8 @@ export default function App() {
   const phaseRef = useRef<Phase>("loading");
   const prePauseRef = useRef<Phase>("race");
   const [ready, setReady] = useState(false);
+  const [intro, setIntro] = useState(true);
+  useEffect(() => { const id = window.setTimeout(() => setIntro(false), 3600); return () => window.clearTimeout(id); }, []);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [goFlash, setGoFlash] = useState(0);
   const [results, setResults] = useState<ResultsData | null>(null);
@@ -485,9 +487,22 @@ export default function App() {
   return (
     <div className={`game-shell${isTouch ? " touch-ui" : ""}`}>
       <div id="viewport" ref={mountRef} aria-label="Vue 3D du circuit">
-        {!isTouch && <div className="scanlines" aria-hidden="true" />}
         <div className="speed-vignette" ref={vignetteRef} aria-hidden="true" />
         <div className="speedlines" ref={linesRef} aria-hidden="true" />
+
+        {intro && (
+          <div className="intro2" onPointerDown={() => setIntro(false)} aria-hidden="true">
+            <i className="i2-beam b1" /><i className="i2-beam b2" /><i className="i2-beam b3" />
+            <i className="i2-slash" />
+            <div className="i2-logo">
+              <div className="i2-word">{"APEX".split("").map((ch, k) => <b key={k} style={{ animationDelay: `${0.35 + k * 0.12}s` }}>{ch}</b>)}</div>
+              <span className="i2-sub">TRACK DAY</span>
+              <i className="i2-line" />
+            </div>
+            <svg className="i2-car" viewBox="0 0 220 56"><path d="M4 40 L24 28 L60 24 L88 8 L150 8 L186 26 L214 32 L214 42 L4 42 Z" fill="#e10600" /><path d="M92 11 L146 11 L170 26 L84 26 Z" fill="#0b0f16" /><circle cx="56" cy="43" r="11" fill="#0b0f16" /><circle cx="56" cy="43" r="4.5" fill="#aab2bd" /><circle cx="168" cy="43" r="11" fill="#0b0f16" /><circle cx="168" cy="43" r="4.5" fill="#aab2bd" /></svg>
+            <i className="i2-flash" />
+          </div>
+        )}
 
         {(phase === "loading" || (load && load.cinematic)) && (
           <div className="loader cinematic">

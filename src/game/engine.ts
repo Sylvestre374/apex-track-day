@@ -13,6 +13,8 @@ import { AI_TUNING, RADAR_FINE, RIVALS, RIVAL_STYLES } from "./data";
 
 const N = 900;
 const PLAYER_TOP_BOOST = 1.15; // vitesse de pointe réelle du joueur = topSpeed de la fiche × ce facteur
+const HALF_B = 3.6; // demi-largeur du raccourci (étroit)
+const BAT_B = HALF_B + 2.2; // glissières du raccourci
 let HALF_W = 9; // demi-largeur de piste (varie selon le circuit)
 let BARRIER_AT = HALF_W + 6;
 
@@ -830,12 +832,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       const p = toMap(s.x, s.z);
       return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
     }).join(" ");
-    if (branch) {
-      mapPath += "|" + branch.r.samples.slice(0, branch.m).filter((_, i) => i % 4 === 0 || i === branch!.m - 1).map((s) => {
-        const p = toMap(s.x, s.z);
-        return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
-      }).join(" ");
-    }
 
     function ribbon(offA: number, offB: number, y: number, period: number): THREE.BufferGeometry {
       const vScale = Math.max(1, Math.round(trackLen / period)) / trackLen;
@@ -1007,13 +1003,13 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         return geo;
       };
       const dirt = new THREE.Mesh(
-        ribbonB(HALF_W, -HALF_W, 0.012, 9),
+        ribbonB(HALF_B, -HALF_B, 0.012, 9),
         new THREE.MeshStandardMaterial({ map: canvasTex(asphaltCanvas()), roughness: 0.94, metalness: 0.02, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
       );
       dirt.receiveShadow = true;
       g.add(dirt);
       const edgeMat = lineMat;
-      g.add(new THREE.Mesh(ribbonB(HALF_W - 0.3, HALF_W - 0.6, 0.02, 1), edgeMat), new THREE.Mesh(ribbonB(-HALF_W + 0.6, -HALF_W + 0.3, 0.02, 1), edgeMat));
+      g.add(new THREE.Mesh(ribbonB(HALF_B - 0.3, HALF_B - 0.6, 0.02, 1), edgeMat), new THREE.Mesh(ribbonB(-HALF_B + 0.6, -HALF_B + 0.3, 0.02, 1), edgeMat));
       // glissières propres au raccourci (jamais sur la piste principale)
       const maxBar = Mb * 2;
       const bBars = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.85, 0.28), barrierMat, maxBar);
@@ -1030,8 +1026,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         let c = 0;
         for (const side of [1, -1]) {
           for (let k = 0; k + 2 < Mb; k += 2) {
-            pa.copy(R2.samples[k]).addScaledVector(R2.normals[k], side * BARRIER_AT);
-            pb.copy(R2.samples[k + 2]).addScaledVector(R2.normals[k + 2], side * BARRIER_AT);
+            pa.copy(R2.samples[k]).addScaledVector(R2.normals[k], side * BAT_B);
+            pb.copy(R2.samples[k + 2]).addScaledVector(R2.normals[k + 2], side * BAT_B);
             mid.addVectors(pa, pb).multiplyScalar(0.5);
             let onMain = false;
             for (let j = -50; j <= B.span + 50 && !onMain; j++) {
@@ -1111,6 +1107,16 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const tireGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.34, 10);
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x191b1e, roughness: 0.95 });
     const tires = new THREE.InstancedMesh(tireGeo, tireMat, cornerIdx.length * 12);
+    const nearBranch = (p: THREE.Vector3, d: number): boolean => {
+      if (!branch) return false;
+      const dd = d * d;
+      for (let k = 0; k < branch.m; k += 2) {
+        const dx = branch.r.samples[k].x - p.x;
+        const dz = branch.r.samples[k].z - p.z;
+        if (dx * dx + dz * dz < dd) return true;
+      }
+      return false;
+    };
     {
       const m = new THREE.Matrix4();
       const q = new THREE.Quaternion();
@@ -1119,6 +1125,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       for (const ci of cornerIdx) {
         const side = kappa[ci] > 0 ? -1 : 1;
         const base = samples[ci].clone().addScaledVector(normals[ci], side * (BARRIER_AT - 1.6));
+        if (nearBranch(base, 14)) continue;
         for (let s = 0; s < 12; s++) {
           const stack = s % 4;
           const off = Math.floor(s / 4);
@@ -1149,6 +1156,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ map: canvasTex(cv) }));
       const side = kappa[ci] > 0 ? -1 : 1;
       const p = samples[ci].clone().addScaledVector(normals[ci], side * (HALF_W + 4.6));
+      if (nearBranch(p, 12)) return;
       sign.position.copy(p).setY(1.9);
       sign.lookAt(samples[ci].x, 1.9, samples[ci].z);
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.9, 6), steel);
@@ -1223,6 +1231,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     let bbk = 0;
     for (let i = 0; i < N; i += 26) {
       if (Math.min(Math.abs(i - startIdx), N - Math.abs(i - startIdx)) < 46) continue;
+      if (nearBranch(samples[i], HALF_W + 18)) continue;
       const [big, small, accent] = bbTexts[bbk % 3];
       const cv = makeCanvas(512, 128, (c) => {
         c.fillStyle = "#10151c";
@@ -1573,12 +1582,15 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         const si = Math.floor((i / LN) * N);
         const side = i % 2 === 0 ? 1 : -1;
         const p = samples[si].clone().addScaledVector(normals[si], side * (HALF_W + 4.5));
+        if (nearBranch(p, 14)) continue;
         m.compose(p.clone().setY(3.5), q, sc);
         poles.setMatrixAt(lc, m);
         m.compose(p.clone().setY(7), q, sc);
         lamps.setMatrixAt(lc, m);
         lc++;
       }
+      poles.count = lc;
+      lamps.count = lc;
       poles.instanceMatrix.needsUpdate = true;
       lamps.instanceMatrix.needsUpdate = true;
       g.add(poles, lamps);
@@ -1594,6 +1606,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       const nrm = normals[si];
       const out = nrm.z > 0 ? -1 : 1;
       const p = s.clone().addScaledVector(nrm, out * (HALF_W + 4));
+      if (nearBranch(p, 12)) continue;
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 5.2, 6), steel);
       pole.position.copy(p).setY(2.6);
       const geo = new THREE.PlaneGeometry(1.5, 1);
@@ -1613,6 +1626,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       const nrm = normals[r.idx];
       const out = nrm.z > 0 ? -1 : 1;
       const p = s.clone().addScaledVector(nrm, out * (HALF_W + 4.5));
+      if (nearBranch(p, 12)) return;
       const sign = new THREE.Mesh(
         new THREE.PlaneGeometry(1.8, 1.8),
         new THREE.MeshBasicMaterial({ map: canvasTex(radarSignCanvas(r.limit)), side: THREE.DoubleSide })
@@ -2132,6 +2146,16 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       const top = Math.max(...cb.map((s) => s[3]));
       return cb.filter((s) => s[3] >= top - 0.14).map(([z, hw, , y1]) => [z, hw * 0.94, y1 - 0.08, y1 + 0.012] as St);
     };
+    const nose = (hu: St[]): St[] => {
+      const L = hu[hu.length - 1];
+      // museau allongé de 0,5 m et arrondi : trois sections de plus qui se resserrent en ellipse
+      return [
+        ...hu,
+        [L[0] + 0.18, L[1] * 0.9, L[2] + 0.01, L[3] - 0.02],
+        [L[0] + 0.36, L[1] * 0.68, L[2] + 0.03, L[3] - 0.07],
+        [L[0] + 0.5, L[1] * 0.4, L[2] + 0.05, L[3] - 0.13],
+      ];
+    };
     const tl = { y: 0.66, z: -2.45, x: 0.6 };
     const sideX = (hu: St[], z: number) => {
       let best = hu[0];
@@ -2140,7 +2164,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     };
 
     if (def.style === "coupe65") {
-      const HU: St[] = [[-2.5, 0.6, 0.38, 0.82], [-2.2, 0.88, 0.32, 0.93], [-1.2, 0.96, 0.3, 0.98], [-0.2, 0.98, 0.3, 0.94], [0.8, 0.98, 0.3, 0.86], [1.8, 0.93, 0.3, 0.78], [2.4, 0.8, 0.32, 0.64], [2.8, 0.52, 0.36, 0.52]];
+      const HU: St[] = nose([[-2.5, 0.6, 0.38, 0.82], [-2.2, 0.88, 0.32, 0.93], [-1.2, 0.96, 0.3, 0.98], [-0.2, 0.98, 0.3, 0.94], [0.8, 0.98, 0.3, 0.86], [1.8, 0.93, 0.3, 0.78], [2.4, 0.8, 0.32, 0.64], [2.8, 0.52, 0.36, 0.52]]);
       const CB: St[] = [[-1.55, 0.5, 0.9, 0.96], [-1.1, 0.68, 0.88, 1.3], [-0.3, 0.72, 0.88, 1.36], [0.45, 0.7, 0.88, 1.3], [0.95, 0.58, 0.86, 1.0]];
       addLoft(HU, paint, 2.7);
       addLoft(CB, glass, 2.3);
@@ -2155,9 +2179,9 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       }
       const hl = new THREE.CylinderGeometry(0.17, 0.17, 0.08, 14);
       hl.rotateX(Math.PI / 2);
-      add(hl, lightMat, 0.58, 0.62, 2.72);
-      add(hl.clone(), lightMat, -0.58, 0.62, 2.72);
-      add(new THREE.BoxGeometry(0.9, 0.14, 0.1), dark, 0, 0.5, 2.78);
+      add(hl, lightMat, 0.58, 0.62, 3.22);
+      add(hl.clone(), lightMat, -0.58, 0.62, 3.22);
+      add(new THREE.BoxGeometry(0.9, 0.14, 0.1), dark, 0, 0.5, 3.28);
       const rt = canvasTex(roundelCanvas(def.number, cssOf(def.stripe ?? 0xf2f0e6), "#14161a"));
       const rm = new THREE.MeshBasicMaterial({ map: rt, transparent: true });
       for (const sx of [1, -1]) {
@@ -2167,7 +2191,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         body.add(rd);
       }
     } else if (def.style === "gt") {
-      const HU: St[] = [[-2.5, 0.55, 0.34, 0.72], [-2.2, 0.92, 0.3, 0.88], [-1.2, 1.0, 0.28, 0.92], [-0.3, 1.0, 0.28, 0.88], [0.8, 1.0, 0.28, 0.78], [1.8, 0.96, 0.28, 0.64], [2.5, 0.82, 0.28, 0.5], [2.85, 0.48, 0.3, 0.42]];
+      const HU: St[] = nose([[-2.5, 0.55, 0.34, 0.72], [-2.2, 0.92, 0.3, 0.88], [-1.2, 1.0, 0.28, 0.92], [-0.3, 1.0, 0.28, 0.88], [0.8, 1.0, 0.28, 0.78], [1.8, 0.96, 0.28, 0.64], [2.5, 0.82, 0.28, 0.5], [2.85, 0.48, 0.3, 0.42]]);
       const CB: St[] = [[-1.7, 0.55, 0.82, 0.9], [-1.2, 0.74, 0.8, 1.2], [-0.4, 0.76, 0.8, 1.27], [0.35, 0.72, 0.8, 1.18], [0.95, 0.58, 0.78, 0.9]];
       addLoft(HU, paint, 2.9);
       addLoft(CB, glass, 2.3);
@@ -2175,17 +2199,17 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       for (const sx of [1, -1]) add(new THREE.BoxGeometry(0.2, 0.2, 2.4), dark, sx * 1.01, 0.36, 0);
       add(new THREE.BoxGeometry(2.05, 0.08, 0.62), dark, 0, 1.3, -2.25);
       for (const sx of [0.72, -0.72]) add(new THREE.BoxGeometry(0.09, 0.42, 0.3), dark, sx, 1.07, -2.2);
-      add(new THREE.BoxGeometry(1.7, 0.1, 0.36), dark, 0, 0.3, 2.85);
+      add(new THREE.BoxGeometry(1.7, 0.1, 0.36), dark, 0, 0.3, 3.35);
       if (def.stripe !== null) {
         const sm = new THREE.MeshStandardMaterial({ color: def.stripe, roughness: 0.5 });
         topStrip(HU, 0.26, sm, 0);
       }
-      add(new THREE.BoxGeometry(0.44, 0.07, 0.07), lightMat, 0.6, 0.5, 2.7);
-      add(new THREE.BoxGeometry(0.44, 0.07, 0.07), lightMat, -0.6, 0.5, 2.7);
+      add(new THREE.BoxGeometry(0.44, 0.07, 0.07), lightMat, 0.6, 0.5, 3.20);
+      add(new THREE.BoxGeometry(0.44, 0.07, 0.07), lightMat, -0.6, 0.5, 3.20);
       tl.y = 0.72;
     } else if (def.style === "drift80") {
       const under = new THREE.MeshStandardMaterial({ color: def.stripe ?? 0x141a3a, roughness: 0.45, metalness: 0.35 });
-      const HU: St[] = [[-2.15, 0.78, 0.36, 0.86], [-1.95, 0.88, 0.34, 0.94], [-1.0, 0.9, 0.32, 0.98], [0.9, 0.9, 0.32, 0.92], [1.7, 0.88, 0.32, 0.84], [2.1, 0.8, 0.34, 0.76], [2.25, 0.55, 0.38, 0.68]];
+      const HU: St[] = nose([[-2.15, 0.78, 0.36, 0.86], [-1.95, 0.88, 0.34, 0.94], [-1.0, 0.9, 0.32, 0.98], [0.9, 0.9, 0.32, 0.92], [1.7, 0.88, 0.32, 0.84], [2.1, 0.8, 0.34, 0.76], [2.25, 0.55, 0.38, 0.68]]);
       const CB: St[] = [[-1.55, 0.64, 0.92, 1.1], [-1.3, 0.72, 0.9, 1.46], [0.15, 0.72, 0.9, 1.46], [0.75, 0.64, 0.88, 1.0]];
       addLoft(HU, paint, 3.4);
       addLoft(HU.map(([z, hw, y0]) => [z, hw + 0.012, y0, y0 + 0.18] as St), under, 3.4);
@@ -2206,12 +2230,12 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         pl.rotation.y = sx * Math.PI / 2;
         body.add(pl);
       }
-      add(new THREE.BoxGeometry(0.36, 0.14, 0.06), lightMat, 0.55, 0.78, 2.22);
-      add(new THREE.BoxGeometry(0.36, 0.14, 0.06), lightMat, -0.55, 0.78, 2.22);
+      add(new THREE.BoxGeometry(0.36, 0.14, 0.06), lightMat, 0.55, 0.78, 2.72);
+      add(new THREE.BoxGeometry(0.36, 0.14, 0.06), lightMat, -0.55, 0.78, 2.72);
       tl.z = -2.12; tl.y = 0.72;
     } else if (def.style === "jdm") {
       const trim = new THREE.MeshStandardMaterial({ color: def.stripe ?? 0x14171c, roughness: 0.5, metalness: 0.3 });
-      const HU: St[] = [[-2.45, 0.8, 0.36, 0.84], [-2.15, 0.93, 0.32, 0.92], [-1.0, 0.98, 0.3, 0.9], [0.2, 0.98, 0.3, 0.84], [1.2, 0.95, 0.3, 0.7], [2.1, 0.88, 0.3, 0.58], [2.55, 0.66, 0.32, 0.48]];
+      const HU: St[] = nose([[-2.45, 0.8, 0.36, 0.84], [-2.15, 0.93, 0.32, 0.92], [-1.0, 0.98, 0.3, 0.9], [0.2, 0.98, 0.3, 0.84], [1.2, 0.95, 0.3, 0.7], [2.1, 0.88, 0.3, 0.58], [2.55, 0.66, 0.32, 0.48]]);
       const CB: St[] = [[-1.6, 0.58, 0.82, 0.96], [-1.1, 0.7, 0.8, 1.2], [-0.3, 0.72, 0.8, 1.24], [0.4, 0.66, 0.8, 1.0]];
       addLoft(HU, paint, 2.8);
       addLoft(HU.map(([z, hw, y0]) => [z, hw + 0.01, y0, y0 + 0.14] as St), trim, 2.8);
@@ -2222,14 +2246,14 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         add(new THREE.BoxGeometry(0.38, 0.44, 1.6), paint, sx * 1.05, 0.56, -1.4);
       }
       add(new THREE.BoxGeometry(0.5, 0.06, 0.6), trim, 0, 0.74, 1.3);
-      add(new THREE.BoxGeometry(1.9, 0.08, 0.34), trim, 0, 0.3, 2.55);
+      add(new THREE.BoxGeometry(1.9, 0.08, 0.34), trim, 0, 0.3, 3.05);
       add(new THREE.BoxGeometry(1.5, 0.12, 0.3), trim, 0, 0.3, -2.45);
       add(new THREE.BoxGeometry(2.0, 0.07, 0.55), trim, 0, 1.3, -2.2);
       for (const sx of [0.72, -0.72]) add(new THREE.BoxGeometry(0.07, 0.42, 0.3), trim, sx, 1.07, -2.2);
       const sm = new THREE.MeshStandardMaterial({ color: 0xf2f0e6, roughness: 0.5 });
       for (const sx of [-0.28, 0.28]) topStrip(HU, 0.07, sm, sx, -1.0, 2.2);
-      add(new THREE.BoxGeometry(0.42, 0.12, 0.06), lightMat, 0.62, 0.58, 2.45);
-      add(new THREE.BoxGeometry(0.42, 0.12, 0.06), lightMat, -0.62, 0.58, 2.45);
+      add(new THREE.BoxGeometry(0.42, 0.12, 0.06), lightMat, 0.62, 0.58, 2.95);
+      add(new THREE.BoxGeometry(0.42, 0.12, 0.06), lightMat, -0.62, 0.58, 2.95);
       const rt = canvasTex(roundelCanvas(def.number, "#f2f0e6", "#14161a"));
       const rm = new THREE.MeshBasicMaterial({ map: rt, transparent: true });
       for (const sx of [1, -1]) {
@@ -2241,7 +2265,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       tl.z = -2.42;
     } else if (def.style === "classic") {
       const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.18, metalness: 0.95 });
-      const HU: St[] = [[-2.5, 0.62, 0.4, 0.86], [-2.2, 0.88, 0.34, 0.95], [-1.3, 0.93, 0.32, 0.98], [-0.2, 0.93, 0.32, 0.92], [1.0, 0.92, 0.32, 0.86], [2.0, 0.88, 0.34, 0.8], [2.55, 0.8, 0.36, 0.72], [2.8, 0.64, 0.4, 0.62]];
+      const HU: St[] = nose([[-2.5, 0.62, 0.4, 0.86], [-2.2, 0.88, 0.34, 0.95], [-1.3, 0.93, 0.32, 0.98], [-0.2, 0.93, 0.32, 0.92], [1.0, 0.92, 0.32, 0.86], [2.0, 0.88, 0.34, 0.8], [2.55, 0.8, 0.36, 0.72], [2.8, 0.64, 0.4, 0.62]]);
       const CB: St[] = [[-1.55, 0.55, 0.92, 1.0], [-1.05, 0.72, 0.9, 1.36], [-0.2, 0.74, 0.9, 1.4], [0.4, 0.7, 0.9, 1.3], [0.85, 0.58, 0.88, 1.0]];
       addLoft(HU, paint, 2.5);
       addLoft(CB, glass, 2.3);
@@ -2251,18 +2275,18 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         add(new THREE.BoxGeometry(0.32, 0.44, 1.5), paint, sx * 1.0, 0.54, -1.5);
         add(new THREE.BoxGeometry(0.05, 0.05, 4.2), chrome, sx * 0.97, 0.38, 0);
       }
-      add(new THREE.BoxGeometry(1.95, 0.1, 0.16), chrome, 0, 0.44, 2.82);
+      add(new THREE.BoxGeometry(1.95, 0.1, 0.16), chrome, 0, 0.44, 3.32);
       add(new THREE.BoxGeometry(1.95, 0.1, 0.16), chrome, 0, 0.44, -2.52);
-      add(new THREE.BoxGeometry(0.8, 0.3, 0.06), chrome, 0, 0.62, 2.78);
+      add(new THREE.BoxGeometry(0.8, 0.3, 0.06), chrome, 0, 0.62, 3.28);
       const hl = new THREE.CylinderGeometry(0.19, 0.19, 0.1, 16);
       hl.rotateX(Math.PI / 2);
-      add(hl, lightMat, 0.66, 0.7, 2.68);
-      add(hl.clone(), lightMat, -0.66, 0.7, 2.68);
+      add(hl, lightMat, 0.66, 0.7, 3.18);
+      add(hl.clone(), lightMat, -0.66, 0.7, 3.18);
       tl.z = -2.5;
     } else if (def.style === "hyper") {
       const ledMat = new THREE.MeshStandardMaterial({ color: 0xbff6ff, emissive: 0x2fe6ff, emissiveIntensity: 2.2 });
       const accent = new THREE.MeshStandardMaterial({ color: def.stripe ?? 0x1f6bff, roughness: 0.35, metalness: 0.5 });
-      const HU: St[] = [[-2.5, 0.55, 0.3, 0.62], [-2.15, 0.95, 0.26, 0.8], [-1.0, 1.0, 0.25, 0.82], [0.3, 1.0, 0.25, 0.7], [1.4, 0.96, 0.25, 0.52], [2.3, 0.84, 0.25, 0.4], [2.85, 0.52, 0.28, 0.36]];
+      const HU: St[] = nose([[-2.5, 0.55, 0.3, 0.62], [-2.15, 0.95, 0.26, 0.8], [-1.0, 1.0, 0.25, 0.82], [0.3, 1.0, 0.25, 0.7], [1.4, 0.96, 0.25, 0.52], [2.3, 0.84, 0.25, 0.4], [2.85, 0.52, 0.28, 0.36]]);
       const CB: St[] = [[-1.6, 0.5, 0.7, 0.82], [-1.0, 0.7, 0.68, 1.12], [-0.1, 0.72, 0.68, 1.2], [0.7, 0.68, 0.66, 0.96], [1.15, 0.55, 0.64, 0.74]];
       addLoft(HU, paint, 3.0);
       addLoft(CB, glass, 2.1);
@@ -2270,17 +2294,17 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       for (const sx of [1, -1]) {
         add(new THREE.BoxGeometry(0.34, 0.4, 1.6), paint, sx * 1.04, 0.5, -1.35);
         add(new THREE.BoxGeometry(0.1, 0.22, 2.3), accent, sx * 1.02, 0.44, 0.3);
-        add(new THREE.BoxGeometry(0.5, 0.05, 0.08), ledMat, sx * 0.58, 0.5, 2.7);
-        add(new THREE.BoxGeometry(0.62, 0.04, 0.06), ledMat, sx * 0.52, 0.42, 2.76);
+        add(new THREE.BoxGeometry(0.5, 0.05, 0.08), ledMat, sx * 0.58, 0.5, 3.20);
+        add(new THREE.BoxGeometry(0.62, 0.04, 0.06), ledMat, sx * 0.52, 0.42, 3.26);
         add(new THREE.BoxGeometry(0.08, 0.5, 0.34), accent, sx * 0.8, 1.17, -2.25);
       }
       add(new THREE.BoxGeometry(2.2, 0.07, 0.75), paint, 0, 1.44, -2.3);
       add(new THREE.BoxGeometry(2.24, 0.03, 0.12), accent, 0, 1.48, -2.64);
-      add(new THREE.BoxGeometry(2.1, 0.05, 0.6), accent, 0, 0.24, 2.85);
+      add(new THREE.BoxGeometry(2.1, 0.05, 0.6), accent, 0, 0.24, 3.35);
       topStrip(HU, 0.3, accent, 0, -2.0, 1.2);
       tl.y = 0.62; tl.z = -2.48;
     } else if (def.style === "wedge") {
-      const HU: St[] = [[-2.5, 0.78, 0.3, 0.88], [-2.2, 0.95, 0.28, 0.92], [-0.8, 1.0, 0.28, 0.92], [0.6, 1.0, 0.28, 0.78], [1.6, 0.95, 0.28, 0.58], [2.4, 0.85, 0.28, 0.42], [2.88, 0.5, 0.3, 0.36]];
+      const HU: St[] = nose([[-2.5, 0.78, 0.3, 0.88], [-2.2, 0.95, 0.28, 0.92], [-0.8, 1.0, 0.28, 0.92], [0.6, 1.0, 0.28, 0.78], [1.6, 0.95, 0.28, 0.58], [2.4, 0.85, 0.28, 0.42], [2.88, 0.5, 0.3, 0.36]]);
       const CB: St[] = [[-1.5, 0.6, 0.84, 0.96], [-0.9, 0.74, 0.82, 1.24], [0.0, 0.76, 0.82, 1.28], [0.8, 0.7, 0.8, 1.0], [1.3, 0.5, 0.78, 0.84]];
       addLoft(HU, paint, 3.4);
       addLoft(CB, glass, 2.6);
@@ -2292,28 +2316,28 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         add(new THREE.BoxGeometry(0.1, 0.4, 0.34), dark, sx * 0.8, 1.12, -2.25);
       }
       add(new THREE.BoxGeometry(2.2, 0.08, 0.7), dark, 0, 1.38, -2.3);
-      add(new THREE.BoxGeometry(2.0, 0.06, 0.5), dark, 0, 0.27, 2.85);
+      add(new THREE.BoxGeometry(2.0, 0.06, 0.5), dark, 0, 0.27, 3.35);
       add(new THREE.BoxGeometry(0.5, 0.05, 0.4), dark, 0, 0.76, -0.1);
       if (def.stripe !== null) {
         const sm = new THREE.MeshStandardMaterial({ color: def.stripe, roughness: 0.5 });
         topStrip(HU, 0.1, sm, 0, -2.2, 2.4);
       }
-      add(new THREE.BoxGeometry(0.5, 0.07, 0.06), lightMat, 0.6, 0.46, 2.74);
-      add(new THREE.BoxGeometry(0.5, 0.07, 0.06), lightMat, -0.6, 0.46, 2.74);
+      add(new THREE.BoxGeometry(0.5, 0.07, 0.06), lightMat, 0.6, 0.46, 3.24);
+      add(new THREE.BoxGeometry(0.5, 0.07, 0.06), lightMat, -0.6, 0.46, 3.24);
       tl.y = 0.7;
     } else if (def.style === "proto") {
-      const HU: St[] = [[-2.5, 0.45, 0.3, 0.62], [-2.1, 0.88, 0.26, 0.64], [-0.5, 0.97, 0.26, 0.62], [1.0, 0.92, 0.26, 0.52], [2.0, 0.78, 0.26, 0.4], [2.8, 0.42, 0.28, 0.34]];
+      const HU: St[] = nose([[-2.5, 0.45, 0.3, 0.62], [-2.1, 0.88, 0.26, 0.64], [-0.5, 0.97, 0.26, 0.62], [1.0, 0.92, 0.26, 0.52], [2.0, 0.78, 0.26, 0.4], [2.8, 0.42, 0.28, 0.34]]);
       const CB: St[] = [[-1.4, 0.4, 0.6, 0.72], [-0.5, 0.62, 0.58, 1.02], [0.4, 0.58, 0.58, 0.98], [1.1, 0.36, 0.56, 0.7]];
       addLoft(HU, paint, 3.0);
       addLoft(CB, glass, 2.0);
       add(new THREE.BoxGeometry(0.06, 0.5, 1.6), paint, 0, 0.98, -1.6);
       add(new THREE.BoxGeometry(2.1, 0.06, 0.7), dark, 0, 1.02, -2.4);
-      add(new THREE.BoxGeometry(2.2, 0.05, 0.8), dark, 0, 0.22, 2.85);
+      add(new THREE.BoxGeometry(2.2, 0.05, 0.8), dark, 0, 0.22, 3.35);
       if (def.stripe !== null) {
         const sm = new THREE.MeshStandardMaterial({ color: def.stripe, roughness: 0.5 });
         topStrip(HU, 0.22, sm, 0, -2.2, 2.4);
       }
-      add(new THREE.BoxGeometry(0.5, 0.07, 0.06), lightMat, 0, 0.4, 2.75);
+      add(new THREE.BoxGeometry(0.5, 0.07, 0.06), lightMat, 0, 0.4, 3.25);
       tl.y = 0.56; tl.z = -2.48;
     } else {
       // monoplace : pod central lissé, aileron, halo
@@ -2855,12 +2879,14 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const lat = (car.pos.x - s.x) * nrm.x + (car.pos.z - s.z) * nrm.z;
     car.lateral = lat;
     const aLat = Math.abs(lat);
-    car.onCurb = aLat > HALF_W - 0.4 && aLat <= HALF_W + 1.4;
-    car.offTrack = aLat > HALF_W + 1.4;
+    const hwR = car.route ? HALF_B : HALF_W;
+    const batR = car.route ? BAT_B : BARRIER_AT;
+    car.onCurb = aLat > hwR - 0.4 && aLat <= hwR + 1.4;
+    car.offTrack = aLat > hwR + 1.4;
     car.wallT = Math.max(0, car.wallT - dt);
-    if (aLat > BARRIER_AT - 0.8) {
+    if (aLat > batR - 0.8) {
       const side = Math.sign(lat);
-      const cl = side * (BARRIER_AT - 0.8);
+      const cl = side * (batR - 0.8);
       car.pos.x = s.x + nrm.x * cl;
       car.pos.z = s.z + nrm.z * cl;
       // angle d'attaque : 0 = on frotte la glissière, 1 = on la percute de face
@@ -3041,7 +3067,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const la = Math.max(2, Math.round(lookM / dsStep));
     const j = rix(AR, car.idx + la);
     // ligne de course personnalisée : certains cordent serré, d'autres roulent large
-    const off = clamp(-clamp(AR.kappa[j] * 260, -3.2, 3.2) + car.lineBias, -HALF_W + 2, HALF_W - 2);
+    const off = clamp(-clamp(AR.kappa[j] * 260, -3.2, 3.2) + car.lineBias, car.route ? -HALF_B + 1.2 : -HALF_W + 2, car.route ? HALF_B - 1.2 : HALF_W - 2);
     const tp = AR.samples[j].clone().addScaledVector(AR.normals[j], off);
     const err = wrapAngle(Math.atan2(tp.x - car.pos.x, tp.z - car.pos.z) - car.heading);
     inp.steer = clamp(inp.steer + err * 2.1, -1, 1);

@@ -19,7 +19,7 @@ const fr: Dict = {
   level: "NIVEAU", laps: "TOURS", opponents: "ADVERSAIRES", pilot: "PILOTE", car: "VOITURE", loading: "CHARGEMENT", tip: "ASTUCE",
   music: "MUSIQUE", sound: "SONS", blur: "FLOU DE VITESSE", camera: "CAMÉRA", camBehind: "DERRIÈRE", camUp: "DESSUS", quality: "QUALITÉ", qMed: "MOYENNE", qHigh: "HAUTE",
   operate: "PILOTAGE", opButton: "BOUTONS", opAuto: "AUTO", opTilt: "INCLINAISON", language: "LANGUE", redeem: "CODE PROMO", redeemPh: "Saisir le code", redeemGo: "OBTENIR", redeemOk: "+{n} ₵ ajoutés !", redeemBad: "Code invalide", redeemUsed: "Code déjà utilisé",
-  version: "VERSION", on: "OUI", off: "NON", close: "FERMER", next: "SUIVANT", skip: "PASSER", claim: "RÉCUPÉRER", claimed: "RÉCUPÉRÉ", day: "JOUR", comeBack: "Revenez demain pour la suite !",
+  version: "VERSION", on: "OUI", off: "NON", close: "FERMER", next: "SUIVANT", skip: "PASSER", claim: "RÉCUPÉRER", claimed: "RÉCUPÉRÉ", day: "JOUR", comeBack: "Reviens demain pour la suite !",
   position: "POSITION", time: "TEMPS", totalTime: "TEMPS TOTAL", bestLap: "MEILLEUR TOUR", gains: "GAINS", fines: "RADARS", damage: "DÉGÂTS", standings: "CLASSEMENT",
   replay: "REJOUER", home: "ACCUEIL", nextLevel: "COURSE SUIVANTE", victory: "VICTOIRE", podium: "PODIUM", top3: "TOP 3", outside: "HORS DU PODIUM", unlockedNext: "COURSE SUIVANTE DÉBLOQUÉE", top3Req: "TOP 3 REQUIS POUR AVANCER",
   pause: "PAUSE", resume: "REPRENDRE", restart: "RECOMMENCER", brake: "FREIN", nitro: "NITRO", lap: "TOUR", lastLap: "DERNIER TOUR", wrongWay: "MAUVAIS SENS — DEMI-TOUR", radarFlash: "FLASH RADAR", fine: "AMENDE",
@@ -29,7 +29,7 @@ const fr: Dict = {
   tDrift: "Dans un virage serré, maintiens FREIN pour glisser.", tNitro: "Touche NITRO pour un coup d'accélérateur !", tKeys: "Au clavier : W/S gaz et frein, A/D tourner, ESPACE frein à main, MAJ nitro.",
   tFinish: "Bravo ! Voici ton classement. Touche SUIVANT pour revenir à l'accueil.", tOther: "Des contrôles différents sont disponibles dans les réglages.", tHold: "Maintiens",
   gyroTest: "Test du gyroscope", gyroOk: "Capteur actif — incline pour voir la barre bouger", gyroNone: "Aucun capteur détecté. Utilise les boutons ou le mode AUTO.", gyroAsk: "Autoriser le capteur", gyroCalib: "RECALIBRER",
-  gyroFallback: "Gyroscope indisponible : boutons activés", rotate: "TOURNEZ L'APPAREIL", landscape: "MODE PAYSAGE REQUIS", install: "INSTALLER L'APPLICATION",
+  gyroFallback: "Gyroscope indisponible : boutons activés", rotate: "TOURNE L'APPAREIL", landscape: "MODE PAYSAGE REQUIS", install: "INSTALLER L'APPLICATION",
   repairQ: "ÉTAT", needLevel: "Terminer la course précédente (podium)", tapStart: "TOUCHE POUR COMMENCER", locked2: "Verrouillée",
 };
 
@@ -48,7 +48,7 @@ const en: Dict = {
   tHello: "Hey driver! I'm Kaori, your coach. Let me show you how to drive.", tChoose: "Pick your driving mode. You can change it later in settings.",
   tTilt: "TILT", tTiltD: "Tilt the phone to steer", tButton: "BUTTONS", tButtonD: "Tap the on-screen arrows", tAuto: "AUTO", tAutoD: "The car steers itself",
   tCareer: "Tap CAREER to see the races.", tTile: "Pick your first race.", tRace: "Tap RACE to go!", tCurve: "A corner is coming! Lift off and turn.", tDrift: "In a tight corner, hold BRAKE to drift.",
-  tNitro: "Tap NITRO for a boost!", tKeys: "Keyboard: W/S throttle and brake, A/D steer, SPACE handbrake, SHIFT nitro.", tFinish: "Well done! Here is your ranking. Tap NEXT to go home.",
+  tNitro: "Tap NITRO for a burst of speed!", tKeys: "Keyboard: W/S throttle and brake, A/D steer, SPACE handbrake, SHIFT nitro.", tFinish: "Well done! Here is your ranking. Tap NEXT to go home.",
   tOther: "Different controls are available in settings.", tHold: "Hold", gyroTest: "Gyroscope test", gyroOk: "Sensor active — tilt to move the bar", gyroNone: "No sensor detected. Use buttons or AUTO.",
   gyroAsk: "Allow sensor", gyroCalib: "RECALIBRATE", gyroFallback: "Gyroscope unavailable: buttons enabled", rotate: "ROTATE YOUR DEVICE", landscape: "LANDSCAPE MODE REQUIRED", install: "INSTALL THE APP",
   repairQ: "CONDITION", needLevel: "Finish the previous race", tapStart: "TAP TO START", locked2: "Locked", score: "SCORE",
