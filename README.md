@@ -91,6 +91,11 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.8.1 — ouverture fiable, sensibilité de l'inclinaison
+
+- **Animation d'ouverture** : elle démarre maintenant une fois la scène 3D prête (avant, elle pouvait se terminer pendant le chargement) et n'est plus coupée par le réglage « réduire les animations » du système. Un bouton « Revoir » dans Réglages > Général la rejoue.
+- **Sensibilité de l'inclinaison** (mobile) : curseur de 20 à 160 % dans Réglages > Commandes (60 % par défaut, plus douce qu'avant).
+
 ## v1.8.0 — boss, réparation, décors variés, nitro turbo
 
 - **Niveaux boss** tous les 10 niveaux (10, 20, … 100) : duel contre un seul pilote, plus rapide. Victoire = 3 ★ et gain ×3 ; il faut le battre pour avancer.

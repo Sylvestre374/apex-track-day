@@ -647,6 +647,7 @@ export interface Settings {
   camera: "behind" | "up";
   quality: "medium" | "high";
   lang: Lang;
+  tiltSens: number; // sensibilité de l'inclinaison du téléphone, 0.2..1.6
 }
 
 export interface SaveData {
@@ -685,7 +686,7 @@ export function defaultSave(): SaveData {
     touchMode: "gyro",
     tutorialDone: false,
     damage: {},
-    settings: { music: 0.8, sound: 0.9, blur: true, camera: "behind", quality: "high", lang: "fr" },
+    settings: { music: 0.8, sound: 0.9, blur: true, camera: "behind", quality: "high", lang: "fr", tiltSens: 0.6 },
     daily: { last: "", streak: 0 },
     redeemed: [],
     bestMs: Array(TOTAL_LEVELS).fill(0),
@@ -740,6 +741,7 @@ export function loadSave(): SaveData {
       blur: typeof ds.blur === "boolean" ? ds.blur : base.settings.blur,
       camera: ds.camera === "up" ? "up" : "behind",
       quality: ds.quality === "medium" ? "medium" : "high",
+      tiltSens: clampN(ds.tiltSens, 0.2, 1.6, base.settings.tiltSens),
       lang: ds.lang === "en" || ds.lang === "es" || ds.lang === "pt" || ds.lang === "fr" ? ds.lang : base.settings.lang,
     };
     const dl = d.daily as { last?: unknown; streak?: unknown } | undefined;

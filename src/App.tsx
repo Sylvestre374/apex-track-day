@@ -53,7 +53,10 @@ export default function App() {
   const prePauseRef = useRef<Phase>("race");
   const [ready, setReady] = useState(false);
   const [intro, setIntro] = useState(true);
-  useEffect(() => { const id = window.setTimeout(() => setIntro(false), 3600); return () => window.clearTimeout(id); }, []);
+  const [introGo, setIntroGo] = useState(false); // l'animation ne démarre qu'une fois la scène 3D prête et peinte
+  useEffect(() => { if (!ready || introGo) return; const r = requestAnimationFrame(() => requestAnimationFrame(() => setIntroGo(true))); return () => cancelAnimationFrame(r); }, [ready, introGo]);
+  useEffect(() => { if (!introGo) return; const id = window.setTimeout(() => setIntro(false), 3700); return () => window.clearTimeout(id); }, [introGo]);
+  useEffect(() => { const id = window.setTimeout(() => setIntro(false), 12000); return () => window.clearTimeout(id); }, []);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [goFlash, setGoFlash] = useState(0);
   const [results, setResults] = useState<ResultsData | null>(null);
@@ -318,7 +321,6 @@ export default function App() {
     game().setMobile(true);
     const useGyro = save.touchMode === "gyro";
     if (!useGyro && !settingsOpen) { gyro.stop(); setTiltOn(false); game().setSteer(null); return; }
-    const GMAX = 0.32;
     gyro.start(() => {
       setTiltOn(true);
       setGyroDead(false);
@@ -326,6 +328,7 @@ export default function App() {
       if (settingsOpenRef.current && now - gyroLastTickRef.current > 70) { gyroLastTickRef.current = now; setGyroTick((n) => n + 1); }
       if (saveRef.current.touchMode !== "gyro") return;
       if (phaseRef.current !== "race" && phaseRef.current !== "countdown") return;
+      const GMAX = 0.32 / Math.max(0.2, saveRef.current.settings.tiltSens); // plus la sensibilité est basse, plus il faut incliner
       let v = (gyro.state.raw - gyroBaseRef.current) / GMAX;
       v = Math.max(-1, Math.min(1, v));
       const dz = 0.05;
@@ -517,7 +520,7 @@ export default function App() {
         <div className="speedlines" ref={linesRef} aria-hidden="true" />
 
         {intro && (
-          <div className="intro2" onPointerDown={() => setIntro(false)} aria-hidden="true">
+          <div className={`intro2${introGo ? " go" : ""}`} onPointerDown={() => setIntro(false)} aria-hidden="true">
             <i className="i2-beam b1" /><i className="i2-beam b2" /><i className="i2-beam b3" />
             <i className="i2-slash" />
             <div className="i2-logo">
@@ -971,7 +974,7 @@ export default function App() {
         {settingsOpen && (
           <SettingsWindow
             save={save} isTouch={isTouch} gyro={gyro} gyroTick={gyroTick}
-            onSettings={patchSettings} onMode={setMode} onRedeem={redeem} onAskSensor={askSensor} onErase={eraseAll}
+            onSettings={patchSettings} onMode={setMode} onRedeem={redeem} onAskSensor={askSensor} onErase={eraseAll} onReplayIntro={() => { setSettingsOpen(false); setIntro(true); setIntroGo(true); }}
             onClose={() => setSettingsOpen(false)}
           />
         )}

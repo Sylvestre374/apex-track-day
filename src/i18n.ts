@@ -30,6 +30,7 @@ const fr: Dict = {
   tFinish: "Bravo ! Voici ton classement. Touche SUIVANT pour revenir à l'accueil.", tOther: "Des contrôles différents sont disponibles dans les réglages.", tHold: "Maintiens",
   gyroTest: "Test du gyroscope", gyroOk: "Capteur actif — incline pour voir la barre bouger", gyroNone: "Aucun capteur détecté. Utilise les boutons ou le mode AUTO.", gyroAsk: "Autoriser le capteur", gyroCalib: "RECALIBRER",
   gyroFallback: "Gyroscope indisponible : boutons activés", rotate: "TOURNE L'APPAREIL", landscape: "MODE PAYSAGE REQUIS", install: "INSTALLER L'APPLICATION",
+  tiltSens: "SENSIBILITÉ DU VOLANT (INCLINAISON)", introAnim: "ANIMATION D'OUVERTURE", introReplay: "REVOIR",
   needRepair: "Voiture trop abîmée : répare-la (🔧) avant de courir.", needRepairShort: "RÉPARER D'ABORD", wrecked: "VOITURE HORS D'ÉTAT", wreckedNote: "Ta voiture est détruite : répare-la avant de repartir.", replayNote: "COURSE DÉJÀ 3★ : 5 % DU GAIN", bossDuel: "DUEL DU BOSS", bossWin: "BOSS VAINCU ! SÉRIE SUIVANTE DÉBLOQUÉE", bossReq: "GAGNE LE DUEL POUR AVANCER", boss: "BOSS",
   repairQ: "ÉTAT", needLevel: "Terminer la course précédente (podium)", tapStart: "TOUCHE POUR COMMENCER", locked2: "Verrouillée",
 };
@@ -52,6 +53,7 @@ const en: Dict = {
   tNitro: "Tap NITRO to boost, double-tap for the blue turbo!", tKeys: "Keyboard: W/S throttle and brake, A/D steer, SPACE handbrake, SHIFT nitro.", tFinish: "Well done! Here is your ranking. Tap NEXT to go home.",
   tOther: "Different controls are available in settings.", tHold: "Hold", gyroTest: "Gyroscope test", gyroOk: "Sensor active — tilt to move the bar", gyroNone: "No sensor detected. Use buttons or AUTO.",
   gyroAsk: "Allow sensor", gyroCalib: "RECALIBRATE", gyroFallback: "Gyroscope unavailable: buttons enabled", rotate: "ROTATE YOUR DEVICE", landscape: "LANDSCAPE MODE REQUIRED", install: "INSTALL THE APP",
+  tiltSens: "TILT STEERING SENSITIVITY", introAnim: "OPENING ANIMATION", introReplay: "REPLAY",
   needRepair: "Car too damaged: repair it (🔧) before racing.", needRepairShort: "REPAIR FIRST", wrecked: "CAR WRECKED", wreckedNote: "Your car is destroyed: repair it before racing again.", replayNote: "ALREADY 3★: 5% PAYOUT", bossDuel: "BOSS DUEL", bossWin: "BOSS BEATEN! NEXT SERIES UNLOCKED", bossReq: "WIN THE DUEL TO ADVANCE", boss: "BOSS",
   repairQ: "CONDITION", needLevel: "Finish the previous race", tapStart: "TAP TO START", locked2: "Locked", score: "SCORE",
 };

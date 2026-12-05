@@ -82,6 +82,16 @@ function Slider({ label, value, onChange, lang }: { label: string; value: number
   );
 }
 
+function Range({ label, value, min, max, step, onChange, lang }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; lang: Lang }) {
+  return (
+    <div className="set-row">
+      <span className="set-label">{tr(lang, label)}</span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={tr(lang, label)} />
+      <b className="set-val">{Math.round(value * 100)} %</b>
+    </div>
+  );
+}
+
 function Seg<T extends string>({ value, opts, onChange }: { value: T; opts: { id: T; label: string }[]; onChange: (v: T) => void }) {
   return (
     <div className="seg">
@@ -108,6 +118,7 @@ export function SettingsWindow(p: {
   onRedeem: (code: string) => string;
   onAskSensor: () => void;
   onErase: () => void;
+  onReplayIntro: () => void;
   onClose: () => void;
 }) {
   const { save } = p;
@@ -141,6 +152,7 @@ export function SettingsWindow(p: {
         <div className="set-pane">
           {tab === "general" && (
             <div className="set-col">
+              <div className="set-row"><span className="set-label">{tr(L, "introAnim")}</span><button className="cta-s" onClick={p.onReplayIntro}>▶ {tr(L, "introReplay")}</button></div>
               <Slider label="music" value={s.music} lang={L} onChange={(v) => p.onSettings({ music: v })} />
               <Slider label="sound" value={s.sound} lang={L} onChange={(v) => p.onSettings({ sound: v })} />
               <div className="set-row"><span className="set-label">{tr(L, "blur")}</span>
@@ -167,6 +179,9 @@ export function SettingsWindow(p: {
                   { id: "buttons", label: tr(L, "opButton") }, { id: "auto", label: tr(L, "opAuto") },
                   ...(p.isTouch ? [{ id: "gyro" as const, label: tr(L, "opTilt") }] : []),
                 ]} onChange={p.onMode} /></div>
+              {p.isTouch && save.touchMode === "gyro" && (
+                <Range label="tiltSens" value={s.tiltSens} min={0.2} max={1.6} step={0.05} lang={L} onChange={(v) => p.onSettings({ tiltSens: v })} />
+              )}
               {p.isTouch && save.touchMode === "gyro" && (
                 <div className="gyro-test">
                   <b>{tr(L, "gyroTest")}</b>

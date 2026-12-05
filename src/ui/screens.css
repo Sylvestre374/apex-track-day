@@ -379,7 +379,6 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 /* accessibilité */
 :focus-visible { outline: 3px solid #ffd23c; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
-  .intro2, .intro2 * { animation-duration: 0.01ms !important; animation-delay: 0s !important; }
   .ch-ms.ready { animation: none; }
   * { scroll-behavior: auto !important; }
 }
@@ -394,3 +393,7 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .i2-road i:nth-child(1) { bottom: 12%; animation-delay: 0s; } .i2-road i:nth-child(2) { bottom: 22%; animation-delay: 0.15s; } .i2-road i:nth-child(3) { bottom: 34%; animation-delay: 0.3s; } .i2-road i:nth-child(4) { bottom: 8%; animation-delay: 0.45s; } .i2-road i:nth-child(5) { bottom: 28%; animation-delay: 0.6s; }
 @keyframes i2-dash { from { transform: translateX(0); } to { transform: translateX(-240vw); } }
 .i2-car.x { width: clamp(80px, 12vw, 150px); opacity: 0.95; transform: translateX(-30vw); animation-timing-function: cubic-bezier(.5,0,.3,1); animation-fill-mode: both; }
+
+/* l'ouverture ne démarre qu'une fois la scène prête ; elle reste jouée même si le système réduit les animations (courte, ignorable d'un toucher) */
+.intro2:not(.go), .intro2:not(.go) * { animation-play-state: paused !important; }
+.set-val { min-width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; }
