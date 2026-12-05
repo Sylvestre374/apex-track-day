@@ -1,6 +1,6 @@
 # APEX — Track Day
 
-Jeu de course 3D (Three.js + React + Vite) : 40 niveaux, 8 circuits, 8 voitures.
+Jeu de course 3D (Three.js + React + Vite) : 100 niveaux en 10 séries, 13 voitures.
 Fonctionne en site web, en **application installable (PWA)**, en **application Windows (.exe)** et en **application Android (.apk)**. Tout est embarqué (polices comprises) : aucun accès réseau n'est nécessaire pour jouer.
 
 ## Démarrer
