@@ -59,6 +59,7 @@ button { -webkit-tap-highlight-color: transparent; }
 /* ---------- fenêtres ---------- */
 .modal-back { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(4, 6, 10, 0.62); backdrop-filter: blur(5px); }
 .career-back { z-index: 40; }
+.settings-back { z-index: 92; }
 .detail-back { z-index: 62; background: rgba(4, 6, 10, 0.5); }
 .win { width: min(780px, 94vw); max-height: 94vh; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--card-line); border-radius: 12px; overflow: hidden; box-shadow: 0 20px 70px rgba(0, 0, 0, 0.6); }
 .win-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: linear-gradient(90deg, #34425a, #263247); border-bottom: 1px solid var(--card-line); }
@@ -210,8 +211,9 @@ button { -webkit-tap-highlight-color: transparent; }
 .h2-right { position: absolute; right: 14px; bottom: 12px; display: flex; align-items: flex-end; gap: 12px; }
 .h2-right > * { pointer-events: auto; }
 .nitro-col { width: 10px; height: 92px; background: rgba(230, 236, 242, 0.15); border-radius: 5px; overflow: hidden; display: flex; align-items: flex-end; }
-.nitro-col i { display: block; width: 100%; height: 100%; background: var(--cyan); }
-.nitro-col i.active { background: #fff; box-shadow: 0 0 12px var(--cyan); }
+.nitro-col i { display: block; width: 100%; height: 100%; background: #ffa030; }
+.nitro-col i.active { background: #ffd08a; box-shadow: 0 0 12px #ffa030; }
+.nitro-col i.turbo { background: #bfe9ff; box-shadow: 0 0 14px var(--cyan); }
 .nitro-col.h { width: 90px; height: 8px; display: block; } .nitro-col.h i { width: 100%; height: 100% !important; }
 .auto-badge { background: rgba(8, 12, 18, 0.6); border: 1px solid var(--cyan); color: var(--cyan); border-radius: 6px; padding: 4px 12px; font-size: 12px; letter-spacing: 0.15em; }
 .h2-keys { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 18px; align-items: center; font-size: 11px; color: var(--muted); background: rgba(8, 12, 18, 0.5); padding: 6px 14px; border-radius: 8px; }
@@ -381,3 +383,14 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
   .ch-ms.ready { animation: none; }
   * { scroll-behavior: auto !important; }
 }
+
+/* niveaux boss */
+.tile.boss { border-color: #ff2b33 !important; box-shadow: 0 0 0 1px #ff2b33, 0 0 16px rgba(255, 43, 51, 0.45); background-image: linear-gradient(160deg, rgba(255, 43, 51, 0.22), transparent 60%); }
+.boss-tag { position: absolute; top: 4px; right: 5px; font-family: "Barlow Condensed", sans-serif; font-style: italic; font-weight: 800; font-size: 11px; letter-spacing: 0.08em; color: #fff; background: #ff2b33; padding: 1px 6px; border-radius: 4px; }
+
+/* ouverture : route et voitures qui passent */
+.i2-road { position: absolute; left: 0; right: 0; bottom: 0; height: 40%; background: linear-gradient(180deg, transparent, rgba(255,255,255,0.05)); overflow: hidden; }
+.i2-road i { position: absolute; height: 3px; width: 14vw; background: rgba(255,255,255,0.55); left: 110vw; animation: i2-dash 0.7s linear infinite; }
+.i2-road i:nth-child(1) { bottom: 12%; animation-delay: 0s; } .i2-road i:nth-child(2) { bottom: 22%; animation-delay: 0.15s; } .i2-road i:nth-child(3) { bottom: 34%; animation-delay: 0.3s; } .i2-road i:nth-child(4) { bottom: 8%; animation-delay: 0.45s; } .i2-road i:nth-child(5) { bottom: 28%; animation-delay: 0.6s; }
+@keyframes i2-dash { from { transform: translateX(0); } to { transform: translateX(-240vw); } }
+.i2-car.x { width: clamp(80px, 12vw, 150px); opacity: 0.95; transform: translateX(-30vw); animation-timing-function: cubic-bezier(.5,0,.3,1); animation-fill-mode: both; }

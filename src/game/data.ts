@@ -244,6 +244,7 @@ export interface LevelDef {
   laps: number;
   aiSkill: number;
   aiSpeed: number;
+  boss?: boolean; // niveau boss : duel contre un seul adversaire
 }
 
 /* ---- circuits générés : courbe polaire (jamais auto-sécante) + épingles + tunnels + falaises ---- */
@@ -541,6 +542,17 @@ function genTrack(i: number): TrackDef {
   return tr;
 }
 
+/* un niveau boss tous les 10 niveaux (10, 20, ... 100) : duel contre 1 seul pilote */
+export const isBoss = (i: number): boolean => i % 10 === 9;
+export const BOSSES: { name: string; css: string; color: number }[] = [
+  { name: "LE CADET", css: "#e8e2d0", color: 0xe8e2d0 }, { name: "MADAME VOLT", css: "#4aa3ff", color: 0x4aa3ff },
+  { name: "BARON ROUGE", css: "#c0392b", color: 0xc0392b }, { name: "LA LYNX", css: "#2fc7a0", color: 0x2fc7a0 },
+  { name: "SULTAN", css: "#e8a823", color: 0xe8a823 }, { name: "FANTÔME", css: "#9aa4b5", color: 0x9aa4b5 },
+  { name: "NÉON KID", css: "#d84bd8", color: 0xd84bd8 }, { name: "TITAN", css: "#5d6b7d", color: 0x5d6b7d },
+  { name: "ORAGE", css: "#6a5cf0", color: 0x6a5cf0 }, { name: "LÉGENDE APEX", css: "#ff2b33", color: 0xff2b33 },
+];
+export const bossOf = (i: number) => BOSSES[Math.min(BOSSES.length - 1, Math.floor(i / 10))];
+
 export function levelDef(i: number): LevelDef {
   /* les 8 premiers circuits dessinés à la main sont agrandis (plus longs, plus larges) et ont un raccourci dès le 4e */
   const track: TrackDef = i < TRACKS.length
@@ -550,7 +562,7 @@ export function levelDef(i: number): LevelDef {
   const aiSkill = Math.min(0.995, 0.86 + t * 0.15);
   const aiSpeed = 62 + t * 16;
   const laps = i < 30 ? 2 : 3;
-  return { index: i, track, laps, aiSkill, aiSpeed };
+  return { index: i, track, laps: isBoss(i) ? 3 : laps, aiSkill: isBoss(i) ? Math.min(0.997, aiSkill + 0.03) : aiSkill, aiSpeed, boss: isBoss(i) };
 }
 
 export interface RivalDef {
@@ -599,11 +611,20 @@ export const AI_TUNING = {
 
 /* ------------------------------ économie ------------------------------ */
 
+export function starsForRace(pos: number, level: number): number {
+  if (isBoss(level)) return pos === 1 ? 3 : 0; // boss : tout ou rien
+  return starsForPosition(pos);
+}
+
+export const REPLAY_RATE = 0.05; // course déjà validée en 3 étoiles : 5 % du gain
+export const DAMAGE_BLOCK = 70; // au-delà, impossible de courir sans réparer
+
 export function starsForPosition(pos: number): number {
   return pos === 1 ? 3 : pos === 2 ? 2 : pos === 3 ? 1 : 0;
 }
 
 export function payoutFor(pos: number, level: number): number {
+  if (isBoss(level)) return pos === 1 ? (300 + level * 14) * 3 : 50 + level * 2;
   // revenus calibrés pour que chaque voiture soit accessible vers son niveau
   // de déblocage, avec un peu de rejouabilité (réparations et radars comprises)
   return pos === 1 ? 300 + level * 14 :

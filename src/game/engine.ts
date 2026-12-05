@@ -9,12 +9,13 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RaceAudio } from "./audio";
 import type { CarDef, LevelDef, TrackDef } from "./data";
-import { AI_TUNING, RADAR_FINE, RIVALS, RIVAL_STYLES } from "./data";
+import { AI_TUNING, RADAR_FINE, RIVALS, RIVAL_STYLES, bossOf } from "./data";
 
 const N = 900;
 const PLAYER_TOP_BOOST = 1.15; // vitesse de pointe réelle du joueur = topSpeed de la fiche × ce facteur
 const HALF_B = 3.6; // demi-largeur du raccourci (étroit)
 const BAT_B = HALF_B + 2.2; // glissières du raccourci
+let LV_VARIANT = 0; // variante de décor (0..3) selon le niveau
 let HALF_W = 9; // demi-largeur de piste (varie selon le circuit)
 let BARRIER_AT = HALF_W + 6;
 
@@ -33,6 +34,7 @@ export interface FrameData {
   inRadar: number | null; // limite si dans une zone radar, sinon null
   nitro: number; // réserve 0..1
   nitroActive: boolean;
+  nitroTurbo: boolean;
   damage: number; // 0..100
   turn: { dir: number; dist: number; sharp: boolean }; // prochain virage : dir -1 gauche / 1 droite / 0 aucun
   ahead: number[]; // route devant (x,y alternés, repère de la voiture, en mètres)
@@ -56,6 +58,7 @@ export interface ResultsData {
   standings: Standing[];
   fines: number;
   damage: number;
+  wrecked: boolean;
 }
 
 export interface Callbacks {
@@ -259,11 +262,13 @@ function asphaltCanvas(): HTMLCanvasElement {
   });
 }
 
-function curbCanvas(): HTMLCanvasElement {
+const CURB_PAIRS: [string, string][] = [["#d63a2f", "#efece2"], ["#e8b923", "#1a1d22"], ["#2f6fd0", "#efece2"], ["#2f9e5e", "#efece2"]];
+function curbCanvas(variant = 0): HTMLCanvasElement {
+  const [ca, cb] = CURB_PAIRS[variant % 4];
   return makeCanvas(64, 64, (c) => {
-    c.fillStyle = "#d63a2f";
+    c.fillStyle = ca;
     c.fillRect(0, 0, 64, 32);
-    c.fillStyle = "#efece2";
+    c.fillStyle = cb;
     c.fillRect(0, 32, 64, 32);
     c.fillStyle = "rgba(0,0,0,0.18)";
     for (let y = 0; y < 64; y += 8) c.fillRect(0, y, 64, 1);
@@ -292,6 +297,31 @@ function grassCanvas(): HTMLCanvasElement {
     }
     for (let i = 0; i < 120; i++) {
       c.fillStyle = Math.random() < 0.6 ? "rgba(238,236,214,0.85)" : "rgba(240,198,88,0.8)";
+      c.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+    }
+  });
+}
+
+function concreteCanvas(): HTMLCanvasElement {
+  return makeCanvas(256, 256, (c) => {
+    c.fillStyle = "#3b4048";
+    c.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 3000; i++) {
+      c.fillStyle = Math.random() < 0.5 ? "rgba(70,76,86,0.5)" : "rgba(28,31,37,0.5)";
+      c.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+    }
+    c.strokeStyle = "rgba(200,205,215,0.18)";
+    c.lineWidth = 1;
+    for (let k = 0; k <= 256; k += 64) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k, 256); c.moveTo(0, k); c.lineTo(256, k); c.stroke(); }
+  });
+}
+
+function snowCanvas(): HTMLCanvasElement {
+  return makeCanvas(256, 256, (c) => {
+    c.fillStyle = "#c9d4de";
+    c.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2600; i++) {
+      c.fillStyle = Math.random() < 0.5 ? "rgba(240,246,252,0.6)" : "rgba(150,166,184,0.4)";
       c.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
     }
   });
@@ -868,7 +898,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     asphalt.receiveShadow = true;
     g.add(asphalt);
 
-    const curbMat = new THREE.MeshStandardMaterial({ map: canvasTex(curbCanvas(), 1, 1), roughness: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const curbMat = new THREE.MeshStandardMaterial({ map: canvasTex(curbCanvas(LV_VARIANT), 1, 1), roughness: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const curbL = new THREE.Mesh(ribbon(HALF_W + 1.5, HALF_W, 0.015, 6), curbMat);
     const curbR = new THREE.Mesh(ribbon(-HALF_W, -HALF_W - 1.5, 0.015, 6), curbMat);
     curbL.receiveShadow = curbR.receiveShadow = true;
@@ -1464,9 +1494,11 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       rocks.castShadow = true;
       g.add(rocks);
     } else {
+      const hardGround = track.env === "city" && (LV_VARIANT === 1 || LV_VARIANT === 2);
+      const snowy = (track.env === "mountain" || track.env === "forest") && LV_VARIANT === 2;
       const grass = new THREE.Mesh(
         new THREE.CircleGeometry(1700, 48),
-        new THREE.MeshStandardMaterial({ map: canvasTex(grassCanvas(), 120, 120), roughness: 1 })
+        new THREE.MeshStandardMaterial({ map: canvasTex(hardGround ? concreteCanvas() : snowy ? snowCanvas() : grassCanvas(), 120, 120), roughness: hardGround ? 0.9 : 1 })
       );
       grass.rotation.x = -Math.PI / 2;
       grass.position.y = -0.05;
@@ -1477,15 +1509,18 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     if (track.env === "city") {
       const winTex = canvasTex(windowsCanvas());
       const night = track.theme.sunIntensity < 1.6;
+      const CITY_TINT = [0xffffff, 0xe0a890, 0xa8c8ea, 0xc9a8ea];
+      const street = LV_VARIANT === 1, port = LV_VARIANT === 2;
       const bMat = new THREE.MeshStandardMaterial({
         map: winTex,
+        color: CITY_TINT[LV_VARIANT % 4],
         emissive: 0xffc46a,
         emissiveMap: winTex,
         emissiveIntensity: night ? 1.1 : 0.22,
         roughness: 0.85,
       });
       const bGeo = new THREE.BoxGeometry(1, 1, 1);
-      const BN = 160;
+      const BN = street ? 420 : port ? 70 : 160;
       const buildings = new THREE.InstancedMesh(bGeo, bMat, BN);
       const m = new THREE.Matrix4();
       const q = new THREE.Quaternion();
@@ -1498,16 +1533,16 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         for (let a = 0; a < 8 && !ok; a++) {
           const si = Math.floor(Math.random() * N);
           const side = Math.random() < 0.5 ? 1 : -1;
-          const off = HALF_W + 34 + Math.random() * 150;
+          const off = street ? HALF_W + 15 + Math.random() * 55 : port ? HALF_W + 60 + Math.random() * 170 : HALF_W + 34 + Math.random() * 150;
           p3.copy(samples[si]).addScaledVector(normals[si], side * off);
-          ok = clearOfTrack(p3.x, p3.z, HALF_W + 24);
+          ok = clearOfTrack(p3.x, p3.z, street ? HALF_W + 11 : HALF_W + 24);
         }
         if (!ok) continue;
         e3.set(0, Math.atan2(p3.x - cx, p3.z - cz) + (Math.random() - 0.5) * 0.5, 0);
         q.setFromEuler(e3);
-        const w = 9 + Math.random() * 12;
-        const h = 12 + Math.random() * (night ? 52 : 40);
-        const d = 9 + Math.random() * 12;
+        const w = port ? 22 + Math.random() * 20 : 9 + Math.random() * 12;
+        const h = port ? 8 + Math.random() * 8 : street ? 22 + Math.random() * 60 : 12 + Math.random() * (night ? 52 : 40);
+        const d = port ? 20 + Math.random() * 20 : 9 + Math.random() * 12;
         sc3.set(w, h, d);
         p3.y = h / 2;
         m.compose(p3, q, sc3);
@@ -1516,6 +1551,52 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       buildings.count = bcount;
       buildings.instanceMatrix.needsUpdate = true;
       g.add(buildings);
+
+      if (port) {
+        /* PORT : piles de conteneurs colorés + grues */
+        const CN = 150;
+        const cont = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.2 }), CN);
+        const ccols = [0xc0392b, 0x2e86c1, 0xe5a823, 0x27ae60, 0x7f8c8d, 0xd35400, 0x8e44ad].map((c) => new THREE.Color(c));
+        let cc = 0;
+        for (let k = 0; k < CN; k++) {
+          let ok = false;
+          const si = Math.floor(Math.random() * N);
+          const side = Math.random() < 0.5 ? 1 : -1;
+          const off = HALF_W + 14 + Math.random() * 60;
+          p3.copy(samples[si]).addScaledVector(normals[si], side * off);
+          ok = clearOfTrack(p3.x, p3.z, HALF_W + 10);
+          if (!ok) continue;
+          const levels = 1 + Math.floor(Math.random() * 3);
+          const yaw = Math.atan2(normals[si].x, normals[si].z) + (Math.random() < 0.5 ? 0 : Math.PI / 2);
+          for (let l = 0; l < levels && cc < CN; l++) {
+            e3.set(0, yaw, 0); q.setFromEuler(e3);
+            sc3.set(6.1, 2.6, 2.5);
+            m.compose(new THREE.Vector3(p3.x, 1.3 + l * 2.6, p3.z), q, sc3);
+            cont.setMatrixAt(cc, m);
+            cont.setColorAt(cc, ccols[Math.floor(Math.random() * ccols.length)]);
+            cc++;
+          }
+        }
+        cont.count = cc;
+        cont.instanceMatrix.needsUpdate = true;
+        if (cont.instanceColor) cont.instanceColor.needsUpdate = true;
+        g.add(cont);
+        const craneMat = new THREE.MeshStandardMaterial({ color: 0xe8a020, roughness: 0.6 });
+        for (let k = 0; k < 7; k++) {
+          const si = Math.floor(Math.random() * N);
+          const side = Math.random() < 0.5 ? 1 : -1;
+          p3.copy(samples[si]).addScaledVector(normals[si], side * (HALF_W + 70 + Math.random() * 90));
+          if (!clearOfTrack(p3.x, p3.z, HALF_W + 40)) continue;
+          const cr = new THREE.Group();
+          const mast = new THREE.Mesh(new THREE.BoxGeometry(2.4, 46, 2.4), craneMat); mast.position.y = 23;
+          const boom = new THREE.Mesh(new THREE.BoxGeometry(48, 2, 2), craneMat); boom.position.set(14, 46, 0);
+          const cab = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 3), new THREE.MeshStandardMaterial({ color: 0x33414f })); cab.position.set(-4, 44, 0);
+          cr.add(mast, boom, cab);
+          cr.position.set(p3.x, 0, p3.z);
+          cr.rotation.y = Math.random() * Math.PI * 2;
+          g.add(cr);
+        }
+      }
     }
 
     if (track.env === "mountain" || track.env === "coast" || track.env === "forest") {
@@ -1855,7 +1936,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         g.add(im);
         return im;
       };
-      const green = [0x2d5b2f, 0x3a6a36, 0x24502e, 0x4a7a3a][Math.floor(sr() * 4)];
+      const greens = LV_VARIANT === 1 && track.env === "forest" ? [0xc9731f, 0xb5521f, 0xd49a2a, 0xa8442a]
+        : LV_VARIANT === 2 && (track.env === "forest" || track.env === "mountain") ? [0xe4edf2, 0xd2dde6, 0xc2d0db]
+        : [0x2d5b2f, 0x3a6a36, 0x24502e, 0x4a7a3a];
+      const green = greens[Math.floor(sr() * greens.length)];
       if (track.env === "coast") {
         const pts = scatter(70 + Math.floor(sr() * 60), BARRIER_AT + 6, BARRIER_AT + 60, BARRIER_AT + 5);
         inst(new THREE.CylinderGeometry(0.22, 0.38, 7.5, 6), new THREE.MeshStandardMaterial({ color: 0x6b5236, roughness: 1 }), pts, () => ({ y: 3.75, s: sc.set(1, 0.8 + sr() * 0.5, 1).clone() }));
@@ -2148,12 +2232,15 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     };
     const nose = (hu: St[]): St[] => {
       const L = hu[hu.length - 1];
-      // museau allongé de 0,5 m et arrondi : trois sections de plus qui se resserrent en ellipse
+      // museau de 0,5 m en ogive : largeur en ellipse, capot qui plonge et dessous qui remonte (plus de face plate)
+      const h = Math.max(0.12, L[3] - L[2]);
+      const st = (dz: number, tw: number, th: number, lift: number): St => [L[0] + dz, L[1] * tw, L[2] + h * lift, L[2] + h * lift + h * th];
       return [
         ...hu,
-        [L[0] + 0.18, L[1] * 0.9, L[2] + 0.01, L[3] - 0.02],
-        [L[0] + 0.36, L[1] * 0.68, L[2] + 0.03, L[3] - 0.07],
-        [L[0] + 0.5, L[1] * 0.4, L[2] + 0.05, L[3] - 0.13],
+        st(0.1, 0.97, 0.94, 0.03),
+        st(0.24, 0.88, 0.8, 0.09),
+        st(0.38, 0.66, 0.6, 0.18),
+        st(0.5, 0.3, 0.38, 0.3),
       ];
     };
     const tl = { y: 0.66, z: -2.45, x: 0.6 };
@@ -2367,7 +2454,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     // flammes de nitro (toutes les voitures)
     const flames: THREE.Mesh[] = [];
     const flameMat = new THREE.MeshBasicMaterial({
-      color: isPlayer ? 0x4fc3ff : 0xffb020,
+      color: 0xffa030,
       transparent: true,
       opacity: 0.85,
     });
@@ -2410,7 +2497,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     player = null;
   }
 
-  function buildCars(playerDef: CarDef, aiSkill: number, aiSpeed: number, playerDamage = 0): void {
+  function buildCars(playerDef: CarDef, aiSkill: number, aiSpeed: number, playerDamage = 0, bossLevel = -1): void {
     disposeCars();
     playerStartDamage = playerDamage;
     // Difficulté : l'IA est calée sur la voiture du JOUEUR (même vitesse de pointe, même accélération)
@@ -2419,7 +2506,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const playerTop = playerDef.topSpeed * PLAYER_TOP_BOOST;
     const pace = lerp(AI_TUNING.paceStart, AI_TUNING.paceEnd, t);
     const gripF = 0.9 + 0.1 * playerDef.grip;
-    const defs = RIVALS.map((r, i) => ({
+    let defs = RIVALS.map((r, i) => ({
       name: r.name,
       css: r.css,
       skill: clamp(aiSkill * (1 - i * 0.012), 0.8, 0.997),
@@ -2428,13 +2515,17 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       color: r.color,
       isPlayer: false,
     }));
+    if (bossLevel >= 0) {
+      const b = bossOf(bossLevel);
+      defs = [{ name: b.name, css: b.css, skill: 0.997, top: playerTop * (1.0 + 0.03 * t), color: b.color, isPlayer: false }]; // duel : le boss seul
+    }
     defs.push({ name: "VOUS", css: playerDef.paintCss, skill: 1, top: playerTop, color: playerDef.paint, isPlayer: true });
     defs.forEach((d) => {
       const ri = cars.length;
       const carDef = d.isPlayer
         ? { style: playerDef.style, paint: d.color, stripe: playerDef.stripe, number: playerDef.number, css: d.css }
         : {
-            style: RIVAL_STYLES[ri % RIVAL_STYLES.length],
+            style: bossLevel >= 0 ? "hyper" : RIVAL_STYLES[ri % RIVAL_STYLES.length],
             paint: d.color,
             stripe: ri % 2 === 0 ? 0x111318 : 0xf2f0e6,
             number: String(ri + 1).padStart(2, "0"),
@@ -2688,6 +2779,14 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
   const keys = { up: false, down: false, left: false, right: false, hand: false, nitro: false, rev: false };
   let nitroActive = false;
+  let nitroTurbo = false;
+  let turboKey = false;
+  let lastNitroDown = 0;
+  function setNitroKey(on: boolean): void {
+    if (on && !keys.nitro) { const now = performance.now(); turboKey = now - lastNitroDown < 380; lastNitroDown = now; }
+    if (!on) turboKey = false;
+    keys.nitro = on;
+  }
   let steerOverride: number | null = null; // pilotage analogique (gyroscope mobile)
   let autoThrottle = false; // accélération automatique (mobile)
   let autoSteer = false; // direction automatique (mode « Auto »)
@@ -2702,7 +2801,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       case "KeyA": case "KeyQ": case "ArrowLeft": keys.left = true; e.preventDefault(); break;
       case "ArrowRight": case "KeyD": keys.right = true; e.preventDefault(); break;
       case "Space": keys.hand = true; e.preventDefault(); break;
-      case "ShiftLeft": case "ShiftRight": case "KeyN": keys.nitro = true; e.preventDefault(); break;
+      case "ShiftLeft": case "ShiftRight": case "KeyN": if (!e.repeat) setNitroKey(true); e.preventDefault(); break;
       case "KeyR": respawnPlayer(); break;
       case "Escape": togglePause(); break;
     }
@@ -2726,7 +2825,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       case "KeyA": case "KeyQ": case "ArrowLeft": keys.left = false; break;
       case "ArrowRight": case "KeyD": keys.right = false; break;
       case "Space": keys.hand = false; break;
-      case "ShiftLeft": case "ShiftRight": case "KeyN": keys.nitro = false; break;
+      case "ShiftLeft": case "ShiftRight": case "KeyN": setNitroKey(false); break;
     }
   }
   function onBlurClear(): void { keys.up = keys.down = keys.left = keys.right = keys.hand = false; }
@@ -2812,16 +2911,24 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const dmgAccel = 1 - car.damage * 0.002;
     // NITRO (tous les pilotes) — recharge lente, consommation rapide
     let carNitro = false;
+    let carTurbo = false;
     if (inp.nitro && car.nitroRes > 1 && (car.isPlayer ? inp.throttle > 0 : true)) {
       carNitro = true;
-      car.nitroRes = Math.max(0, car.nitroRes - 40 * dt);
-      vmax *= car.nitroMult;
-      car.speed += (car.isPlayer ? 30 : 24) * dt;
+      carTurbo = car.isPlayer ? turboKey : true; // joueur : 1 appui = nitro simple, double appui = turbo bleu (2x plus fort, 2x plus gourmand)
+      car.nitroRes = Math.max(0, car.nitroRes - (carTurbo ? 40 : 20) * dt);
+      vmax *= carTurbo ? car.nitroMult : 1 + (car.nitroMult - 1) * 0.5;
+      car.speed += (car.isPlayer ? (carTurbo ? 30 : 15) : 24) * dt;
     } else {
       car.nitroRes = Math.min(100, car.nitroRes + 4 * dt);
     }
-    if (car.flames) car.flames.forEach((f) => (f.visible = carNitro));
-    if (car.isPlayer) nitroActive = carNitro;
+    if (car.flames) car.flames.forEach((f) => {
+      f.visible = carNitro;
+      if (car.isPlayer) {
+        (f.material as THREE.MeshBasicMaterial).color.setHex(carTurbo ? 0x4fc3ff : 0xffa030);
+        f.scale.set(carTurbo ? 1.35 : 0.85, carTurbo ? 1.6 : 0.9, carTurbo ? 1.35 : 0.85);
+      }
+    });
+    if (car.isPlayer) { nitroActive = carNitro; nitroTurbo = carTurbo; }
     if (inp.throttle > 0) {
       car.speed += inp.throttle * 26 * car.accel * dmgAccel * Math.max(0.12, 1 - car.speed / vmax) * dt;
     }
@@ -3173,6 +3280,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   let shake = 0;
   let flyT = 0;
   let resultsSent = false;
+  let wrecked = false; // voiture trop abîmée : course terminée
   let finishDelay = 0;
   let wrongWaySent = false;
   let lapsTotal = 3;
@@ -3222,6 +3330,13 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       return b.prog - a.prog;
     });
     const standings: Standing[] = raw.map(({ prog: _p, ...rest }) => rest);
+    if (wrecked) {
+      const pi = standings.findIndex((s) => s.isPlayer);
+      const me = standings.splice(pi, 1)[0];
+      me.status = "ABANDON";
+      me.finished = false;
+      standings.push(me); // voiture détruite : dernier du classement
+    }
     const position = standings.findIndex((s) => s.isPlayer) + 1;
     return {
       position,
@@ -3231,6 +3346,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       standings,
       fines,
       damage: Math.round(player?.damage ?? 0),
+      wrecked,
     };
   }
 
@@ -3384,7 +3500,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         for (const car of cars) {
           let inp: Inputs;
           if (car.isPlayer) {
-            const locked = mode === "countdown" || (mode === "finished" && car.finished);
+            const locked = mode === "countdown" || (mode === "finished" && (car.finished || wrecked));
             inp = locked
               ? { throttle: 0, brake: mode === "finished" ? 0.4 : 1, steer: 0, handbrake: false, reverse: false, nitro: false }
               : (() => {
@@ -3447,6 +3563,13 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
           currentRadarLimit = inRadar;
         }
 
+        if (mode === "race" && player && !player.finished && player.damage >= 100) {
+          wrecked = true;
+          mode = "finished";
+          finishDelay = 0;
+          cb.onSession("VOITURE HORS D'ÉTAT");
+          audio.setSkid(0);
+        }
         if (mode === "race" && player?.finished) {
           mode = "finished";
           finishDelay = 0;
@@ -3541,6 +3664,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         inRadar: currentRadarLimit,
         nitro: player.nitroRes / 100,
         nitroActive,
+        nitroTurbo,
         damage: player.damage,
       });
     }
@@ -3586,6 +3710,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   return {
     loadLevel(level: LevelDef, car: CarDef, damage = 0): void {
       applyTheme(level.track.theme);
+      LV_VARIANT = level.index % 4;
       disposeWorld();
       lapsTotal = level.laps;
       dirtCol = new THREE.Color(
@@ -3595,11 +3720,13 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       mode = "attract";
       paused = false;
       resultsSent = false;
+      wrecked = false;
       showroomDef = null;
       audio.setPattern(level.index);
       T = buildWorld(level.track);
       setupMapSpan();
-      buildCars(car, level.aiSkill, level.aiSpeed, damage);
+      wrecked = false;
+      buildCars(car, level.aiSkill, level.aiSpeed, damage, level.boss ? level.index : -1);
       resetToGrid();
       wrongWaySent = false;
       lastInRadar = null;
@@ -3610,6 +3737,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       audio.ensure();
       if (audio.musicOn) audio.startMusic();
       resultsSent = false;
+      wrecked = false;
       wrongWaySent = false;
       cb.onWrongWay(false);
       cars.forEach((c) => { c.group.visible = true; });
@@ -3654,7 +3782,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     setVolume(v: number): void { audio.setMasterVolume(v); },
     setMusicLevel(v: number): void { audio.setMusicLevel(v); },
     input(name: "up" | "down" | "left" | "right" | "hand" | "nitro" | "rev", on: boolean): void {
-      keys[name] = on;
+      if (name === "nitro") setNitroKey(on); else keys[name] = on;
     },
     setSteer(v: number | null): void {
       steerOverride = v;

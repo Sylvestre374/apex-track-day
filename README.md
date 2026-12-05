@@ -91,6 +91,17 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.8.0 — boss, réparation, décors variés, nitro turbo
+
+- **Niveaux boss** tous les 10 niveaux (10, 20, … 100) : duel contre un seul pilote, plus rapide. Victoire = 3 ★ et gain ×3 ; il faut le battre pour avancer.
+- **État de la voiture** : au-delà de 70 % de dégâts, impossible de courir sans réparer (bouton 🔧 dans l'écran du circuit) ; en course, une voiture détruite met fin à la course (dernière place, aucun gain).
+- **Rejouer une course déjà en 3 ★** ne rapporte que 5 % du gain.
+- **Nitro** : un appui = nitro simple (orange) ; **double appui** = turbo bleu, 2× plus puissant et 2× plus gourmand.
+- **Décors** : 4 variantes par niveau (rue dense, port avec conteneurs et grues, quartier teinté, forêt d'automne, neige en montagne), bordures de piste de couleurs différentes.
+- **Museaux** des voitures en ogive (capot qui plonge, plus de face plate).
+- **Réglages en course** : le panneau s'affiche désormais au-dessus de la pause.
+- **Ouverture** : voitures de couleurs qui traversent l'écran sur une route animée.
+
 ## v1.7.0 — sécurité, réglages à onglets, chapitres, peintures
 
 - **Audit sécurité** (voir `SECURITY.md`) d'après les 14 failles courantes et les 18 obligations légales : en-têtes HTTP (CSP, anti-iframe, nosniff, Permissions-Policy, HSTS…), codes promo hachés avec pause après 5 essais, sauvegarde locale revalidée (types, bornes, voitures connues, plafond de crédits), anti-retour d'horloge sur la récompense quotidienne, `.gitignore` pour les secrets, Dependabot.

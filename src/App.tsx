@@ -3,7 +3,7 @@ import { installData, isDataInstalled } from "./offline";
 import { createGame, type FrameData, type ResultsData } from "./game/engine";
 import {
   CARS, TOTAL_LEVELS, PILOTS, SERIES, CLASS_LETTERS, RIVALS,
-  levelDef, carById, loadSave, persistSave, payoutFor, starsForPosition, repairCost, RADAR_FINE,
+  levelDef, carById, loadSave, persistSave, payoutFor, starsForPosition, starsForRace, isBoss, bossOf, REPLAY_RATE, DAMAGE_BLOCK, repairCost, RADAR_FINE,
   seriesOfLevel, seriesOpen, redeemValue, eraseSave, CHAPTER_MILESTONES, chapterReward, upgradedCar, paintedCar, PAINTS, upgradeCost, UPG_MAX, UPG_KEYS, carScore, carClass, rewardFor, dailyState, todayKey, DAILY_REWARDS,
   type SaveData, type Settings,
 } from "./game/data";
@@ -206,6 +206,7 @@ export default function App() {
         if (nitroBarRef.current) {
           nitroBarRef.current.style.height = `${Math.round(f.nitro * 100)}%`;
           nitroBarRef.current.classList.toggle("active", f.nitroActive);
+          nitroBarRef.current.classList.toggle("turbo", f.nitroTurbo);
         }
         if (dmgBarRef.current) {
           const integ = Math.max(0, 100 - f.damage);
@@ -218,7 +219,8 @@ export default function App() {
           linesRef.current.style.opacity = on ? String(Math.min(1, Math.max(0, f.speed01 - 0.55) * 1.6 + (f.nitroActive ? 0.55 : 0))) : "0";
         }
         f.cars.forEach((c, i) => {
-          const dot = mapDotsRef.current[i];
+          const di = i === f.cars.length - 1 ? DOT_COLORS.length - 1 : i;
+          const dot = mapDotsRef.current[di];
           if (dot) { dot.setAttribute("cx", c.x.toFixed(1)); dot.setAttribute("cy", c.y.toFixed(1)); }
         });
         setInRadar((prev) => (prev === f.inRadar ? prev : f.inRadar));
@@ -354,6 +356,7 @@ export default function App() {
 
   const launch = (lv: number) => {
     (document.activeElement as HTMLElement | null)?.blur?.();
+    if ((saveRef.current.damage[saveRef.current.selected] ?? 0) >= DAMAGE_BLOCK) { setMsg(tr(saveRef.current.settings.lang, "needRepair")); setResults(null); setPhase("detail"); return; }
     if (isTouch) {
       try { (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.("landscape").catch(() => undefined); } catch { /* non supporté */ }
       askSensor();
@@ -384,11 +387,14 @@ export default function App() {
 
   /* ---------------- résultats ---------------- */
   const selectedCar = carById(save.selected);
-  const starsEarned = results ? starsForPosition(results.position) : 0;
-  const gross = results ? payoutFor(results.position, level) + starsEarned * 40 : 0;
+  const startStarsRef = useRef(0);
+  const starsEarned = results ? (results.wrecked ? 0 : starsForRace(results.position, level)) : 0;
+  const replayRate = startStarsRef.current >= 3 ? REPLAY_RATE : 1; // déjà 3★ : 5 % du gain
+  const gross = results ? Math.round((results.wrecked ? 0 : payoutFor(results.position, level) + starsEarned * 40) * replayRate) : 0;
   const fineTotal = results?.fines ?? 0;
   const net = Math.max(0, gross - fineTotal);
   const resultsAppliedRef = useRef(false);
+  useEffect(() => { if (phase === "countdown") startStarsRef.current = saveRef.current.stars[level] ?? 0; }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (phase === "finished" && results && !resultsAppliedRef.current) {
       resultsAppliedRef.current = true;
@@ -399,7 +405,7 @@ export default function App() {
         stars[level] = Math.max(stars[level], starsEarned);
         bestPos[level] = bestPos[level] === 0 ? results.position : Math.min(bestPos[level], results.position);
         if (results.totalMs && results.position <= PILOTS) bestMs[level] = bestMs[level] === 0 ? results.totalMs : Math.min(bestMs[level], results.totalMs);
-        const unlocked = results.position <= 3 ? Math.max(s.unlocked, Math.min(TOTAL_LEVELS, level + 2)) : s.unlocked;
+        const unlocked = !results.wrecked && results.position <= (isBoss(level) ? 1 : 3) ? Math.max(s.unlocked, Math.min(TOTAL_LEVELS, level + 2)) : s.unlocked;
         const damage = { ...s.damage, [selectedCar.id]: results.damage };
         return { ...s, credits: s.credits + net, stars, bestPos, bestMs, unlocked, damage };
       });
@@ -455,6 +461,7 @@ export default function App() {
   const owned = save.owned.includes(viewCar.id);
   const avail = save.unlocked >= viewCar.unlockLevel;
   const carDmg = save.damage[viewCar.id] ?? 0;
+  const carDmgSel = save.damage[save.selected] ?? 0;
   const viewUp = upgradedCar(viewCar, save.upgrades[viewCar.id]);
   const nav = (d: number) => {
     const list = classCars.length ? classCars : CARS;
@@ -492,7 +499,7 @@ export default function App() {
       return;
     }
     const nl = level + 1;
-    if (results && results.position <= 3 && nl < TOTAL_LEVELS && seriesOpen(seriesOfLevel(nl), totalStars + starsEarned, nl + 1)) launch(nl);
+    if (results && !results.wrecked && results.position <= (isBoss(level) ? 1 : 3) && nl < TOTAL_LEVELS && seriesOpen(seriesOfLevel(nl), totalStars + starsEarned, nl + 1)) launch(nl);
     else { goHome(); setPhase("career"); }
   };
 
@@ -519,6 +526,10 @@ export default function App() {
               <i className="i2-line" />
             </div>
             <svg className="i2-car" viewBox="0 0 220 56"><path d="M4 40 L24 28 L60 24 L88 8 L150 8 L186 26 L214 32 L214 42 L4 42 Z" fill="#e10600" /><path d="M92 11 L146 11 L170 26 L84 26 Z" fill="#0b0f16" /><circle cx="56" cy="43" r="11" fill="#0b0f16" /><circle cx="56" cy="43" r="4.5" fill="#aab2bd" /><circle cx="168" cy="43" r="11" fill="#0b0f16" /><circle cx="168" cy="43" r="4.5" fill="#aab2bd" /></svg>
+            <div className="i2-road" aria-hidden="true"><i /><i /><i /><i /><i /></div>
+            {[["#2f8cff", 0.15, "24%", 0.8], ["#f5b301", 0.5, "17%", 0.7], ["#2fae76", 0.85, "30%", 0.75], ["#d84bd8", 2.0, "21%", 0.65]].map(([c, d, b, du], k) => (
+              <svg key={k} className="i2-car x" viewBox="0 0 220 56" style={{ bottom: b as string, animationDelay: `${d}s`, animationDuration: `${du}s`, filter: `drop-shadow(0 0 12px ${c})` }}><path d="M4 40 L24 28 L60 24 L88 8 L150 8 L186 26 L214 32 L214 42 L4 42 Z" fill={c as string} /><path d="M92 11 L146 11 L170 26 L84 26 Z" fill="#0b0f16" /><circle cx="56" cy="43" r="11" fill="#0b0f16" /><circle cx="168" cy="43" r="11" fill="#0b0f16" /></svg>
+            ))}
             <i className="i2-flash" />
           </div>
         )}
@@ -723,10 +734,11 @@ export default function App() {
                     const stv = save.stars[i];
                     const first = k === 0;
                     return (
-                      <button key={i} disabled={locked} className={`tile d${ld.track.difficulty} ${i === level ? "sel" : ""}${first ? hl("tile") : ""}`} onClick={() => openDetail(i)}>
+                      <button key={i} disabled={locked} className={`tile d${ld.track.difficulty} ${i === level ? "sel" : ""}${ld.boss ? " boss" : ""}${first ? hl("tile") : ""}`} onClick={() => openDetail(i)}>
                         <em>{i + 1}</em>
                         <small>{ld.track.name}</small>
                         <span className="tstars"><Star on={stv >= 1} /><Star on={stv >= 2} /><Star on={stv >= 3} /></span>
+                        {ld.boss && <b className="boss-tag">{t("boss")}</b>}
                         {locked && <u>🔒</u>}
                         {first && tut === "tile" && <Hand />}
                       </button>
@@ -768,7 +780,8 @@ export default function App() {
                   </div>
                   <footer className="detail-foot">
                     <div className="car-strip"><b>{selectedCar.name}</b><span>{t("score")} {carScore(selectedCar)}</span>{(save.damage[selectedCar.id] ?? 0) > 0 && <em>{t("repairQ")} {100 - (save.damage[selectedCar.id] ?? 0)} %</em>}</div>
-                    <button className={`cta big${hl("race")}`} onClick={() => launch(level)}>{t("racing")}{tut === "race" && <Hand />}</button>
+                    {carDmgSel > 0 && <button className="cta-s" disabled={save.credits < repairCost(carDmgSel)} onClick={() => update((s) => ({ ...s, credits: s.credits - repairCost(carDmgSel), damage: { ...s.damage, [selectedCar.id]: 0 } }))}>🔧 {t("repair")} ₵{repairCost(carDmgSel).toLocaleString("fr-FR")}</button>}
+                    <button className={`cta big${hl("race")}`} disabled={carDmgSel >= DAMAGE_BLOCK} onClick={() => launch(level)}>{carDmgSel >= DAMAGE_BLOCK ? t("needRepairShort") : isBoss(level) ? t("bossDuel") : t("racing")}{tut === "race" && <Hand />}</button>
                   </footer>
                 </section>
               </div>
@@ -924,7 +937,7 @@ export default function App() {
           <div className="results-overlay rank">
             <div className="rank-card">
               <header className="rank-head">
-                <h2>{results.position === 1 ? t("victory") : results.position === 2 ? t("podium") : results.position === 3 ? t("top3") : t("outside")}</h2>
+                <h2>{results.wrecked ? t("wrecked") : results.position === 1 ? t("victory") : results.position === 2 ? t("podium") : results.position === 3 ? t("top3") : t("outside")}</h2>
                 <div className="rank-stars"><Star on={starsEarned >= 1} /><Star on={starsEarned >= 2} /><Star on={starsEarned >= 3} /></div>
               </header>
               <div className="rank-body">
@@ -941,7 +954,8 @@ export default function App() {
                   <div><small>{t("gains")}</small><strong className="green">+{gross.toLocaleString("fr-FR")} ₵</strong></div>
                   {fineTotal > 0 && <div><small>{t("fines")}</small><strong className="red">−{fineTotal.toLocaleString("fr-FR")} ₵</strong></div>}
                   {results.damage > 0 && <div><small>{t("damage")}</small><strong className="red">{results.damage} %</strong></div>}
-                  <p className="rank-note">{results.position <= 3 ? t("unlockedNext") : t("top3Req")}</p>
+                  {replayRate < 1 && !results.wrecked && <div><small>{t("replayNote")}</small></div>}
+                  <p className="rank-note">{results.wrecked ? t("wreckedNote") : isBoss(level) ? (results.position === 1 ? t("bossWin") : t("bossReq")) : results.position <= 3 ? t("unlockedNext") : t("top3Req")}</p>
                 </div>
               </div>
               {tut === "finish" && <Bubble text={t("tFinish")} />}

@@ -127,7 +127,7 @@ export function SettingsWindow(p: {
     { id: "privacy", label: tr(L, "tabPrivacy") },
   ];
   return (
-    <div className="modal-back" onPointerDown={(e) => { if (e.target === e.currentTarget) p.onClose(); }}>
+    <div className="modal-back settings-back" onPointerDown={(e) => { if (e.target === e.currentTarget) p.onClose(); }}>
       <div className="win settings-win" role="dialog" aria-modal="true" aria-label={tr(L, "settings")}>
         <header className="win-head">
           <h2>{tr(L, "settings")}</h2>
