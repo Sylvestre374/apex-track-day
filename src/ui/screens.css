@@ -441,3 +441,22 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .i2-sub, .eyebrow { color: var(--brass) !important; }
 .loader-card { border: 2px solid var(--brass-dim) !important; border-radius: 6px !important; background-color: rgba(26, 22, 19, 0.92) !important; background-image: var(--rivets), var(--grain) !important; }
 h1, h2, h3 { text-wrap: balance; }
+
+/* jauge de nitro en arc, en haut de l'écran */
+.h2-nitro { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); width: min(280px, 36vw); }
+.h2-top { top: 52px !important; }
+.nitro-arc { width: 100%; display: block; overflow: visible; }
+.nitro-arc path { fill: none; stroke-linecap: round; stroke-width: 7; }
+.na-track { stroke: rgba(239, 230, 208, 0.18); }
+.na-fill { stroke: #ffa030; transition: stroke 0.15s; }
+.na-fill.active { stroke: #ffd08a; filter: drop-shadow(0 0 6px #ffa030); }
+.na-fill.turbo { stroke: #bfe9ff; filter: drop-shadow(0 0 8px #4fc3ff); }
+.na-ticks circle { fill: rgba(10, 8, 6, 0.85); stroke: var(--brass); stroke-width: 1; }
+.na-label { font: 600 10px "DM Mono", monospace; fill: var(--ivory); letter-spacing: 0.12em; }
+
+/* toujours en paysage : si le téléphone reste en portrait, l'interface est tournée d'un quart de tour */
+@media (orientation: portrait) and (pointer: coarse) {
+  html, body { overflow: hidden; width: 100vw; height: 100vh; }
+  #root { position: fixed; top: 0; left: 0; width: 100vh; height: 100vw; transform: rotate(90deg) translateY(-100%); transform-origin: top left; }
+  .rotate-hint { display: none !important; }
+}

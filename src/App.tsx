@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MutableRefObject, type ReactNode, type Ref } from "react";
 import { installData, isDataInstalled } from "./offline";
 import { createGame, type FrameData, type ResultsData } from "./game/engine";
 import {
@@ -39,6 +39,7 @@ export default function App() {
   const timerRef = useRef<HTMLElement | null>(null);
   const bestRef = useRef<HTMLElement | null>(null);
   const nitroBarRef = useRef<HTMLElement | null>(null);
+  const nitroPctRef = useRef<HTMLElement | null>(null);
   const dmgBarRef = useRef<HTMLElement | null>(null);
   const lapRef = useRef<HTMLElement | null>(null);
   const posRef = useRef<HTMLElement | null>(null);
@@ -207,10 +208,11 @@ export default function App() {
         if (lapRef.current) lapRef.current.textContent = String(f.lap);
         if (posRef.current) posRef.current.textContent = String(f.position);
         if (nitroBarRef.current) {
-          nitroBarRef.current.style.height = `${Math.round(f.nitro * 100)}%`;
+          nitroBarRef.current.style.strokeDashoffset = String(Math.round((1 - f.nitro) * 1000) / 10);
           nitroBarRef.current.classList.toggle("active", f.nitroActive);
           nitroBarRef.current.classList.toggle("turbo", f.nitroTurbo);
         }
+        if (nitroPctRef.current) nitroPctRef.current.textContent = `${Math.round(f.nitro * 100)}%`;
         if (dmgBarRef.current) {
           const integ = Math.max(0, 100 - f.damage);
           dmgBarRef.current.style.width = `${integ}%`;
@@ -803,6 +805,14 @@ export default function App() {
               <div className="h2-pos"><small>{t("position")}</small><strong><span ref={posRef}>8</span><i>/{PILOTS}</i></strong></div>
               <div className="h2-pos"><small>{t("lap")}</small><strong><span ref={lapRef}>1</span><i>/{levelDef(level).laps}</i></strong></div>
             </div>
+            <div className="h2-nitro" aria-hidden="true">
+              <svg viewBox="0 0 280 54" className="nitro-arc">
+                <path className="na-track" d="M 10 6 Q 140 50 270 6" pathLength="100" />
+                <path ref={nitroBarRef as unknown as Ref<SVGPathElement>} className="na-fill" d="M 10 6 Q 140 50 270 6" pathLength="100" strokeDasharray="100" strokeDashoffset="0" />
+                <g className="na-ticks"><circle cx="75" cy="22.5" r="2.4" /><circle cx="140" cy="28" r="2.4" /><circle cx="205" cy="22.5" r="2.4" /></g>
+                <text x="140" y="46" textAnchor="middle" className="na-label">NITRO <tspan ref={nitroPctRef as unknown as Ref<SVGTSpanElement>}>100%</tspan></text>
+              </svg>
+            </div>
             <div className="h2-top">
               <RoadGlyph pts={ahead} />
               {turn && phase === "race" && <TurnSign dir={turn.dir} sharp={turn.sharp} />}
@@ -842,7 +852,6 @@ export default function App() {
                   {save.touchMode === "auto" && <div className="auto-badge">AUTO</div>}
                 </div>
                 <div className="h2-right">
-                  <div className="nitro-col"><i ref={nitroBarRef} /></div>
                   <button className={`touch-btn nitro${hl("nitro")}`} onPointerDown={(e) => { e.preventDefault(); dismissTutPause(); game().input("nitro", true); }} onPointerUp={() => game().input("nitro", false)} onPointerLeave={() => game().input("nitro", false)} onPointerCancel={() => game().input("nitro", false)}>{t("nitro")}{tut === "nitro" && <Hand />}</button>
                   <button className="touch-btn rev" onPointerDown={(e) => { e.preventDefault(); game().input("rev", true); }} onPointerUp={() => game().input("rev", false)} onPointerLeave={() => game().input("rev", false)} onPointerCancel={() => game().input("rev", false)}>R</button>
                   <button className="touch-btn rev respawn" onPointerDown={(e) => { e.preventDefault(); game().respawn(); }}>↺</button>
@@ -851,7 +860,6 @@ export default function App() {
               </div>
             ) : (
               <div className="h2-keys">
-                <div className="nitro-col h"><i ref={nitroBarRef} /></div>
                 <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span>
                 <span><kbd>ESPACE</kbd> {t("brake")}</span>
                 <span><kbd>MAJ</kbd> {t("nitro")}</span>

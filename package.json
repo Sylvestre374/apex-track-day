@@ -1,14 +1,14 @@
 {
   "name": "apex-track-day",
   "private": true,
-  "version": "1.9.0",
+  "version": "1.9.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "cap:sync": "npm run build && npx cap sync",
+    "cap:sync": "npm run build && npx cap sync && node scripts/lock-landscape.mjs",
     "desktop": "npm run build && npm --prefix desktop install && npm --prefix desktop run dist",
     "prebuild": "node scripts/gen-assets.mjs"
   },

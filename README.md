@@ -91,6 +91,12 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.9.1 — jauge de nitro en arc, paysage forcé
+
+- **Nitro** : jauge en arc en haut de l'écran (pourcentage et repères), orange en nitro simple, bleue en turbo. Corrige la jauge Windows qui restait toujours pleine.
+- **Paysage forcé** : sur téléphone resté en portrait, l'interface est tournée d'un quart de tour pour s'afficher en paysage ; l'inclinaison (gyroscope) est adaptée. Les apps natives bloquent aussi le paysage (`scripts/lock-landscape.mjs`, lancé par `npm run cap:sync`).
+- **Apps iOS / Android / Windows** : elles embarquent une copie du jeu ; il faut régénérer chaque app (`npm run cap:sync` puis recompiler, `npm run desktop` pour Windows) pour recevoir cette version. La version web / PWA se met à jour seule.
+
 ## v1.9.0 — tours par niveau, écran de démarrage animé, habillage vintage
 
 - **Tours** : niveaux 1 à 20 = 1 tour ; 21 à 50 = 2 tours ; 51 à 100 = 3 tours (boss compris).

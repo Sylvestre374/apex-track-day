@@ -11,7 +11,10 @@ const INV_KEY = "apex-gyro-inv";
 
 const screenAngle = (): number => {
   const a = screen.orientation?.angle ?? (window as unknown as { orientation?: number }).orientation ?? 0;
-  return ((a % 360) + 360) % 360;
+  const n = ((a % 360) + 360) % 360;
+  // l'interface est forcée en paysage (rotation CSS) quand le système reste en portrait : on lit alors le téléphone tourné d'un quart de tour
+  try { if (window.matchMedia("(orientation: portrait)").matches) return n === 180 ? 270 : 90; } catch { /* ignore */ }
+  return n;
 };
 
 export class Gyro {
