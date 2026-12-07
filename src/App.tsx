@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject, type ReactNode, typ
 import { installData, isDataInstalled } from "./offline";
 import { createGame, type FrameData, type ResultsData } from "./game/engine";
 import {
-  CARS, TOTAL_LEVELS, PILOTS, SERIES, CLASS_LETTERS, RIVALS,
+  CARS, TOTAL_LEVELS, PILOTS, SERIES, CLASS_LETTERS, CLASS_GATE, RIVALS,
   levelDef, carById, loadSave, persistSave, payoutFor, starsForPosition, starsForRace, isBoss, bossOf, REPLAY_RATE, DAMAGE_BLOCK, repairCost, RADAR_FINE,
   seriesOfLevel, seriesOpen, redeemValue, eraseSave, CHAPTER_MILESTONES, chapterReward, upgradedCar, paintedCar, PAINTS, upgradeCost, UPG_MAX, UPG_KEYS, carScore, carClass, rewardFor, dailyState, todayKey, DAILY_REWARDS,
   type SaveData, type Settings,
@@ -621,6 +621,7 @@ export default function App() {
                 <span><label>{t("grip")}</label><i><b style={{ width: `${clamp01((viewUp.grip - 1) / 0.26) * 100}%` }} /></i></span>
               </div>
               <div className="score-line">{t("score")} <b>{carScore(viewUp)}</b> · {CLASS_LETTERS[carClass(viewCar)]}</div>
+              <div className="score-line"><small>{t("classNeed")} {CLASS_GATE[carClass(viewCar)]}</small></div>
               {owned && carDmg > 0 && (
                 <button className="cta-s" disabled={save.credits < repairCost(carDmg)} onClick={() => update((s) => ({ ...s, credits: s.credits - repairCost(carDmg), damage: { ...s.damage, [viewCar.id]: 0 } }))}>
                   🔧 {t("repair")} ₵{repairCost(carDmg).toLocaleString("fr-FR")}

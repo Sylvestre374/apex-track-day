@@ -91,6 +91,15 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.10.0 — nitro à bornes, classes de voitures, phares, museaux
+
+- **Nitro** : un appui lance une poussée jaune qui part toute seule (25 % de la jauge) ; un double appui la passe en bleu (50 %, 2× plus forte et 2× plus rapide). **Plus de recharge automatique** : on ramasse des bornes translucides sur la route (hexagone jaune +25 %, losange bleu +50 %, elles reviennent après 25 s). On démarre avec 60 %.
+- **Classes D C B A S** : paliers fixes de vitesse. Voitures et niveaux de déblocage cohérents (D dès 1 et 8, C dès 20/26/31, B dès 38/44/50, A dès 56/64/70, S dès 76/86).
+- **Courses exigeantes** : les adversaires suivent une voiture de référence qui dépend du niveau (classe D niv. 1-19, C 20-37, B 38-55, A 56-75, S 76-100), plus de la voiture du joueur. Il faut donc changer de voiture.
+- **Limite des améliorations** : une voiture améliorée ne peut pas dépasser le palier de la classe suivante.
+- **Phares** : éteints de jour, allumés la nuit, avec deux faisceaux qui éclairent la route.
+- **Voitures** : museau en face de supercar (capot incliné, prise d'air, phares en biseau) ; roues rentrées dans la carrosserie ; la monoplace F-78 devient un coupé sport « STRADA F-78 ».
+
 ## v1.9.1 — jauge de nitro en arc, paysage forcé
 
 - **Nitro** : jauge en arc en haut de l'écran (pourcentage et repères), orange en nitro simple, bleue en turbo. Corrige la jauge Windows qui restait toujours pleine.

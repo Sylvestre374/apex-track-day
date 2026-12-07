@@ -9,7 +9,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RaceAudio } from "./audio";
 import type { CarDef, LevelDef, TrackDef } from "./data";
-import { AI_TUNING, RADAR_FINE, RIVALS, RIVAL_STYLES, bossOf } from "./data";
+import { AI_TUNING, RADAR_FINE, RIVALS, RIVAL_STYLES, bossOf, levelRefCar } from "./data";
 
 const N = 900;
 const PLAYER_TOP_BOOST = 1.15; // vitesse de pointe réelle du joueur = topSpeed de la fiche × ce facteur
@@ -625,7 +625,17 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   let baseSun = 2.6;
   let baseHemi = 2.0;
   let tunnelK = 0;
+  let isNight = false;
+  const padList: { x: number; z: number; big: boolean; group: THREE.Group; cool: number }[] = [];
+  const headMats: THREE.MeshStandardMaterial[] = [];
+  function updateHeadlights(): void {
+    headMats.forEach((m) => { m.emissiveIntensity = isNight ? 2.6 : 0.08; });
+    carBeams.forEach((b) => { b.visible = isNight; });
+  }
+  const carBeams: THREE.SpotLight[] = [];
   function applyTheme(t: TrackDef["theme"]): void {
+    isNight = t.sunIntensity < 1.6;
+    updateHeadlights();
     (scene.fog as THREE.Fog).color.set(t.fog);
     baseFog.set(t.fog);
     skyMat.uniforms.uZenith.value.set(t.zenith);
@@ -2005,6 +2015,39 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       }
     }
 
+    /* bornes de nitro sur la route : hexagone jaune = +25 %, losange bleu = +50 % (la jauge ne se recharge pas toute seule) */
+    padList.length = 0;
+    {
+      const mk = (hex: number, sides: number, rot: number) => {
+        const grp = new THREE.Group();
+        const mat = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending });
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.1, sides), mat);
+        disc.rotation.y = rot;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.07, 6, 28), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.9 }));
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.08;
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.2, 2.4, 10, 1, true), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+        beam.position.y = 1.2;
+        grp.add(disc, ring, beam);
+        return grp;
+      };
+      let ps = (Math.imul(N + Math.round(samples[3].x * 13 + samples[3].z * 7), 2654435761) >>> 0) || 7;
+      const rr = () => { ps = (Math.imul(ps, 1664525) + 1013904223) >>> 0; return ps / 4294967296; };
+      const place = (count: number, big: boolean, phase: number) => {
+        for (let k = 0; k < count; k++) {
+          const si = Math.floor(((k + phase) / count) * N) % N;
+          const lat = (rr() - 0.5) * 2 * HALF_W * 0.55;
+          const p = samples[si].clone().addScaledVector(normals[si], lat);
+          const grp = big ? mk(0x4fc3ff, 4, Math.PI / 4) : mk(0xffd23a, 6, 0);
+          grp.position.set(p.x, 0.07, p.z);
+          g.add(grp);
+          padList.push({ x: p.x, z: p.z, big, group: grp, cool: 0 });
+        }
+      };
+      place(12, false, 0.35);
+      place(5, true, 0.75);
+    }
+
     scene.add(g);
     world = g;
 
@@ -2191,11 +2234,11 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       return ms;
     };
 
-    const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.36, 14);
+    const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 14);
     const wheelMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.92 });
     const rimGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.38, 8);
     const rimMat = new THREE.MeshStandardMaterial({ color: def.style === "classic" ? 0xe6e9ee : def.style === "wedge" ? 0x1a1c20 : def.style === "hyper" ? 0xdfeaf5 : 0x9aa0a8, roughness: 0.35, metalness: 0.8 });
-    const trackW = def.style === "openwheel" ? 1.18 : 0.98;
+    const trackW = 0.9; // roues rentrées : la face extérieure du pneu reste dans l'aile
     const wp: [number, number, boolean][] = [
       [trackW, 1.5, true], [-trackW, 1.5, true], [trackW, -1.5, false], [-trackW, -1.5, false],
     ];
@@ -2214,7 +2257,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     }
 
     const brakeMat = new THREE.MeshStandardMaterial({ color: 0x3a0a0a, emissive: 0xff2222, emissiveIntensity: 0.7 });
-    const lightMat = new THREE.MeshStandardMaterial({ color: 0xfff2cc, emissive: def.style === "coupe65" ? 0xffd75e : 0xffe9b0, emissiveIntensity: 1.6 });
+    const lightMat = new THREE.MeshStandardMaterial({ color: 0xfff2cc, emissive: def.style === "coupe65" ? 0xffd75e : 0xffe9b0, emissiveIntensity: isNight ? 2.6 : 0.08 });
+    headMats.push(lightMat);
 
     /* ---------- carrosseries lissées (loft) : sections arrondies, profils différents ---------- */
     const addLoft = (st: St[], mat: THREE.Material, e = 2.6, ox = 0) => {
@@ -2235,14 +2279,16 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       // museau de 0,5 m en ogive : largeur en ellipse, capot qui plonge et dessous qui remonte (plus de face plate)
       const h = Math.max(0.12, L[3] - L[2]);
       const st = (dz: number, tw: number, th: number, lift: number): St => [L[0] + dz, L[1] * tw, L[2] + h * lift, L[2] + h * lift + h * th];
+      noseInfo = { z: L[0] + 0.5, hw: L[1], y: L[2] + h * 0.3, h };
       return [
         ...hu,
-        st(0.1, 0.97, 0.94, 0.03),
-        st(0.24, 0.88, 0.8, 0.09),
-        st(0.38, 0.66, 0.6, 0.18),
-        st(0.5, 0.3, 0.38, 0.3),
+        st(0.08, 0.995, 0.93, 0.02),
+        st(0.2, 0.965, 0.8, 0.04),
+        st(0.34, 0.88, 0.62, 0.08),
+        st(0.5, 0.7, 0.46, 0.14),
       ];
     };
+    let noseInfo: { z: number; hw: number; y: number; h: number } | null = null;
     const tl = { y: 0.66, z: -2.45, x: 0.6 };
     const sideX = (hu: St[], z: number) => {
       let best = hu[0];
@@ -2448,13 +2494,33 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       tl.z = -2.0; tl.y = 0.62;
     }
 
+    if (noseInfo) {
+      // prise d'air basse + phares en biseau de chaque côté du museau
+      const ni = noseInfo as { z: number; hw: number; y: number; h: number };
+      add(new THREE.BoxGeometry(ni.hw * 1.15, Math.max(0.1, ni.h * 0.3), 0.07), dark, 0, ni.y - 0.02, ni.z - 0.02);
+      for (const sx of [1, -1]) {
+        const lamp = add(new THREE.BoxGeometry(0.34, 0.07, 0.05), lightMat, sx * ni.hw * 0.7, ni.y + ni.h * 0.38, ni.z - 0.06);
+        lamp.rotation.y = -sx * 0.5;
+        lamp.rotation.z = sx * 0.12;
+      }
+      if (isPlayer) {
+        for (const sx of [1, -1]) {
+          const sl = new THREE.SpotLight(0xfff0cc, 90, 70, 0.55, 0.7, 1.6);
+          sl.position.set(sx * ni.hw * 0.7, ni.y + ni.h * 0.3, ni.z);
+          sl.target.position.set(sx * ni.hw * 0.4, 0, ni.z + 22);
+          sl.visible = isNight;
+          body.add(sl, sl.target);
+          carBeams.push(sl);
+        }
+      }
+    }
     add(new THREE.BoxGeometry(0.46, 0.12, 0.06), brakeMat, tl.x, tl.y, tl.z);
     add(new THREE.BoxGeometry(0.46, 0.12, 0.06), brakeMat, -tl.x, tl.y, tl.z);
 
     // flammes de nitro (toutes les voitures)
     const flames: THREE.Mesh[] = [];
     const flameMat = new THREE.MeshBasicMaterial({
-      color: 0xffa030,
+      color: 0xffd23a,
       transparent: true,
       opacity: 0.85,
     });
@@ -2483,6 +2549,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   let playerStartDamage = 0;
 
   function disposeCars(): void {
+    headMats.length = 0;
+    carBeams.length = 0;
     for (const c of cars) {
       scene.remove(c.group);
       c.group.traverse((o) => {
@@ -2497,27 +2565,28 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     player = null;
   }
 
-  function buildCars(playerDef: CarDef, aiSkill: number, aiSpeed: number, playerDamage = 0, bossLevel = -1): void {
+  function buildCars(playerDef: CarDef, aiSkill: number, aiSpeed: number, playerDamage = 0, bossLevel = -1, refCar: { topSpeed: number; accel: number; grip: number } = playerDef): void {
     disposeCars();
     playerStartDamage = playerDamage;
     // Difficulté : l'IA est calée sur la voiture du JOUEUR (même vitesse de pointe, même accélération)
     // et monte en puissance de ~90 % (niveau 1) à ~100 % (niveau 40) de ce que sait faire le joueur.
     const t = clamp((aiSpeed - 62) / 16, 0, 1);
     const playerTop = playerDef.topSpeed * PLAYER_TOP_BOOST;
+    const refTop = refCar.topSpeed * PLAYER_TOP_BOOST; // les adversaires suivent le niveau, pas la voiture du joueur
     const pace = lerp(AI_TUNING.paceStart, AI_TUNING.paceEnd, t);
-    const gripF = 0.9 + 0.1 * playerDef.grip;
+    const gripF = 0.9 + 0.1 * refCar.grip;
     let defs = RIVALS.map((r, i) => ({
       name: r.name,
       css: r.css,
       skill: clamp(aiSkill * (1 - i * 0.012), 0.8, 0.997),
       // r.mult (0.95 → 1.12) sert d'écart entre rivaux, resserré pour qu'ils restent proches du joueur
-      top: playerTop * pace * (1 + (r.mult - 1) * AI_TUNING.rivalSpread),
+      top: refTop * pace * (1 + (r.mult - 1) * AI_TUNING.rivalSpread),
       color: r.color,
       isPlayer: false,
     }));
     if (bossLevel >= 0) {
       const b = bossOf(bossLevel);
-      defs = [{ name: b.name, css: b.css, skill: 0.997, top: playerTop * (1.0 + 0.03 * t), color: b.color, isPlayer: false }]; // duel : le boss seul
+      defs = [{ name: b.name, css: b.css, skill: 0.997, top: refTop * (1.0 + 0.03 * t), color: b.color, isPlayer: false }]; // duel : le boss seul
     }
     defs.push({ name: "VOUS", css: playerDef.paintCss, skill: 1, top: playerTop, color: playerDef.paint, isPlayer: true });
     defs.forEach((d) => {
@@ -2547,7 +2616,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         reaction: d.isPlayer ? 0 : 0.08 + (1 - d.skill) * 0.9,
         topSpeed: d.top,
         latAccel: d.isPlayer ? 17.5 * playerDef.grip * playerDef.grip + 3.5 : lerp(AI_TUNING.cornerGripStart, AI_TUNING.cornerGripEnd, t) * gripF * (0.94 + 0.06 * d.skill),
-        accel: d.isPlayer ? playerDef.accel : playerDef.accel * lerp(AI_TUNING.paceStart, AI_TUNING.paceEnd, t),
+        accel: d.isPlayer ? playerDef.accel : refCar.accel * lerp(AI_TUNING.paceStart, AI_TUNING.paceEnd, t),
         route: 0, wantBranch: !d.isPlayer && Math.random() < 0.3 + 0.5 * d.skill,
         idx: 0, progress: 0, linePasses: 0, lapStart: 0, raceStart: null,
         lapTimes: [], bestLap: Infinity, finished: false, finishTotal: 0,
@@ -2589,7 +2658,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       car.wrongWayT = 0;
       car.stuckT = 0;
       car.offTrack = false;
-      car.nitroRes = 100;
+      car.nitroRes = car.isPlayer ? 60 : 100;
+      if (car.isPlayer) burstLeft = 0;
       car.damage = car.isPlayer ? playerStartDamage : 0;
       car.kickX = car.kickZ = car.hopY = car.hopV = car.wallT = 0;
     });
@@ -2782,9 +2852,15 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   let nitroTurbo = false;
   let turboKey = false;
   let lastNitroDown = 0;
+  let burstLeft = 0;
+  let burstTurbo = false;
   function setNitroKey(on: boolean): void {
-    if (on && !keys.nitro) { const now = performance.now(); turboKey = now - lastNitroDown < 380; lastNitroDown = now; }
-    if (!on) turboKey = false;
+    if (on && !keys.nitro) {
+      const now = performance.now();
+      if (now - lastNitroDown < 380) { burstTurbo = true; burstLeft = 50; } else { burstTurbo = false; burstLeft = 25; }
+      lastNitroDown = now;
+    }
+    turboKey = burstTurbo;
     keys.nitro = on;
   }
   let steerOverride: number | null = null; // pilotage analogique (gyroscope mobile)
@@ -2904,6 +2980,24 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     }
   }
 
+  function updatePads(car: CarState, dt: number): void {
+    for (const p of padList) {
+      p.group.rotation.y += dt * 1.6;
+      if (p.cool > 0) {
+        p.cool -= dt;
+        if (p.cool <= 0) p.group.visible = true;
+        continue;
+      }
+      const dx = car.pos.x - p.x, dz = car.pos.z - p.z;
+      if (dx * dx + dz * dz < 2.9 * 2.9) {
+        car.nitroRes = Math.min(100, car.nitroRes + (p.big ? 50 : 25));
+        p.group.visible = false;
+        p.cool = 25;
+        cb.onSession(p.big ? "+50 % NITRO" : "+25 % NITRO");
+      }
+    }
+  }
+
   function stepCar(car: CarState, inp: Inputs, dt: number, raceT: number): void {
     if (!T) return;
     let vmax = car.topSpeed * (1 - car.damage * 0.0025); // dégâts => perte de pointe
@@ -2912,19 +3006,32 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     // NITRO (tous les pilotes) — recharge lente, consommation rapide
     let carNitro = false;
     let carTurbo = false;
-    if (inp.nitro && car.nitroRes > 1 && (car.isPlayer ? inp.throttle > 0 : true)) {
+    if (car.isPlayer) {
+      // joueur : un appui lance une poussée jaune (25 % de la jauge) qui part toute seule ;
+      // un double appui la passe en bleu (50 %, 2x plus puissante et 2x plus rapide). Pas de recharge : il faut ramasser les bornes.
+      if (inp.brake > 0) burstLeft = 0;
+      if (burstLeft > 0 && car.nitroRes > 0 && inp.throttle > 0) {
+        carNitro = true;
+        carTurbo = burstTurbo;
+        const use = Math.min((carTurbo ? 24 : 12) * dt, burstLeft, car.nitroRes);
+        car.nitroRes -= use;
+        burstLeft -= use;
+        vmax *= carTurbo ? car.nitroMult : 1 + (car.nitroMult - 1) * 0.5;
+        car.speed += (carTurbo ? 30 : 15) * dt;
+      } else if (car.nitroRes <= 0) burstLeft = 0;
+    } else if (inp.nitro && car.nitroRes > 1) {
       carNitro = true;
-      carTurbo = car.isPlayer ? turboKey : true; // joueur : 1 appui = nitro simple, double appui = turbo bleu (2x plus fort, 2x plus gourmand)
-      car.nitroRes = Math.max(0, car.nitroRes - (carTurbo ? 40 : 20) * dt);
-      vmax *= carTurbo ? car.nitroMult : 1 + (car.nitroMult - 1) * 0.5;
-      car.speed += (car.isPlayer ? (carTurbo ? 30 : 15) : 24) * dt;
+      carTurbo = true;
+      car.nitroRes = Math.max(0, car.nitroRes - 40 * dt);
+      vmax *= car.nitroMult;
+      car.speed += 24 * dt;
     } else {
       car.nitroRes = Math.min(100, car.nitroRes + 4 * dt);
     }
     if (car.flames) car.flames.forEach((f) => {
       f.visible = carNitro;
       if (car.isPlayer) {
-        (f.material as THREE.MeshBasicMaterial).color.setHex(carTurbo ? 0x4fc3ff : 0xffa030);
+        (f.material as THREE.MeshBasicMaterial).color.setHex(carTurbo ? 0x4fc3ff : 0xffd23a);
         f.scale.set(carTurbo ? 1.35 : 0.85, carTurbo ? 1.6 : 0.9, carTurbo ? 1.35 : 0.85);
       }
     });
@@ -3526,6 +3633,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
               : aiInputs(car, raceT, dt);
           }
           stepCar(car, inp, dt, raceT);
+          if (car.isPlayer && (mode === "race" || mode === "countdown")) updatePads(car, dt);
           carFx(car, inp, dt);
           if (car.isPlayer) {
             const slipping = (inp.handbrake && Math.abs(car.speed) > 8) || (car.offTrack && Math.abs(car.speed) > 5);
@@ -3726,7 +3834,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       T = buildWorld(level.track);
       setupMapSpan();
       wrecked = false;
-      buildCars(car, level.aiSkill, level.aiSpeed, damage, level.boss ? level.index : -1);
+      buildCars(car, level.aiSkill, level.aiSpeed, damage, level.boss ? level.index : -1, levelRefCar(level.index));
       resetToGrid();
       wrongWaySent = false;
       lastInRadar = null;

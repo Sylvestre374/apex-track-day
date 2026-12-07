@@ -448,8 +448,8 @@ h1, h2, h3 { text-wrap: balance; }
 .nitro-arc { width: 100%; display: block; overflow: visible; }
 .nitro-arc path { fill: none; stroke-linecap: round; stroke-width: 7; }
 .na-track { stroke: rgba(239, 230, 208, 0.18); }
-.na-fill { stroke: #ffa030; transition: stroke 0.15s; }
-.na-fill.active { stroke: #ffd08a; filter: drop-shadow(0 0 6px #ffa030); }
+.na-fill { stroke: #ffd23a; transition: stroke 0.15s; }
+.na-fill.active { stroke: #fff0a0; filter: drop-shadow(0 0 6px #ffd23a); }
 .na-fill.turbo { stroke: #bfe9ff; filter: drop-shadow(0 0 8px #4fc3ff); }
 .na-ticks circle { fill: rgba(10, 8, 6, 0.85); stroke: var(--brass); stroke-width: 1; }
 .na-label { font: 600 10px "DM Mono", monospace; fill: var(--ivory); letter-spacing: 0.12em; }

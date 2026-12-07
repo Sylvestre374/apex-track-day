@@ -21,79 +21,79 @@ export interface CarDef {
 export const CARS: CarDef[] = [
   {
     id: "gt65", name: "APEX GT-65", style: "coupe65", price: 0, unlockLevel: 1,
-    topSpeed: 74, accel: 1, grip: 1,
+    topSpeed: 74, accel: 1.0, grip: 1.0,
     paint: 0x1b1c1f, paintCss: "#1b1c1f", stripe: 0xd8a01d, number: "65",
     desc: "La classique. Coupleuse, saine, pardonne beaucoup.",
   },
   {
-    id: "veloce", name: "VELOCE S2", style: "gt", price: 1250, unlockLevel: 14,
-    topSpeed: 78, accel: 1.06, grip: 1.05,
+    id: "veloce", name: "VELOCE S2", style: "gt", price: 3000, unlockLevel: 20,
+    topSpeed: 79, accel: 1.1, grip: 1.06,
     paint: 0xb01218, paintCss: "#d4262c", stripe: 0xf2f0e6, number: "22",
     desc: "GT moderne, châssis affûté, freins mordants.",
   },
   {
-    id: "takumi", name: "TAKUMI T86", style: "drift80", price: 2000, unlockLevel: 19,
-    topSpeed: 76, accel: 1.04, grip: 1.1,
+    id: "takumi", name: "TAKUMI T86", style: "drift80", price: 1250, unlockLevel: 8,
+    topSpeed: 75.5, accel: 1.03, grip: 1.1,
     paint: 0xf1efe8, paintCss: "#f1efe8", stripe: 0x141a3a, number: "86",
     desc: "Coupé compact des années 80, bicolore. Légère, joueuse, faite pour glisser.",
   },
   {
-    id: "kaiju", name: "KAIJU R", style: "coupe65", price: 3000, unlockLevel: 26,
-    topSpeed: 80, accel: 1.1, grip: 1.04,
+    id: "kaiju", name: "KAIJU R", style: "coupe65", price: 8500, unlockLevel: 38,
+    topSpeed: 84, accel: 1.2, grip: 1.14,
     paint: 0xe8e6dd, paintCss: "#e8e6dd", stripe: 0xd4262c, number: "08",
     desc: "Pony car préparée façon JDM. Vive en sortie de virage.",
   },
   {
-    id: "sakura", name: "SAKURA RX", style: "jdm", price: 4500, unlockLevel: 31,
-    topSpeed: 82, accel: 1.12, grip: 1.08,
+    id: "sakura", name: "SAKURA RX", style: "jdm", price: 4500, unlockLevel: 26,
+    topSpeed: 80.5, accel: 1.12, grip: 1.1,
     paint: 0xc4121a, paintCss: "#d4161e", stripe: 0x14171c, number: "07",
     desc: "Coupé sport japonais rouge, phares escamotables. Rapide et très vive.",
   },
   {
-    id: "lmx", name: "PROTO LMX", style: "proto", price: 6000, unlockLevel: 38,
-    topSpeed: 84, accel: 1.16, grip: 1.12,
+    id: "lmx", name: "PROTO LMX", style: "proto", price: 10500, unlockLevel: 44,
+    topSpeed: 85.5, accel: 1.22, grip: 1.2,
     paint: 0x9aa6b4, paintCss: "#9aa6b4", stripe: 0x1f4fd8, number: "16",
     desc: "Prototype d'endurance. Appui énorme, vitesse de pointe haute.",
   },
   {
-    id: "classica", name: "CLASSICA GT", style: "classic", price: 8000, unlockLevel: 44,
-    topSpeed: 83, accel: 1.18, grip: 1.1,
+    id: "classica", name: "CLASSICA GT", style: "classic", price: 6000, unlockLevel: 31,
+    topSpeed: 80, accel: 1.14, grip: 1.1,
     paint: 0x6b1b24, paintCss: "#7a1e2a", stripe: null, number: "44",
     desc: "GT d'époque bordeaux, chromes et phares ronds. Élégante, noble à piloter.",
   },
   {
-    id: "f78", name: "MONOPLACE F-78", style: "openwheel", price: 10000, unlockLevel: 50,
-    topSpeed: 86, accel: 1.22, grip: 1.2,
+    id: "f78", name: "STRADA F-78", style: "gt", price: 15000, unlockLevel: 56,
+    topSpeed: 89, accel: 1.3, grip: 1.24,
     paint: 0xf2c230, paintCss: "#f2c230", stripe: 0x111318, number: "78",
     desc: "Roues découvertes, zéro inertie. Exige une conduite propre.",
   },
   {
-    id: "m427", name: "MUSCLE 427", style: "coupe65", price: 15000, unlockLevel: 62,
-    topSpeed: 82, accel: 1.28, grip: 0.98,
+    id: "m427", name: "MUSCLE 427", style: "coupe65", price: 12500, unlockLevel: 50,
+    topSpeed: 84, accel: 1.26, grip: 1.1,
     paint: 0x1f4fd8, paintCss: "#2f63ff", stripe: 0xf2f0e6, number: "42",
     desc: "V8 atmosphérique brutal. Glisse si vous la brusquez.",
   },
   {
-    id: "aurora", name: "AURORA X", style: "hyper", price: 19000, unlockLevel: 66,
-    topSpeed: 91, accel: 1.32, grip: 1.2,
+    id: "aurora", name: "AURORA X", style: "hyper", price: 19000, unlockLevel: 64,
+    topSpeed: 90.5, accel: 1.32, grip: 1.22,
     paint: 0xf3f6fa, paintCss: "#f3f6fa", stripe: 0x1f6bff, number: "66",
     desc: "Hypercar futuriste blanche et bleue, bandeaux LED. Appui et vitesse de pointe.",
   },
   {
-    id: "v10", name: "HYPER V10", style: "gt", price: 22500, unlockLevel: 74,
-    topSpeed: 90, accel: 1.3, grip: 1.18,
+    id: "v10", name: "HYPER V10", style: "gt", price: 22500, unlockLevel: 70,
+    topSpeed: 90, accel: 1.3, grip: 1.2,
     paint: 0x101418, paintCss: "#101418", stripe: 0x2fae76, number: "10",
     desc: "Supercar hurlante. Le haut du panier, presque.",
   },
   {
-    id: "vektor", name: "VEKTOR W", style: "wedge", price: 27000, unlockLevel: 80,
-    topSpeed: 93, accel: 1.35, grip: 1.22,
+    id: "vektor", name: "VEKTOR W", style: "wedge", price: 27000, unlockLevel: 76,
+    topSpeed: 94, accel: 1.38, grip: 1.28,
     paint: 0x6d7076, paintCss: "#6d7076", stripe: 0x14171c, number: "80",
     desc: "Supercar en coin, prises d'air, énorme aileron. Brutale et précise.",
   },
   {
     id: "or65", name: "LÉGENDE 65 OR", style: "coupe65", price: 32500, unlockLevel: 86,
-    topSpeed: 92, accel: 1.34, grip: 1.24,
+    topSpeed: 95, accel: 1.4, grip: 1.3,
     paint: 0x141416, paintCss: "#141416", stripe: 0xffc02e, number: "65",
     desc: "La GT-65 ultime. Carbone, or, et rien d'autre.",
   },
@@ -835,11 +835,33 @@ export function carScore(c: CarDef): number {
   return Math.round((c.topSpeed - 60) * 6 + (c.accel - 0.9) * 220 + (c.grip - 0.9) * 260);
 }
 
+/* Les classes D C B A S sont des paliers fixes de vitesse de pointe de la fiche. */
+export const CLASS_BASE = [74, 79, 84, 89, 94] as const; // vitesse de base d'une voiture de la classe
+export const CLASS_ACCEL = [1.0, 1.1, 1.2, 1.3, 1.38] as const;
+export const CLASS_GRIP = [1.0, 1.08, 1.16, 1.22, 1.28] as const;
+export const CLASS_GATE = [1, 20, 38, 56, 76] as const; // niveau à partir duquel la classe est exigée
+
 export function carClass(c: CarDef): number {
-  const sc = CARS.map(carScore);
-  const lo = Math.min(...sc);
-  const hi = Math.max(...sc);
-  return Math.min(4, Math.floor(((carScore(c) - lo) / (hi - lo + 1e-6)) * 5));
+  const base = CARS.find((x) => x.id === c.id) ?? c;
+  let k = 0;
+  for (let i = 0; i < 5; i++) if (base.topSpeed >= CLASS_BASE[i] - 0.5) k = i;
+  return k;
+}
+
+/** classe de voiture que demande un niveau (0-based) */
+export function requiredClass(level: number): number {
+  let k = 0;
+  for (let i = 0; i < 5; i++) if (level + 1 >= CLASS_GATE[i]) k = i;
+  return k;
+}
+
+/** voiture « de référence » des adversaires : elle ne dépend PAS de la voiture du joueur */
+export function levelRefCar(level: number): { topSpeed: number; accel: number; grip: number } {
+  const k = requiredClass(level);
+  const from = CLASS_GATE[k];
+  const to = k < 4 ? CLASS_GATE[k + 1] : TOTAL_LEVELS + 1;
+  const p = Math.max(0, Math.min(1, (level + 1 - from) / (to - from)));
+  return { topSpeed: CLASS_BASE[k] + p * 2.5, accel: CLASS_ACCEL[k] + p * 0.05, grip: CLASS_GRIP[k] + p * 0.03 };
 }
 
 /* récompenses affichées avant la course */
@@ -892,13 +914,18 @@ export const redeemValue = (code: string): number | undefined => {
 export const UPG_MAX = 5;
 export const UPG_KEYS = ["motor", "tires", "aero"] as const;
 
+/* une amélioration ne peut jamais dépasser le palier de la classe suivante : pour passer au niveau supérieur, il faut acheter une voiture plus rapide */
 export function upgradedCar(c: CarDef, u?: number[]): CarDef {
   const [m = 0, t = 0, a = 0] = u ?? [];
+  const k = carClass(c);
+  const capTop = k < 4 ? CLASS_BASE[k + 1] - 1.2 : CLASS_BASE[4] + 4;
+  const capAcc = k < 4 ? CLASS_ACCEL[k + 1] - 0.03 : CLASS_ACCEL[4] + 0.1;
+  const capGrip = k < 4 ? CLASS_GRIP[k + 1] - 0.02 : CLASS_GRIP[4] + 0.06;
   return {
     ...c,
-    topSpeed: c.topSpeed + m * 0.9 + a * 0.5,
-    accel: c.accel + m * 0.02,
-    grip: c.grip + t * 0.03 + a * 0.012,
+    topSpeed: Math.min(Math.max(c.topSpeed, capTop), c.topSpeed + m * 0.9 + a * 0.5),
+    accel: Math.min(Math.max(c.accel, capAcc), c.accel + m * 0.02),
+    grip: Math.min(Math.max(c.grip, capGrip), c.grip + t * 0.03 + a * 0.012),
   };
 }
 
