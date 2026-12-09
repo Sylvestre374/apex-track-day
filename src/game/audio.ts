@@ -278,9 +278,12 @@ export class RaceAudio {
   }
 
   /* ---- playlist de vraies musiques (fichiers locaux, disponibles hors ligne) ---- */
-  private static TRACKS = ["audio/track1.mp3", "audio/track2.mp3", "audio/track3.mp3", "audio/track4.mp3"];
+  private static TRACKS = [
+    "audio/track1.mp3", "audio/track2.mp3", "audio/track3.mp3", "audio/track4.mp3",
+    "audio/track5.mp3", "audio/track6.mp3", "audio/track7.mp3", "audio/track8.mp3",
+  ];
   private plEl: HTMLAudioElement | null = null;
-  private plIdx = Math.floor(Math.random() * 4);
+  private plIdx = Math.floor(Math.random() * RaceAudio.TRACKS.length);
   private plFailed = false;
   private plActive = false;
 

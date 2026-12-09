@@ -1,5 +1,5 @@
 {
- "version": "apex-v1.4.0",
+ "version": "apex-v1.5.0",
  "assets": [
   {
    "url": "./index.html",
@@ -7,7 +7,7 @@
   },
   {
    "url": "./audio/LICENCE.md",
-   "size": 935
+   "size": 1393
   },
   {
    "url": "./audio/track1.mp3",
@@ -24,6 +24,22 @@
   {
    "url": "./audio/track4.mp3",
    "size": 714127
+  },
+  {
+   "url": "./audio/track5.mp3",
+   "size": 2430431
+  },
+  {
+   "url": "./audio/track6.mp3",
+   "size": 7685760
+  },
+  {
+   "url": "./audio/track7.mp3",
+   "size": 1276028
+  },
+  {
+   "url": "./audio/track8.mp3",
+   "size": 1349089
   },
   {
    "url": "./icons/apple-touch-icon.png",

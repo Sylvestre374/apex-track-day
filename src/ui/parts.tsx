@@ -18,17 +18,67 @@ export function Star({ on }: { on: boolean }) {
   );
 }
 
-/** Coach du tutoriel : personnage original (casque + visière) */
+/** Coach du tutoriel : pilote-mentor avec casque ouvert, casque-micro et combinaison d'écurie */
 export function Coach() {
   return (
-    <svg viewBox="0 0 80 80" className="coach" aria-hidden="true">
-      <circle cx="40" cy="40" r="38" fill="#18202c" stroke="#ff2b33" strokeWidth="2" />
-      <path d="M16 46 C16 24 28 14 42 14 C58 14 66 26 64 46 Z" fill="#e10600" />
-      <path d="M22 44 C22 32 30 24 42 24 C54 24 60 32 58 44 Z" fill="#0d1117" />
-      <path d="M26 40 C28 33 34 29 42 29 C50 29 55 33 56 40 Z" fill="#4fc3ff" opacity="0.85" />
-      <path d="M30 56 C34 66 46 66 50 56 L50 62 C46 72 34 72 30 62 Z" fill="#f2c6a0" />
-      <rect x="16" y="44" width="48" height="6" rx="3" fill="#ff2b33" />
-      <path d="M36 14 L44 14 L42 24 L38 24 Z" fill="#f2f0e6" />
+    <svg viewBox="0 0 96 96" className="coach" aria-hidden="true">
+      <defs>
+        <linearGradient id="coach-suit" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#2a3547" />
+          <stop offset="1" stopColor="#161d29" />
+        </linearGradient>
+        <linearGradient id="coach-helm" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f6f4ee" />
+          <stop offset="1" stopColor="#c9c5ba" />
+        </linearGradient>
+      </defs>
+      <circle cx="48" cy="48" r="46" fill="#131a26" stroke="#ff2b33" strokeWidth="2.5" />
+      <circle cx="48" cy="48" r="40" fill="#1a2331" opacity="0.7" />
+      {/* épaules : combinaison d'écurie */}
+      <path d="M14 92 C16 72 30 62 48 62 C66 62 80 72 82 92 Z" fill="url(#coach-suit)" />
+      <path d="M40 62 L48 74 L56 62 Z" fill="#0d131d" />
+      <rect x="30" y="78" width="36" height="3.5" rx="1.7" fill="#ff2b33" />
+      <rect x="36" y="85" width="24" height="3" rx="1.5" fill="#4fc3ff" opacity="0.8" />
+      <circle cx="69" cy="80" r="4.5" fill="#f2f0e6" opacity="0.9" />
+      <path d="M66.5 80 L71.5 80 M69 77.5 L69 82.5" stroke="#ff2b33" strokeWidth="1.6" />
+      {/* cou */}
+      <rect x="42" y="52" width="12" height="12" rx="4" fill="#d9a678" />
+      {/* tête */}
+      <path d="M34 38 C34 27 40 21 48 21 C56 21 62 27 62 38 C62 47 57 54 48 54 C39 54 34 47 34 38 Z" fill="#f2c6a0" />
+      {/* oreille + casque audio */}
+      <rect x="27" y="37" width="10" height="14" rx="5" fill="#141a24" />
+      <rect x="29" y="39" width="6" height="10" rx="3" fill="#ff2b33" opacity="0.85" />
+      {/* arc du casque-micro par-dessus la tête */}
+      <path d="M28 38 C30 20 66 20 68 38" stroke="#141a24" strokeWidth="4" fill="none" strokeLinecap="round" />
+      {/* perche du micro */}
+      <g className="coach-mic">
+        <path d="M31 47 C33 57 40 61 47 60" stroke="#141a24" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <circle cx="48.5" cy="60" r="4" fill="#141a24" />
+        <circle cx="48.5" cy="60" r="1.6" fill="#4fc3ff" />
+      </g>
+      {/* casque intégral relevé : coque + visière ouverte */}
+      <path d="M32 34 C33 20 41 14 48 14 C55 14 63 20 64 34 L64 38 L32 38 Z" fill="url(#coach-helm)" stroke="#9a958a" strokeWidth="1.2" />
+      <path d="M32 30 L64 30 L64 26 L32 26 Z" fill="#ff2b33" />
+      <path d="M30 36 C30 44 34 48 40 48 L58 44 C62 43 64 40 64 36 Z" fill="#10151f" opacity="0.35" />
+      {/* yeux sous la visière relevée */}
+      <g className="coach-eyes">
+        <ellipse cx="42" cy="40" rx="2.6" ry="3" fill="#20242c" />
+        <ellipse cx="54" cy="40" rx="2.6" ry="3" fill="#20242c" />
+        <circle cx="42.8" cy="39" r="0.9" fill="#f2f0e6" />
+        <circle cx="54.8" cy="39" r="0.9" fill="#f2f0e6" />
+      </g>
+      <path d="M38 34.5 C40 33 44 33 46 34.5 M50 34.5 C52 33 56 33 58 34.5" stroke="#3a2c20" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+      {/* sourire de mentor */}
+      <path d="M43 49 C46 51.5 51 51.5 53.5 49" stroke="#b5714a" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+      {/* reflet du drapeau à damier sur la coque */}
+      <g transform="translate(50 17)" opacity="0.9">
+        <rect x="0" y="0" width="4" height="4" fill="#14161a" />
+        <rect x="4" y="0" width="4" height="4" fill="#f2f0e6" />
+        <rect x="8" y="0" width="4" height="4" fill="#14161a" />
+        <rect x="4" y="4" width="4" height="4" fill="#14161a" />
+        <rect x="0" y="4" width="4" height="4" fill="#f2f0e6" />
+        <rect x="8" y="4" width="4" height="4" fill="#f2f0e6" />
+      </g>
     </svg>
   );
 }

@@ -297,11 +297,11 @@ function mulberry(seed: number): () => number {
 const genCache = new Map<number, TrackDef>();
 
 type Pt = [number, number];
-type Arche = "L" | "U" | "T" | "ZIG" | "TRI" | "POLY" | "CROSS" | "OVAL" | "BLOB" | "TRAP" | "KITE";
-const ARCHES: Arche[] = ["L", "U", "T", "ZIG", "TRI", "POLY", "CROSS", "OVAL", "BLOB", "TRAP", "KITE"];
+type Arche = "L" | "U" | "T" | "ZIG" | "TRI" | "POLY" | "CROSS" | "OVAL" | "BLOB" | "TRAP" | "KITE" | "S" | "DIA" | "HAIR";
+const ARCHES: Arche[] = ["L", "U", "T", "ZIG", "TRI", "POLY", "CROSS", "OVAL", "BLOB", "TRAP", "KITE", "S", "DIA", "HAIR"];
 const ARCHE_LABEL: Record<Arche, string> = {
   L: "EN L", U: "EN U", T: "EN T", ZIG: "ZIGZAG", TRI: "TRIANGLE", POLY: "POLYGONE", CROSS: "CROISÉ", OVAL: "OVALE",
-  BLOB: "SINUEUX", TRAP: "TRAPÈZE", KITE: "CERF-VOLANT",
+  BLOB: "SINUEUX", TRAP: "TRAPÈZE", KITE: "CERF-VOLANT", S: "EN S", DIA: "LOSANGE", HAIR: "ÉPINGLES",
 };
 
 /** Polygones simples (jamais auto-sécants) : coordonnées normalisées, mises à l'échelle ensuite. */
@@ -363,6 +363,25 @@ function polygonFor(arch: Arche, rnd: () => number): { v: Pt[]; round: number[] 
       const W = r(300, 380), H = r(300, 380);
       v = [[0, 0], [W, H * 0.22], [W * 0.5, H], [-W * 0.35, H * 0.45]];
       round = [0.2, 0.24, 0.2, 0.24];
+      break;
+    }
+    case "S": {
+      // double hook : deux bras opposés reliés par une traversée centrale
+      const W = r(340, 430), H = r(230, 300), a = r(0.28, 0.42) * W, h = r(0.4, 0.6) * H, d = r(0.3, 0.45) * H;
+      v = [[0, 0], [W, 0], [W, h], [a, h], [a, h + d], [W - a, h + d], [W - a, H], [0, H]];
+      break;
+    }
+    case "DIA": {
+      // losange allongé, un côté pincé pour casser la symétrie
+      const W = r(360, 460), H = r(220, 300), p = r(0.55, 0.8);
+      v = [[0, H * 0.5], [W * 0.5, H * (1 - p)], [W, H * 0.5], [W * 0.5, H * p * 0.5 + H * 0.25]];
+      round = [0.16, 0.3, 0.16, 0.3];
+      break;
+    }
+    case "HAIR": {
+      // enchaînement de deux épingles à cheveux face à face
+      const W = r(320, 400), H = r(260, 340), a = r(0.24, 0.36) * W, h1 = r(0.55, 0.7) * H, h2 = r(0.2, 0.32) * H;
+      v = [[0, 0], [W, 0], [W, h1], [W - a, h1], [W - a, h2], [a, h2], [a, h1], [0, h1]];
       break;
     }
     default:
@@ -702,7 +721,7 @@ export function defaultSave(): SaveData {
     stars: Array(TOTAL_LEVELS).fill(0),
     bestPos: Array(TOTAL_LEVELS).fill(0),
     unlocked: 1,
-    owned: ["gt65"],
+    owned: ["gt65", "sakura"],
     selected: "gt65",
     touchMode: "gyro",
     tutorialDone: false,
@@ -740,6 +759,7 @@ export function loadSave(): SaveData {
     const ids = new Set(CARS.map((c) => c.id));
     const owned = Array.isArray(d.owned) ? d.owned.filter((x) => typeof x === "string" && ids.has(x)) : [];
     if (!owned.includes("gt65")) owned.unshift("gt65");
+    if (!owned.includes("sakura")) owned.push("sakura"); // offerte à tous les pilotes depuis la v1.15
     const selected = typeof d.selected === "string" && owned.includes(d.selected) ? d.selected : "gt65";
     const damage: Record<string, number> = {};
     const upgrades: Record<string, number[]> = {};
