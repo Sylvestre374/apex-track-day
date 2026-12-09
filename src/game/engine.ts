@@ -1061,11 +1061,34 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     gantry.position.copy(samples[startIdx]);
     g.add(gantry);
 
+    /* virages serrés (calculés tôt : sert aux glissières rouges, chevrons, pneus) */
+    const cornerIdx: number[] = [];
+    {
+      const absK = kappa.map(Math.abs);
+      let i = 0;
+      while (i < N && cornerIdx.length < 9) {
+        if (absK[i] > 0.013) {
+          let peak = i, j = i;
+          while (j < N && absK[j] > 0.006) {
+            if (absK[j] > absK[peak]) peak = j;
+            j++;
+          }
+          if (cornerIdx.every((c) => Math.min(Math.abs(peak - c), N - Math.abs(peak - c)) > 55)) cornerIdx.push(peak);
+          i = Math.max(j, i + 40);
+        } else i++;
+      }
+    }
+    const cornerHot = new Uint8Array(N); // zones de virage : glissière rouge/blanche
+    for (const c of cornerIdx) for (let d = -34; d <= 34; d++) cornerHot[(c + d + N) % N] = 1;
+
     /* glissières : un segment par pas, orienté sur la corde réelle, longueur = distance
-       entre deux poteaux (+ recouvrement) => rail continu même à l'extérieur des virages */
+       entre deux poteaux (+ recouvrement) => rail continu même à l'extérieur des virages.
+       Style rallye : galvanisée partout, rouge sur l'abord des virages serrés. */
     const BAR_STEP = 2; // diviseur de N
-    const barrierMat = new THREE.MeshStandardMaterial({ color: 0xaab0b8, roughness: 0.45, metalness: 0.65 });
+    const barrierMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0.65 });
     const barrierPostMat = new THREE.MeshStandardMaterial({ color: 0x3a4048, roughness: 0.6, metalness: 0.5 });
+    const GALV_BARRIER = new THREE.Color(0xc7ced6);
+    const RED_BARRIER = new THREE.Color(0xd63a2f);
     const perSide = N / BAR_STEP;
     const barriers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.85, 0.28), barrierMat, perSide * 2);
     const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 1.0, 0.22), barrierPostMat, perSide * 2);
@@ -1101,6 +1124,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
           sc.set(hid ? 0.0001 : len + 0.3, hid ? 0.0001 : 1, hid ? 0.0001 : 1);
           m.compose(mid, q, sc);
           barriers.setMatrixAt(bi, m);
+          barriers.setColorAt(bi, cornerHot[ia] ? RED_BARRIER : GALV_BARRIER);
           // poteau au raccord
           m.compose(new THREE.Vector3(pa.x, 0.5, pa.z), q, hid ? new THREE.Vector3(0.0001, 0.0001, 0.0001) : new THREE.Vector3(1, 1, 1));
           posts.setMatrixAt(bi, m);
@@ -1109,6 +1133,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       }
       barriers.instanceMatrix.needsUpdate = true;
       posts.instanceMatrix.needsUpdate = true;
+      if (barriers.instanceColor) barriers.instanceColor.needsUpdate = true;
     }
     barriers.castShadow = true;
     barriers.frustumCulled = false;
@@ -1232,23 +1257,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       }
     }
 
-    /* virages : panneaux + pneus */
-    const cornerIdx: number[] = [];
-    {
-      const absK = kappa.map(Math.abs);
-      let i = 0;
-      while (i < N && cornerIdx.length < 9) {
-        if (absK[i] > 0.013) {
-          let peak = i, j = i;
-          while (j < N && absK[j] > 0.006) {
-            if (absK[j] > absK[peak]) peak = j;
-            j++;
-          }
-          if (cornerIdx.every((c) => Math.min(Math.abs(peak - c), N - Math.abs(peak - c)) > 55)) cornerIdx.push(peak);
-          i = Math.max(j, i + 40);
-        } else i++;
-      }
-    }
+    /* virages : panneaux + pneus (cornerIdx calculé au-dessus, avant les glissières) */
     const tireGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.34, 10);
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x191b1e, roughness: 0.95 });
     const tires = new THREE.InstancedMesh(tireGeo, tireMat, cornerIdx.length * 12);
@@ -1308,6 +1317,64 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       post.position.copy(p).setY(0.95);
       g.add(sign, post);
     });
+
+    /* chevrons rallye : flèches rouge/blanc à l'abord de chaque virage serré,
+       pointant l'intérieur du virage, visibles depuis la ligne droite d'arrivée */
+    {
+      const chevCv = makeCanvas(256, 96, (c) => {
+        c.fillStyle = "#f2f0e6";
+        c.fillRect(0, 0, 256, 96);
+        c.strokeStyle = "#14161a";
+        c.lineWidth = 6;
+        c.strokeRect(3, 3, 250, 90);
+        c.fillStyle = "#d63a2f";
+        for (let k = 0; k < 3; k++) {
+          const x0 = 26 + k * 78;
+          c.beginPath();
+          c.moveTo(x0, 14);
+          c.lineTo(x0 + 38, 48);
+          c.lineTo(x0, 82);
+          c.lineTo(x0 + 16, 48);
+          c.closePath();
+          c.fill();
+        }
+      });
+      const chevTex = canvasTex(chevCv);
+      const chevCvL = makeCanvas(256, 96, (c) => {
+        c.fillStyle = "#f2f0e6";
+        c.fillRect(0, 0, 256, 96);
+        c.strokeStyle = "#14161a";
+        c.lineWidth = 6;
+        c.strokeRect(3, 3, 250, 90);
+        c.fillStyle = "#d63a2f";
+        for (let k = 0; k < 3; k++) {
+          const x0 = 26 + k * 78;
+          c.beginPath();
+          c.moveTo(256 - x0, 14);
+          c.lineTo(256 - x0 - 38, 48);
+          c.lineTo(256 - x0, 82);
+          c.lineTo(256 - x0 - 16, 48);
+          c.closePath();
+          c.fill();
+        }
+      });
+      const chevTexL = canvasTex(chevCvL);
+      for (const ci of cornerIdx) {
+        const outSide = kappa[ci] > 0 ? -1 : 1; // extérieur du virage
+        const tex = kappa[ci] > 0 ? chevTex : chevTexL; // flèche vers l'intérieur du virage
+        for (const d of [-8, -20, -32, -44]) {
+          const ai = (ci + d + N) % N;
+          const p = samples[ai].clone().addScaledVector(normals[ai], outSide * (BARRIER_AT + 1.3));
+          if (nearBranch(p, 12)) continue;
+          const board = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.0), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+          board.position.copy(p).setY(1.15);
+          board.lookAt(samples[(ai - 18 + N * 2) % N].x, 1.15, samples[(ai - 18 + N * 2) % N].z);
+          const cpost = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.15, 6), steel);
+          cpost.position.copy(p).setY(0.57);
+          g.add(board, cpost);
+        }
+      }
+    }
 
     /* tribune + stands */
     const standGroup = new THREE.Group();
@@ -1444,6 +1511,23 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       }
       return mergeParts(parts);
     };
+    /* sapin : tronc + étages de cônes — style forêt/montagne de rallye */
+    const PINES = [0x1d4a1c, 0x255c20, 0x2f6b28, 0x1a421a, 0x35603a].map((h) => new THREE.Color(h));
+    const buildPine = () => {
+      const parts: THREE.BufferGeometry[] = [];
+      const h = 5.2 + Math.random() * 2.6;
+      const trunk = new THREE.CylinderGeometry(0.08, 0.22, h * 0.4, 6);
+      trunk.translate(0, h * 0.2, 0);
+      parts.push(colorize(trunk, BARK, 0.14));
+      const tiers = 3 + Math.floor(Math.random() * 2);
+      for (let ti = 0; ti < tiers; ti++) {
+        const f = ti / tiers;
+        const cone = new THREE.ConeGeometry(1.6 * (1 - f * 0.68), h * 0.42, 7);
+        cone.translate(0, h * 0.3 + f * h * 0.56, 0);
+        parts.push(colorize(cone, PINES[Math.floor(Math.random() * PINES.length)], 0.1));
+      }
+      return mergeParts(parts);
+    };
     const buildBush = () => {
       const parts: THREE.BufferGeometry[] = [];
       const blobs = 2 + Math.floor(Math.random() * 2);
@@ -1457,8 +1541,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       return mergeParts(parts);
     };
     const vegMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 });
-    const TREE_N = 240, BUSH_N = 280;
-    const treeVariants = [buildTree(), buildTree(), buildTree()];
+    const pineEnv = track.env === "forest" || track.env === "mountain"; // végétation dense style rallye
+    const TREE_N = pineEnv ? 470 : track.env === "coast" ? 300 : 240;
+    const BUSH_N = pineEnv ? 410 : 280;
+    const treeVariants = pineEnv ? [buildPine(), buildPine(), buildTree()] : [buildTree(), buildTree(), buildTree()];
     const treeMeshes = treeVariants.map((tg) => {
       const im = new THREE.InstancedMesh(tg, vegMat, TREE_N);
       im.count = 0;
@@ -1507,10 +1593,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         for (let a = 0; a < 8 && !ok; a++) {
           const si = Math.floor(Math.random() * N);
           const side = Math.random() < 0.5 ? 1 : -1;
-          const near = Math.random() < 0.55;
-          const off = HALF_W + 16 + (near ? Math.random() * 24 : 40 + Math.random() * 95);
+          const near = Math.random() < (pineEnv ? 0.72 : 0.55);
+          const off = HALF_W + (pineEnv ? 12.5 : 16) + (near ? Math.random() * 24 : 40 + Math.random() * 95);
           p.copy(samples[si]).addScaledVector(normals[si], side * off);
-          ok = clearOfTrack(p.x, p.z, HALF_W + 15);
+          ok = clearOfTrack(p.x, p.z, HALF_W + (pineEnv ? 11.5 : 15));
         }
         if (!ok) continue;
         e.set((Math.random() - 0.5) * 0.09, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.09);
@@ -1529,9 +1615,9 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         for (let a = 0; a < 8 && !ok; a++) {
           const si = Math.floor(Math.random() * N);
           const side = Math.random() < 0.5 ? 1 : -1;
-          const off = HALF_W + 14 + Math.random() * 70;
+          const off = HALF_W + (pineEnv ? 11.5 : 14) + Math.random() * 70;
           p.copy(samples[si]).addScaledVector(normals[si], side * off);
-          ok = clearOfTrack(p.x, p.z, HALF_W + 13);
+          ok = clearOfTrack(p.x, p.z, HALF_W + (pineEnv ? 10.5 : 13));
         }
         if (!ok) continue;
         e.set(0, Math.random() * Math.PI * 2, 0);
@@ -1742,6 +1828,42 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       }
       mtns.instanceMatrix.needsUpdate = true;
       g.add(mtns);
+
+      /* contreforts : collines plus proches qui habillent la base des sommets */
+      const MN2 = 26;
+      const hills = new THREE.InstancedMesh(mtnGeo, mtnMat, MN2);
+      for (let i = 0; i < MN2; i++) {
+        const a = (i / MN2) * Math.PI * 2 + Math.random() * 0.4;
+        const r = maxR + 150 + Math.random() * 170;
+        const w = 60 + Math.random() * 90;
+        const h = 34 + Math.random() * 62;
+        e4.set(0, Math.random() * Math.PI, 0);
+        q.setFromEuler(e4);
+        sc4.set(w, h, w);
+        m.compose(new THREE.Vector3(cx + Math.cos(a) * r, h / 2 - 6, cz + Math.sin(a) * r), q, sc4);
+        hills.setMatrixAt(i, m);
+      }
+      hills.instanceMatrix.needsUpdate = true;
+      g.add(hills);
+
+      /* calottes neigeuses sur les sommets (montagne, et forêt sous la neige) */
+      if (track.env === "mountain" || (track.env === "forest" && LV_VARIANT === 2)) {
+        const capMat = new THREE.MeshStandardMaterial({ color: 0xeef2f6, roughness: 0.95, flatShading: true });
+        const caps = new THREE.InstancedMesh(mtnGeo, capMat, MN);
+        for (let i = 0; i < MN; i++) {
+          const mt = new THREE.Matrix4();
+          mtns.getMatrixAt(i, mt);
+          const pos = new THREE.Vector3(), scl = new THREE.Vector3();
+          const qq = new THREE.Quaternion();
+          mt.decompose(pos, qq, scl);
+          const hc = scl.y * 0.32;
+          sc4.set(scl.x * 0.72, hc, scl.z * 0.72);
+          m.compose(new THREE.Vector3(pos.x, pos.y + scl.y * 0.5 - hc * 0.5 + 1.5, pos.z), qq, sc4);
+          caps.setMatrixAt(i, m);
+        }
+        caps.instanceMatrix.needsUpdate = true;
+        g.add(caps);
+      }
     }
 
     /* étoiles pour les ambiances nocturnes */

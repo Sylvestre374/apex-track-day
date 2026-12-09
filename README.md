@@ -91,6 +91,14 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.16.2 — décor style rallye
+
+- **Glissières rouge/blanc** : la barrière de sécurité devient galvanisée sur les lignes droites et **rouge sur l'abord de chaque virage serré** (±34 m autour de l'apex), comme les spéciales de rallye.
+- **Chevrons d'abordée** : 4 panneaux flèches rouge/blanc par virage serré, placés à l'extérieur avant l'apex, pointant l'intérieur du virage et orientés face aux voitures qui arrivent.
+- **Végétation dense** : en forêt et en montagne, la moitié des arbres deviennent des **sapins** (tronc + étages de cônes), presque deux fois plus nombreux (470 arbres, 410 buissons) et plus proches de la piste — les sous-bois défilent au bord du bitume.
+- **Montagnes habillées** : anneau de **contreforts** (collines basses) qui relie les sommets au sol, et **calottes de neige** sur les pics (toujours en montagne, et en forêt sous la neige).
+- Cache hors ligne passé à `apex-v1.6.2`.
+
 ## v1.16.1 — le jeu s'appelle APEX OVERDRIVE
 
 - Renommage partout : titre de l'onglet, description, manifest PWA (nom installé sur le téléphone), écrans d'intro et de chargement, panneaux publicitaires et portique de la ligne de départ dans le monde 3D, application Android (Capacitor) et installateur Windows (Electron). Le logo « A » reste inchangé.
