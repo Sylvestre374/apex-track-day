@@ -29,7 +29,7 @@ const fr: Dict = {
   tDrift: "Dans un virage serré, maintiens FREIN pour glisser.", tNitro: "NITRO : un appui = poussée jaune, deux appuis = poussée bleue 2 fois plus forte. Ramasse les bornes sur la route pour recharger !", tKeys: "Au clavier : W/S gaz et frein, A/D tourner, ESPACE frein à main, MAJ nitro.",
   tFinish: "Bravo ! Voici ton classement. Touche SUIVANT pour revenir à l'accueil.", tOther: "Des contrôles différents sont disponibles dans les réglages.", tHold: "Maintiens",
   gyroTest: "Test du gyroscope", gyroOk: "Capteur actif — incline pour voir la barre bouger", gyroNone: "Aucun capteur détecté. Utilise les boutons ou le mode AUTO.", gyroAsk: "Autoriser le capteur", gyroCalib: "RECALIBRER",
-  gyroFallback: "Gyroscope indisponible : boutons activés", rotate: "TOURNE L'APPAREIL", landscape: "MODE PAYSAGE REQUIS", install: "INSTALLER L'APPLICATION",
+  gyroFallback: "Gyroscope indisponible : boutons activés", rotate: "TOURNE L'APPAREIL", landscape: "MODE PAYSAGE REQUIS", install: "INSTALLER L'APPLICATION", installIos: "Sur iPhone : bouton Partager ⤴, puis « Sur l'écran d'accueil »", tapSkip: "TOUCHER POUR PASSER", introTag: "13 VOITURES · 10 SÉRIES · 100 NIVEAUX",
   classNeed: "Courses de cette classe exigées dès le niveau",
   tiltSens: "SENSIBILITÉ DU VOLANT (INCLINAISON)", introAnim: "ANIMATION D'OUVERTURE", introReplay: "REVOIR",
   needRepair: "Voiture trop abîmée : répare-la (🔧) avant de courir.", needRepairShort: "RÉPARER D'ABORD", wrecked: "VOITURE HORS D'ÉTAT", wreckedNote: "Ta voiture est détruite : répare-la avant de repartir.", replayNote: "COURSE DÉJÀ 3★ : 5 % DU GAIN", bossDuel: "DUEL DU BOSS", bossWin: "BOSS VAINCU ! SÉRIE SUIVANTE DÉBLOQUÉE", bossReq: "GAGNE LE DUEL POUR AVANCER", boss: "BOSS",
@@ -53,7 +53,7 @@ const en: Dict = {
   tCareer: "Tap CAREER to see the races.", tTile: "Pick your first race.", tRace: "Tap RACE to go!", tCurve: "A corner is coming! Lift off and turn.", tDrift: "In a tight corner, hold BRAKE to drift.",
   tNitro: "NITRO: one tap = yellow boost, double tap = blue boost, twice as strong. Grab the pads on the road to refill!", tKeys: "Keyboard: W/S throttle and brake, A/D steer, SPACE handbrake, SHIFT nitro.", tFinish: "Well done! Here is your ranking. Tap NEXT to go home.",
   tOther: "Different controls are available in settings.", tHold: "Hold", gyroTest: "Gyroscope test", gyroOk: "Sensor active — tilt to move the bar", gyroNone: "No sensor detected. Use buttons or AUTO.",
-  gyroAsk: "Allow sensor", gyroCalib: "RECALIBRATE", gyroFallback: "Gyroscope unavailable: buttons enabled", rotate: "ROTATE YOUR DEVICE", landscape: "LANDSCAPE MODE REQUIRED", install: "INSTALL THE APP",
+  gyroAsk: "Allow sensor", gyroCalib: "RECALIBRATE", gyroFallback: "Gyroscope unavailable: buttons enabled", rotate: "ROTATE YOUR DEVICE", landscape: "LANDSCAPE MODE REQUIRED", install: "INSTALL THE APP", installIos: "On iPhone: tap Share ⤴, then “Add to Home Screen”", tapSkip: "TAP TO SKIP", introTag: "13 CARS · 10 SERIES · 100 LEVELS",
   classNeed: "Races need this class from level",
   tiltSens: "TILT STEERING SENSITIVITY", introAnim: "OPENING ANIMATION", introReplay: "REPLAY",
   needRepair: "Car too damaged: repair it (🔧) before racing.", needRepairShort: "REPAIR FIRST", wrecked: "CAR WRECKED", wreckedNote: "Your car is destroyed: repair it before racing again.", replayNote: "ALREADY 3★: 5% PAYOUT", bossDuel: "BOSS DUEL", bossWin: "BOSS BEATEN! NEXT SERIES UNLOCKED", bossReq: "WIN THE DUEL TO ADVANCE", boss: "BOSS",
@@ -76,7 +76,7 @@ const es: Dict = {
   tButton: "BOTONES", tButtonD: "Toca las flechas", tAuto: "AUTO", tAutoD: "El coche gira solo", tCareer: "Toca CARRERA para ver las carreras.", tTile: "Elige tu primera carrera.", tRace: "¡Toca CARRERA para salir!",
   tCurve: "¡Viene una curva! Suelta el acelerador y gira.", tDrift: "En curva cerrada, mantén FRENO para derrapar.", tNitro: "¡Toca NITRO para acelerar!", tFinish: "¡Bien hecho! Toca SIGUIENTE para volver al inicio.",
   tOther: "Hay otros controles en ajustes.", tHold: "Mantén", gyroTest: "Prueba del giroscopio", gyroOk: "Sensor activo — inclina para mover la barra", gyroNone: "Sin sensor. Usa botones o AUTO.", gyroAsk: "Permitir sensor",
-  gyroCalib: "RECALIBRAR", gyroFallback: "Giroscopio no disponible: botones activados", rotate: "GIRA EL DISPOSITIVO", landscape: "MODO HORIZONTAL", install: "INSTALAR LA APP", repairQ: "ESTADO", tapStart: "TOCA PARA EMPEZAR", score: "PUNTOS",
+  gyroCalib: "RECALIBRAR", gyroFallback: "Giroscopio no disponible: botones activados", rotate: "GIRA EL DISPOSITIVO", landscape: "MODO HORIZONTAL", install: "INSTALAR LA APP", installIos: "En iPhone: botón Compartir ⤴ y luego «Añadir a inicio»", tapSkip: "TOCA PARA SALTAR", introTag: "13 COCHES · 10 SERIES · 100 NIVELES", repairQ: "ESTADO", tapStart: "TOCA PARA EMPEZAR", score: "PUNTOS",
 };
 
 const pt: Dict = {
@@ -95,7 +95,7 @@ const pt: Dict = {
   tButton: "BOTÕES", tButtonD: "Toque nas setas", tAuto: "AUTO", tAutoD: "O carro vira sozinho", tCareer: "Toque em CARREIRA para ver as corridas.", tTile: "Escolha sua primeira corrida.", tRace: "Toque em CORRIDA para largar!",
   tCurve: "Curva chegando! Solte o acelerador e vire.", tDrift: "Em curva fechada, segure FREIO para derrapar.", tNitro: "Toque em NITRO para acelerar!", tFinish: "Muito bem! Toque em PRÓXIMO para voltar ao início.",
   tOther: "Outros controles estão nos ajustes.", tHold: "Segure", gyroTest: "Teste do giroscópio", gyroOk: "Sensor ativo — incline para mover a barra", gyroNone: "Sem sensor. Use botões ou AUTO.", gyroAsk: "Permitir sensor",
-  gyroCalib: "RECALIBRAR", gyroFallback: "Giroscópio indisponível: botões ativados", rotate: "GIRE O APARELHO", landscape: "MODO PAISAGEM", install: "INSTALAR O APP", repairQ: "ESTADO", tapStart: "TOQUE PARA COMEÇAR", score: "PONTOS",
+  gyroCalib: "RECALIBRAR", gyroFallback: "Giroscópio indisponível: botões ativados", rotate: "GIRE O APARELHO", landscape: "MODO PAISAGEM", install: "INSTALAR O APP", installIos: "No iPhone: botão Compartilhar ⤴ e depois «Adicionar à Tela de Início»", tapSkip: "TOQUE PARA PULAR", introTag: "13 CARROS · 10 SÉRIES · 100 NÍVEIS", repairQ: "ESTADO", tapStart: "TOQUE PARA COMEÇAR", score: "PONTOS",
 };
 
 const DICTS: Record<Lang, Dict> = { fr, en, es, pt };

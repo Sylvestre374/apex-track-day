@@ -21,6 +21,12 @@ type Phase = "loading" | "home" | "career" | "detail" | "raceload" | "countdown"
 type Tut = null | "hello" | "choose" | "career" | "tile" | "race" | "curve" | "drift" | "nitro" | "finish" | "other";
 
 const INTRO_MS = 10500;
+/* parade de l'ouverture : [couleur, délai s, hauteur, durée s] — décalée après l'acte du logo (3,8 s → 10,5 s) */
+const INTRO_PARADE: [string, number, string, number][] = [
+  ["#f4f1e8", 3.8, "30%", 1.15], ["#2f8cff", 4.5, "18%", 1.0], ["#f5b301", 5.3, "26%", 1.25],
+  ["#2fae76", 6.1, "15%", 0.95], ["#ff7a2f", 6.9, "31%", 1.2], ["#e04a8a", 7.7, "20%", 1.05],
+  ["#38d0c0", 8.5, "28%", 1.3], ["#d84bd8", 9.3, "17%", 1.0],
+];
 const DOT_COLORS = ["#f0ede2", "#ffb020", "#2fae76", "#4a9fe8", "#ff7a2f", "#e04a8a", "#38d0c0", "#ff2b33"];
 const TIPS = [
   "Freinez en ligne droite, jamais en plein virage.",
@@ -56,8 +62,8 @@ export default function App() {
   const [intro, setIntro] = useState(true);
   const [introGo, setIntroGo] = useState(false); // l'animation ne démarre qu'une fois la scène 3D prête et peinte
   useEffect(() => { if (!ready || introGo) return; const r = requestAnimationFrame(() => requestAnimationFrame(() => setIntroGo(true))); return () => cancelAnimationFrame(r); }, [ready, introGo]);
-  useEffect(() => { if (!introGo) return; const id = window.setTimeout(() => setIntro(false), 3700); return () => window.clearTimeout(id); }, [introGo]);
-  useEffect(() => { const id = window.setTimeout(() => setIntro(false), 12000); return () => window.clearTimeout(id); }, []);
+  useEffect(() => { if (!introGo) return; const id = window.setTimeout(() => setIntro(false), 12000); return () => window.clearTimeout(id); }, [introGo]);
+  useEffect(() => { const id = window.setTimeout(() => setIntro(false), 20000); return () => window.clearTimeout(id); }, []);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [goFlash, setGoFlash] = useState(0);
   const [results, setResults] = useState<ResultsData | null>(null);
@@ -68,6 +74,9 @@ export default function App() {
   const [mapPath, setMapPath] = useState("");
   const [installEvt, setInstallEvt] = useState<InstallPromptEvent | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
+  const [isStandalone] = useState(() => typeof window !== "undefined" && (window.matchMedia("(display-mode: standalone)").matches || ("standalone" in window.navigator && (window.navigator as unknown as { standalone?: boolean }).standalone === true)));
+  const [isIOS] = useState(() => typeof window !== "undefined" && (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)));
   const [turn, setTurn] = useState<{ dir: number; dist: number; sharp: boolean } | null>(null);
   const [ahead, setAhead] = useState<number[]>([]);
   const aheadTickRef = useRef(0);
@@ -275,6 +284,7 @@ export default function App() {
 
   useEffect(() => { if (!toast) return; const id = window.setTimeout(() => setToast(null), 2800); return () => window.clearTimeout(id); }, [toast]);
   useEffect(() => { if (!msg) return; const id = window.setTimeout(() => setMsg(null), 2600); return () => window.clearTimeout(id); }, [msg]);
+  useEffect(() => { if (!hint) return; const id = window.setTimeout(() => setHint(null), 6500); return () => window.clearTimeout(id); }, [hint]);
 
   /* touches + / - / M */
   useEffect(() => {
@@ -532,6 +542,16 @@ export default function App() {
             </div>
             <svg className="i2-car" viewBox="0 0 220 56"><path d="M4 40 L24 28 L60 24 L88 8 L150 8 L186 26 L214 32 L214 42 L4 42 Z" fill="#e10600" /><path d="M92 11 L146 11 L170 26 L84 26 Z" fill="#0b0f16" /><circle cx="56" cy="43" r="11" fill="#0b0f16" /><circle cx="56" cy="43" r="4.5" fill="#aab2bd" /><circle cx="168" cy="43" r="11" fill="#0b0f16" /><circle cx="168" cy="43" r="4.5" fill="#aab2bd" /></svg>
             <PassingCars />
+            <div className="i2-parade">
+              {INTRO_PARADE.map(([c, d, b, du]) => (
+                <svg key={c} className="i2-car x" viewBox="0 0 220 56" style={{ bottom: b, animationDelay: `${d}s`, animationDuration: `${du}s`, filter: `drop-shadow(0 0 12px ${c})` }}>
+                  <path d="M4 40 L24 28 L60 24 L88 8 L150 8 L186 26 L214 32 L214 42 L4 42 Z" fill={c} /><path d="M92 11 L146 11 L170 26 L84 26 Z" fill="#0b0f16" />
+                  <circle cx="56" cy="43" r="11" fill="#0b0f16" /><circle cx="56" cy="43" r="4.5" fill="#aab2bd" /><circle cx="168" cy="43" r="11" fill="#0b0f16" /><circle cx="168" cy="43" r="4.5" fill="#aab2bd" />
+                </svg>
+              ))}
+            </div>
+            <div className="i2-stats">{t("introTag")}</div>
+            <span className="i2-skip">{t("tapSkip")}</span>
             <i className="i2-flash" />
           </div>
         )}
@@ -597,7 +617,7 @@ export default function App() {
                 <span className="chip-cur"><Star on />{totalStars}</span>
               </div>
               <div className="tb-right">
-                {installEvt && <button className="round" aria-label={t("install")} onClick={() => { const e = installEvt; setInstallEvt(null); void e.prompt(); }}>⤓</button>}
+                {(installEvt || (isIOS && !isStandalone)) && <button className="round" aria-label={t("install")} onClick={() => { if (installEvt) { const e = installEvt; setInstallEvt(null); void e.prompt(); } else setHint(t("installIos")); }}>⤓</button>}
                 <button className="round gift" aria-label={t("daily")} onClick={() => setDailyOpen(true)}>🎁{dailyInfo.claimable && <i className="dot" />}</button>
                 <button className="round" aria-label={t("settings")} onClick={() => setSettingsOpen(true)}>⚙</button>
               </div>
@@ -882,6 +902,7 @@ export default function App() {
         {radar && <div className="radar-flash"><b>{t("radarFlash")}</b><span>{radar.speed} KM/H · LIMITE {radar.limit}</span><em>{t("fine")} −{RADAR_FINE} ₵</em></div>}
         {toast && !radar && <div className="lap-toast" key={toast.label}><b>{toast.label}</b><span>{toast.time}</span></div>}
         {msg && <div className="vol-toast">{msg}</div>}
+        {hint && <div className="vol-toast hint">{hint}</div>}
 
         {isTouch && (
           <div className="rotate-hint" aria-hidden="true">

@@ -91,6 +91,11 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.12.0 — cinématique d'ouverture étendue, installation sur téléphone
+
+- **Ouverture cinématique (~12 s)** : l'écran-titre s'ouvre maintenant en trois actes — révélation du logo APEX (lettres, faisceaux, flash), puis parade des voitures de la flotte aux couleurs du jeu sur la route animée, puis cartouche « 13 voitures · 10 séries · 100 niveaux ». Un toucher passe l'intro à tout moment ; sous `prefers-reduced-motion`, elle se réduit à un fondu court.
+- **Installation sur téléphone renforcée** : le bouton ⤓ de la barre d'accueil déclenche l'invite d'installation native (`beforeinstallprompt`) sur Android/Chrome/Edge, et sur iPhone/iPad (Safari ne fournit pas d'invite automatique) il affiche maintenant la marche à suivre (« Partager ⤴ → Sur l'écran d'accueil »). Le bouton n'apparaît que si l'app n'est pas déjà installée.
+
 ## v1.11.0 — voitures supercar GLB, bornes de nitro 3D, interface unifiée
 
 - **Voitures supercar** : les 13 voitures utilisent désormais de vrais modèles 3D GLB low-poly (12 formes distinctes, style supercar, licence CC0 — voir `public/models/cars/LICENCE.md`), chargés par `GLTFLoader` avec repli automatique sur les carrosseries procédurales si un modèle manque. Numéros, feux, phares de nuit et flammes de nitro toujours présents ; la peinture personnalisée teinte le modèle.
