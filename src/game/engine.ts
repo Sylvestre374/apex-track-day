@@ -873,6 +873,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       const p = toMap(s.x, s.z);
       return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
     }).join(" ");
+    {
+      const sp = toMap(samples[startIdx].x, samples[startIdx].z);
+      mapPath += `|${sp.x.toFixed(1)},${sp.y.toFixed(1)}`;
+    }
 
     function ribbon(offA: number, offB: number, y: number, period: number): THREE.BufferGeometry {
       const vScale = Math.max(1, Math.round(trackLen / period)) / trackLen;
@@ -1850,6 +1854,119 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       beacons.count = lightPos.length * 2;
       strips.frustumCulled = beacons.frustumCulled = false;
       g.add(strips, beacons);
+
+      /* portails béton aux entrées / sorties de tunnel */
+      const portalMat = new THREE.MeshStandardMaterial({ color: 0x8d8d86, roughness: 0.92 });
+      const portalPillarGeo = new THREE.BoxGeometry(1.7, WALL + ROOF + 1.7, 1.7);
+      for (const tn of track.tunnels) {
+        for (const ii of [Math.floor(tn.a * N), Math.floor(tn.b * N)]) {
+          const sp = samples[ii % N];
+          const nr = normals[ii % N];
+          const grp = new THREE.Group();
+          const pl = new THREE.Mesh(portalPillarGeo, portalMat);
+          pl.position.set(TW + 0.85, (WALL + ROOF + 1.7) / 2, 0);
+          pl.castShadow = true;
+          const pr = new THREE.Mesh(portalPillarGeo, portalMat);
+          pr.position.set(-TW - 0.85, (WALL + ROOF + 1.7) / 2, 0);
+          pr.castShadow = true;
+          const lintel = new THREE.Mesh(new THREE.BoxGeometry(TW * 2 + 3.4, 1.7, 2.0), portalMat);
+          lintel.position.y = WALL + ROOF + 0.85;
+          lintel.castShadow = true;
+          grp.add(pl, pr, lintel);
+          grp.rotation.y = Math.atan2(nr.x, nr.z);
+          grp.position.copy(sp);
+          g.add(grp);
+        }
+      }
+    }
+
+    /* ---------- panneaux publicitaires le long de la piste ---------- */
+    {
+      const ADS = ["APEX", "NITRO+", "VELOCE", "TURBO COLA", "GRIPTONE", "HYPERDRIVE"];
+      const AD_COL = ["#e10600", "#1d4ed8", "#0f8a4d", "#b3541e", "#7a4bd0", "#0e7d8a"];
+      const postGeo = new THREE.CylinderGeometry(0.18, 0.22, 5.2, 6);
+      for (let b = 0; b < 8; b++) {
+        const si = Math.floor(((b + 0.5) / 8) * N);
+        if (inTunnel[si] || nearTunnel(si, 24) || nearBranch(samples[si], 22)) continue;
+        const nr = normals[si];
+        const side = b % 2 === 0 ? 1 : -1;
+        const p = samples[si].clone().addScaledVector(nr, side * (HALF_W + 15));
+        const grp = new THREE.Group();
+        const cv = makeCanvas(512, 256, (c) => {
+          c.fillStyle = AD_COL[b % AD_COL.length];
+          c.fillRect(0, 0, 512, 256);
+          c.fillStyle = "rgba(255,255,255,0.13)";
+          for (let s = 0; s < 5; s++) c.fillRect(0, 42 + s * 44, 512, 9);
+          c.fillStyle = "#ffffff";
+          c.font = "italic 900 88px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+          c.textAlign = "center";
+          c.textBaseline = "middle";
+          c.fillText(ADS[b % ADS.length], 256, 132);
+        });
+        const panel = new THREE.Mesh(
+          new THREE.BoxGeometry(16, 8, 0.5),
+          new THREE.MeshBasicMaterial({ map: canvasTex(cv) })
+        );
+        panel.position.y = 9.2;
+        panel.castShadow = true;
+        const pl1 = new THREE.Mesh(postGeo, steel);
+        pl1.position.set(6, 2.6, 0);
+        const pl2 = new THREE.Mesh(postGeo, steel);
+        pl2.position.set(-6, 2.6, 0);
+        grp.add(panel, pl1, pl2);
+        grp.rotation.y = Math.atan2(nr.x, nr.z);
+        grp.position.copy(p).setY(0);
+        g.add(grp);
+      }
+    }
+
+    /* ---------- arches métalliques supplémentaires au-dessus de la piste ---------- */
+    for (let a = 1; a <= 3; a++) {
+      const si = Math.floor((a / 4) * N);
+      if (inTunnel[si] || nearTunnel(si, 40) || nearBranch(samples[si], 16)) continue;
+      const arch = new THREE.Group();
+      const ap1 = new THREE.Mesh(pillarGeo, steel);
+      ap1.position.set(HALF_W + 3.4, 4, 0);
+      const ap2 = new THREE.Mesh(pillarGeo, steel);
+      ap2.position.set(-HALF_W - 3.4, 4, 0);
+      const abeam = new THREE.Mesh(new THREE.BoxGeometry(HALF_W * 2 + 5.4, 1.2, 0.6), steel);
+      abeam.position.y = 7.4;
+      abeam.castShadow = true;
+      arch.add(ap1, ap2, abeam);
+      arch.rotation.y = Math.atan2(tangents[si].x, tangents[si].z);
+      arch.position.copy(samples[si]);
+      g.add(arch);
+    }
+
+    /* ---------- silhouette lointaine de la ville ---------- */
+    if (track.env === "city") {
+      const nightSky = track.theme.sunIntensity < 1.6;
+      const skyMat = new THREE.MeshStandardMaterial({
+        color: nightSky ? 0x232b3e : 0x4a5568,
+        roughness: 1,
+        emissive: 0xffc46a,
+        emissiveIntensity: nightSky ? 0.35 : 0,
+      });
+      const sky = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), skyMat, 90);
+      const m5 = new THREE.Matrix4();
+      const q5 = new THREE.Quaternion();
+      const e5 = new THREE.Euler();
+      const s5 = new THREE.Vector3();
+      const p5 = new THREE.Vector3();
+      for (let k = 0; k < 90; k++) {
+        const a = (k / 90) * Math.PI * 2;
+        const r = 950 + (k % 3) * 190;
+        const w = 40 + ((k * 37) % 80);
+        const h = 60 + ((k * 53) % 170);
+        p5.set(cx + Math.cos(a) * r, h / 2 - 3, cz + Math.sin(a) * r);
+        e5.set(0, a + 0.4, 0);
+        q5.setFromEuler(e5);
+        s5.set(w, h, w);
+        m5.compose(p5, q5, s5);
+        sky.setMatrixAt(k, m5);
+      }
+      sky.instanceMatrix.needsUpdate = true;
+      g.add(sky);
     }
 
     /* ---------- falaises : parois rocheuses déchiquetées le long de la piste ---------- */
@@ -3996,6 +4113,12 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
   raf = requestAnimationFrame(frame);
 
+  /* l'app passe en arrière-plan : on coupe tout de suite (pause + audio suspendu) ; au retour, l'écran pause permet de reprendre */
+  const onVisibility = () => {
+    if (document.hidden && (mode === "race" || mode === "countdown") && !paused) togglePause();
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+
   return {
     loadLevel(level: LevelDef, car: CarDef, damage = 0): void {
       applyTheme(level.track.theme);
@@ -4132,6 +4255,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlurClear);
+      document.removeEventListener("visibilitychange", onVisibility);
       audio.dispose();
       disposeCars();
       disposeWorld();

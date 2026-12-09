@@ -91,6 +91,13 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.13.0 — pause automatique en arrière-plan, radar corrigé, décor enrichi, nouvelles musiques
+
+- **Sortie de l'application = pause immédiate** : quand l'app passe en arrière-plan (changement d'onglet, autre appli, écran éteint), la course se met automatiquement en pause et l'audio est suspendu. Au retour, l'écran pause permet de reprendre exactement où on en était.
+- **Radar (minimap)** : la ligne de départ est désormais matérialisée par un petit drapeau à damier à sa position exacte sur le circuit ; les pastilles des pilotes démarrent sur le tracé au lieu d'apparaître au centre.
+- **Décor enrichi** : portails en béton aux entrées/sorties de tunnel, 8 panneaux publicitaires le long des pistes (marques fictives), arches métalliques supplémentaires en pleine course, et silhouette lointaine de la ville (gratte-ciels éclairés la nuit) pour les circuits urbains. Les phares jour/nuit existants restent inchangés.
+- **Nouvelles musiques** : les 4 pistes sont remplacées par des morceaux électro/synthwave style jeu de course sous licence **CC0** (Space Synth Wave, City Loop, Oldskool, Montage — voir `public/audio/LICENCE.md`). Bump de cache `apex-v1.4.0` pour les télécharger chez les joueurs existants.
+
 ## v1.12.0 — cinématique d'ouverture étendue, installation sur téléphone
 
 - **Ouverture cinématique (~12 s)** : l'écran-titre s'ouvre maintenant en trois actes — révélation du logo APEX (lettres, faisceaux, flash), puis parade des voitures de la flotte aux couleurs du jeu sur la route animée, puis cartouche « 13 voitures · 10 séries · 100 niveaux ». Un toucher passe l'intro à tout moment ; sous `prefers-reduced-motion`, elle se réduit à un fondu court.

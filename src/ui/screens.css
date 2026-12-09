@@ -295,6 +295,7 @@ button { -webkit-tap-highlight-color: transparent; }
 @media (max-height: 460px) { .series-lock b { font-size: 24px; } .series-lock strong { font-size: 18px; } .series-lock small { font-size: 10px; } }
 
 .map-line.alt { stroke: #e3b23c; stroke-dasharray: 3 2; stroke-width: 1.5; }
+.map-start { fill: url(#map-start-check); stroke: rgba(230, 236, 242, 0.9); stroke-width: 0.45; }
 
 .series-lock .req { display: flex; gap: 8px; align-items: center; font-family: "DM Mono", monospace; font-size: 15px; }
 .series-lock .req.ok { color: #6be39a; } .series-lock .req.ko { color: #ff8a80; }

@@ -1013,14 +1013,28 @@ export default function App() {
 }
 
 function MiniMap({ path, dots }: { path: string; dots?: MutableRefObject<(SVGCircleElement | null)[]> }) {
-  const [main, alt] = path.split("|");
+  const [main, startPt] = path.split("|");
+  const first = main.split(" ")[0];
+  const [fx, fy] = first ? first.split(",").map(Number) : [50, 60];
+  const [sx, sy] = startPt ? startPt.split(",").map(Number) : [0, 0];
   return (
     <svg viewBox="0 0 100 66" className="minimap2" aria-hidden="true">
+      <defs>
+        <pattern id="map-start-check" width="1.6" height="1.6" patternUnits="userSpaceOnUse">
+          <rect width="1.6" height="1.6" fill="#e9ecf0" />
+          <rect width="0.8" height="0.8" fill="#15171c" />
+          <rect x="0.8" y="0.8" width="0.8" height="0.8" fill="#15171c" />
+        </pattern>
+      </defs>
       <polyline points={main} className="map-line" />
-      {alt && <polyline points={alt} className="map-line alt" />}
+      {startPt && (
+        <g transform={`translate(${sx} ${sy})`}>
+          <rect x={-3.2} y={-2.1} width={6.4} height={4.2} rx={0.7} className="map-start" />
+        </g>
+      )}
       {dots && DOT_COLORS.map((c, i) => {
         const you = i === DOT_COLORS.length - 1;
-        return <circle key={c} ref={(el) => { dots.current[i] = el; }} r={you ? 3.1 : 2} cx="50" cy="60" fill={c} className={you ? "map-dot you" : "map-dot"} />;
+        return <circle key={c} ref={(el) => { dots.current[i] = el; }} r={you ? 3.1 : 2} cx={fx || 50} cy={fy || 60} fill={c} className={you ? "map-dot you" : "map-dot"} />;
       })}
     </svg>
   );
