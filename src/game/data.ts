@@ -2,10 +2,31 @@
 
 export type BodyStyle = "coupe65" | "gt" | "proto" | "openwheel" | "drift80" | "jdm" | "classic" | "hyper" | "wedge";
 
+/* Modèles 3D GLB (CC0, public/models/cars/) : une clé = une forme de carrosserie.
+ * Le moteur charge ces modèles et retombe sur les carrosseries procédurales si un fichier manque. */
+export const CAR_MODELS: Record<string, string> = {
+  black: "./models/cars/black-sports-car.glb",
+  blue: "./models/cars/blue-sports-car.glb",
+  cartoon: "./models/cars/cartoon-sports-car.glb",
+  gray: "./models/cars/gray-sports-car.glb",
+  gtrace: "./models/cars/gt-race-car.glb",
+  rally: "./models/cars/low-poly-rally-car.glb",
+  orange: "./models/cars/orange-drift-car.glb",
+  purple: "./models/cars/purple-sports-car.glb",
+  red: "./models/cars/red-sports-car.glb",
+  supercar: "./models/cars/supercar.glb",
+  white: "./models/cars/white-sports-car.glb",
+  yellow: "./models/cars/yellow-sports-car.glb",
+};
+
+export const RIVAL_MODELS = ["black", "red", "cartoon", "white", "yellow", "gray", "purple", "supercar", "blue", "gtrace", "orange", "rally"] as const;
+
 export interface CarDef {
   id: string;
   name: string;
   style: BodyStyle;
+  model: string; // clé dans CAR_MODELS
+  painted?: boolean; // true si le joueur a appliqué une peinture personnalisée (teinte du modèle)
   price: number;
   unlockLevel: number;
   topSpeed: number; // m/s
@@ -20,79 +41,79 @@ export interface CarDef {
 
 export const CARS: CarDef[] = [
   {
-    id: "gt65", name: "APEX GT-65", style: "coupe65", price: 0, unlockLevel: 1,
+    id: "gt65", name: "APEX GT-65", style: "coupe65", model: "black", price: 0, unlockLevel: 1,
     topSpeed: 74, accel: 1.0, grip: 1.0,
     paint: 0x1b1c1f, paintCss: "#1b1c1f", stripe: 0xd8a01d, number: "65",
     desc: "La classique. Coupleuse, saine, pardonne beaucoup.",
   },
   {
-    id: "veloce", name: "VELOCE S2", style: "gt", price: 3000, unlockLevel: 20,
+    id: "veloce", name: "VELOCE S2", style: "gt", model: "red", price: 3000, unlockLevel: 20,
     topSpeed: 79, accel: 1.1, grip: 1.06,
     paint: 0xb01218, paintCss: "#d4262c", stripe: 0xf2f0e6, number: "22",
     desc: "GT moderne, châssis affûté, freins mordants.",
   },
   {
-    id: "takumi", name: "TAKUMI T86", style: "drift80", price: 1250, unlockLevel: 8,
+    id: "takumi", name: "TAKUMI T86", style: "drift80", model: "orange", price: 1250, unlockLevel: 8,
     topSpeed: 75.5, accel: 1.03, grip: 1.1,
     paint: 0xf1efe8, paintCss: "#f1efe8", stripe: 0x141a3a, number: "86",
     desc: "Coupé compact des années 80, bicolore. Légère, joueuse, faite pour glisser.",
   },
   {
-    id: "kaiju", name: "KAIJU R", style: "coupe65", price: 8500, unlockLevel: 38,
+    id: "kaiju", name: "KAIJU R", style: "coupe65", model: "white", price: 8500, unlockLevel: 38,
     topSpeed: 84, accel: 1.2, grip: 1.14,
     paint: 0xe8e6dd, paintCss: "#e8e6dd", stripe: 0xd4262c, number: "08",
     desc: "Pony car préparée façon JDM. Vive en sortie de virage.",
   },
   {
-    id: "sakura", name: "SAKURA RX", style: "jdm", price: 4500, unlockLevel: 26,
+    id: "sakura", name: "SAKURA RX", style: "jdm", model: "yellow", price: 4500, unlockLevel: 26,
     topSpeed: 80.5, accel: 1.12, grip: 1.1,
     paint: 0xc4121a, paintCss: "#d4161e", stripe: 0x14171c, number: "07",
     desc: "Coupé sport japonais rouge, phares escamotables. Rapide et très vive.",
   },
   {
-    id: "lmx", name: "PROTO LMX", style: "proto", price: 10500, unlockLevel: 44,
+    id: "lmx", name: "PROTO LMX", style: "proto", model: "gray", price: 10500, unlockLevel: 44,
     topSpeed: 85.5, accel: 1.22, grip: 1.2,
     paint: 0x9aa6b4, paintCss: "#9aa6b4", stripe: 0x1f4fd8, number: "16",
     desc: "Prototype d'endurance. Appui énorme, vitesse de pointe haute.",
   },
   {
-    id: "classica", name: "CLASSICA GT", style: "classic", price: 6000, unlockLevel: 31,
+    id: "classica", name: "CLASSICA GT", style: "classic", model: "purple", price: 6000, unlockLevel: 31,
     topSpeed: 80, accel: 1.14, grip: 1.1,
     paint: 0x6b1b24, paintCss: "#7a1e2a", stripe: null, number: "44",
     desc: "GT d'époque bordeaux, chromes et phares ronds. Élégante, noble à piloter.",
   },
   {
-    id: "f78", name: "STRADA F-78", style: "gt", price: 15000, unlockLevel: 56,
+    id: "f78", name: "STRADA F-78", style: "gt", model: "gtrace", price: 15000, unlockLevel: 56,
     topSpeed: 89, accel: 1.3, grip: 1.24,
     paint: 0xf2c230, paintCss: "#f2c230", stripe: 0x111318, number: "78",
     desc: "Roues découvertes, zéro inertie. Exige une conduite propre.",
   },
   {
-    id: "m427", name: "MUSCLE 427", style: "coupe65", price: 12500, unlockLevel: 50,
+    id: "m427", name: "MUSCLE 427", style: "coupe65", model: "blue", price: 12500, unlockLevel: 50,
     topSpeed: 84, accel: 1.26, grip: 1.1,
     paint: 0x1f4fd8, paintCss: "#2f63ff", stripe: 0xf2f0e6, number: "42",
     desc: "V8 atmosphérique brutal. Glisse si vous la brusquez.",
   },
   {
-    id: "aurora", name: "AURORA X", style: "hyper", price: 19000, unlockLevel: 64,
+    id: "aurora", name: "AURORA X", style: "hyper", model: "supercar", price: 19000, unlockLevel: 64,
     topSpeed: 90.5, accel: 1.32, grip: 1.22,
     paint: 0xf3f6fa, paintCss: "#f3f6fa", stripe: 0x1f6bff, number: "66",
     desc: "Hypercar futuriste blanche et bleue, bandeaux LED. Appui et vitesse de pointe.",
   },
   {
-    id: "v10", name: "HYPER V10", style: "gt", price: 22500, unlockLevel: 70,
+    id: "v10", name: "HYPER V10", style: "gt", model: "black", price: 22500, unlockLevel: 70,
     topSpeed: 90, accel: 1.3, grip: 1.2,
     paint: 0x101418, paintCss: "#101418", stripe: 0x2fae76, number: "10",
     desc: "Supercar hurlante. Le haut du panier, presque.",
   },
   {
-    id: "vektor", name: "VEKTOR W", style: "wedge", price: 27000, unlockLevel: 76,
+    id: "vektor", name: "VEKTOR W", style: "wedge", model: "cartoon", price: 27000, unlockLevel: 76,
     topSpeed: 94, accel: 1.38, grip: 1.28,
     paint: 0x6d7076, paintCss: "#6d7076", stripe: 0x14171c, number: "80",
     desc: "Supercar en coin, prises d'air, énorme aileron. Brutale et précise.",
   },
   {
-    id: "or65", name: "LÉGENDE 65 OR", style: "coupe65", price: 32500, unlockLevel: 86,
+    id: "or65", name: "LÉGENDE 65 OR", style: "coupe65", model: "black", price: 32500, unlockLevel: 86,
     topSpeed: 95, accel: 1.4, grip: 1.3,
     paint: 0x141416, paintCss: "#141416", stripe: 0xffc02e, number: "65",
     desc: "La GT-65 ultime. Carbone, or, et rien d'autre.",
@@ -958,5 +979,5 @@ export const PAINTS: { name: string; hex: number; css: string }[] = [
 export function paintedCar(c: CarDef, idx?: number): CarDef {
   if (!idx || idx < 1 || idx > PAINTS.length) return c;
   const p = PAINTS[idx - 1];
-  return { ...c, paint: p.hex, paintCss: p.css };
+  return { ...c, paint: p.hex, paintCss: p.css, painted: true };
 }

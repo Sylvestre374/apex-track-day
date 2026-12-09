@@ -91,6 +91,25 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.13.0 — pause automatique en arrière-plan, radar corrigé, décor enrichi, nouvelles musiques
+
+- **Sortie de l'application = pause immédiate** : quand l'app passe en arrière-plan (changement d'onglet, autre appli, écran éteint), la course se met automatiquement en pause et l'audio est suspendu. Au retour, l'écran pause permet de reprendre exactement où on en était.
+- **Radar (minimap)** : la ligne de départ est désormais matérialisée par un petit drapeau à damier à sa position exacte sur le circuit ; les pastilles des pilotes démarrent sur le tracé au lieu d'apparaître au centre.
+- **Décor enrichi** : portails en béton aux entrées/sorties de tunnel, 8 panneaux publicitaires le long des pistes (marques fictives), arches métalliques supplémentaires en pleine course, et silhouette lointaine de la ville (gratte-ciels éclairés la nuit) pour les circuits urbains. Les phares jour/nuit existants restent inchangés.
+- **Nouvelles musiques** : les 4 pistes sont remplacées par des morceaux électro/synthwave style jeu de course sous licence **CC0** (Space Synth Wave, City Loop, Oldskool, Montage — voir `public/audio/LICENCE.md`). Bump de cache `apex-v1.4.0` pour les télécharger chez les joueurs existants.
+
+## v1.12.0 — cinématique d'ouverture étendue, installation sur téléphone
+
+- **Ouverture cinématique (~12 s)** : l'écran-titre s'ouvre maintenant en trois actes — révélation du logo APEX (lettres, faisceaux, flash), puis parade des voitures de la flotte aux couleurs du jeu sur la route animée, puis cartouche « 13 voitures · 10 séries · 100 niveaux ». Un toucher passe l'intro à tout moment ; sous `prefers-reduced-motion`, elle se réduit à un fondu court.
+- **Installation sur téléphone renforcée** : le bouton ⤓ de la barre d'accueil déclenche l'invite d'installation native (`beforeinstallprompt`) sur Android/Chrome/Edge, et sur iPhone/iPad (Safari ne fournit pas d'invite automatique) il affiche maintenant la marche à suivre (« Partager ⤴ → Sur l'écran d'accueil »). Le bouton n'apparaît que si l'app n'est pas déjà installée.
+
+## v1.11.0 — voitures supercar GLB, bornes de nitro 3D, interface unifiée
+
+- **Voitures supercar** : les 13 voitures utilisent désormais de vrais modèles 3D GLB low-poly (12 formes distinctes, style supercar, licence CC0 — voir `public/models/cars/LICENCE.md`), chargés par `GLTFLoader` avec repli automatique sur les carrosseries procédurales si un modèle manque. Numéros, feux, phares de nuit et flammes de nitro toujours présents ; la peinture personnalisée teinte le modèle.
+- **Bornes de nitro 3D** : les bornes au sol deviennent des bidons flottants animés (5 styles : bouteille NOS, bidon hexagonal, aérosol, jerrican, cartouche), jaune +25 %, bleu +50 %, plus grands et visibles de loin ; rayon de ramassage élargi.
+- **Interface unifiée** : suppression de l'habillage « émail » v1.9 (mélange de styles, `!important` en cascade) au profit du thème sombre rouge/ambre cohérent ; rotation portrait durcie (unités `dvh`), safe-areas (encoche), corrections de chevauchements HUD, carte du garage avec défilement.
+- **Cache** : version des données passée à `apex-v1.3.0` — tous les joueurs retéléchargent les données (modèles inclus) au premier lancement.
+
 ## v1.10.0 — nitro à bornes, classes de voitures, phares, museaux
 
 - **Nitro** : un appui lance une poussée jaune qui part toute seule (25 % de la jauge) ; un double appui la passe en bleu (50 %, 2× plus forte et 2× plus rapide). **Plus de recharge automatique** : on ramasse des bornes translucides sur la route (hexagone jaune +25 %, losange bleu +50 %, elles reviennent après 25 s). On démarre avec 60 %.
