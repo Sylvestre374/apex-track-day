@@ -169,22 +169,6 @@ function canvasTex(cv: HTMLCanvasElement, rx = 1, ry = 1): THREE.CanvasTexture {
   return t;
 }
 
-/* halo lumineux doux (phares, feux stop, clignotants) : sprite additif collé au feu du modèle */
-let glowSpriteTex: THREE.Texture | null = null;
-function carGlowTexture(): THREE.Texture {
-  if (!glowSpriteTex) {
-    glowSpriteTex = canvasTex(makeCanvas(64, 64, (c) => {
-      const g = c.createRadialGradient(32, 32, 2, 32, 32, 30);
-      g.addColorStop(0, "rgba(255,255,255,1)");
-      g.addColorStop(0.35, "rgba(255,255,255,0.55)");
-      g.addColorStop(1, "rgba(255,255,255,0)");
-      c.fillStyle = g;
-      c.fillRect(0, 0, 64, 64);
-    }));
-  }
-  return glowSpriteTex;
-}
-
 function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
   if (mx === mn) return [0, 0, l];
@@ -529,8 +513,6 @@ interface CarState {
   wheelsSpin: THREE.Mesh[];
   wheelsSteer: THREE.Group[];
   brakeMats: THREE.MeshStandardMaterial[];
-  glowBrake: THREE.SpriteMaterial[];
-  glowTurn: THREE.SpriteMaterial[];
   pos: THREE.Vector3;
   heading: number;
   speed: number;
@@ -736,27 +718,11 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   const headMats: THREE.MeshStandardMaterial[] = [];
   const glbMats: THREE.MeshStandardMaterial[] = [];
   const tailMats: THREE.MeshStandardMaterial[] = []; // barres de feux arrière des GLB
-  const headGlows: THREE.SpriteMaterial[] = [];
   function updateHeadlights(): void {
     headMats.forEach((m) => { m.emissiveIntensity = isNight ? 2.6 : 0.08; });
     glbMats.forEach((m) => { m.emissiveIntensity = isNight ? 0.3 : 0; });
-    tailMats.forEach((m) => { m.emissiveIntensity = isNight ? 1.8 : 0.35; });
-    headGlows.forEach((m) => { m.opacity = isNight ? 0.5 : 0; });
+    tailMats.forEach((m) => { m.emissiveIntensity = isNight ? 1.4 : 0.15; });
     carBeams.forEach((b) => { b.visible = isNight; });
-  }
-  /* feux dynamiques : stop au freinage, clignotant du côté pris, halos de phares la nuit */
-  function updateLightGlows(car: CarState, inp: Inputs, dt: number): void {
-    if (!car.glowBrake.length && !car.glowTurn.length) return;
-    const braking = inp.brake > 0.25 || inp.handbrake;
-    const bTarget = braking ? 0.95 : isNight ? 0.22 : 0;
-    const k = Math.min(1, dt * 12);
-    for (const gm of car.glowBrake) gm.opacity += (bTarget - gm.opacity) * k;
-    const blink = (performance.now() / 1000) % 0.9 < 0.55;
-    const lT = inp.steer < -0.15 && blink ? 0.95 : 0;
-    const rT = inp.steer > 0.15 && blink ? 0.95 : 0;
-    const kf = Math.min(1, dt * 22);
-    if (car.glowTurn[0]) car.glowTurn[0].opacity += (lT - car.glowTurn[0].opacity) * kf;
-    if (car.glowTurn[1]) car.glowTurn[1].opacity += (rT - car.glowTurn[1].opacity) * kf;
   }
   const carBeams: THREE.SpotLight[] = [];
   function applyTheme(t: TrackDef["theme"]): void {
@@ -1057,6 +1023,34 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     startMark.rotation.x = -Math.PI / 2;
     startMark.position.copy(samples[startIdx]).setY(0.03);
     g.add(startMark);
+
+    /* grille de départ peinte sur le bitume : 8 cases en quinconce derrière la ligne */
+    {
+      const gridCv = makeCanvas(512, 512, (c) => {
+        c.clearRect(0, 0, 512, 512);
+        c.strokeStyle = "rgba(242, 240, 230, 0.9)";
+        c.lineWidth = 9;
+        for (let row = 0; row < 4; row++) {
+          for (let col = 0; col < 2; col++) {
+            const x = col * 262 + 30 + (row % 2 ? 92 : 0);
+            const y = 34 + row * 122;
+            c.strokeRect(x, y, 148, 88);
+            c.fillStyle = "rgba(242, 240, 230, 0.35)";
+            c.fillRect(x + 10, y + 66, 128, 10);
+          }
+        }
+      });
+      const grid = new THREE.Mesh(
+        new THREE.PlaneGeometry(HALF_W * 2 - 1.6, 24),
+        new THREE.MeshStandardMaterial({ map: canvasTex(gridCv), transparent: true, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })
+      );
+      grid.rotation.order = "YXZ";
+      const gi = (startIdx - 8 + N) % N;
+      grid.rotation.y = Math.atan2(tangents[gi].x, tangents[gi].z);
+      grid.rotation.x = -Math.PI / 2;
+      grid.position.copy(samples[gi]).setY(0.035);
+      g.add(grid);
+    }
 
     /* portique */
     const gantry = new THREE.Group();
@@ -1401,16 +1395,41 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       }
     }
 
-    /* tribune + stands */
-    const standGroup = new THREE.Group();
+    /* bornes de freinage : panneaux 100 / 50 m à l'extérieur de l'abord de chaque virage serré */
     {
-      const i0 = (startIdx + 14) % N;
-      const s = samples[i0];
-      const tn = tangents[i0];
-      const nrm = normals[i0];
-      const out = nrm.z > 0 ? -1 : 1;
-      standGroup.position.copy(s.clone().addScaledVector(nrm, out * 30));
-      standGroup.rotation.y = Math.atan2(tn.x, tn.z);
+      const brakeCv = (label: string) => makeCanvas(128, 128, (c) => {
+        c.fillStyle = "#f2f0e6";
+        c.fillRect(0, 0, 128, 128);
+        c.strokeStyle = "#14161a";
+        c.lineWidth = 6;
+        c.strokeRect(3, 3, 122, 122);
+        c.fillStyle = "#14161a";
+        c.font = "900 58px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText(label, 64, 62);
+        c.fillStyle = "#d63a2f";
+        c.fillRect(14, 104, 100, 10);
+      });
+      for (const ci of cornerIdx) {
+        const outSide = kappa[ci] > 0 ? -1 : 1;
+        for (const [d, label] of [[-56, "100"], [-30, "50"]] as const) {
+          const bi = (ci + d + N) % N;
+          const p = samples[bi].clone().addScaledVector(normals[bi], outSide * (BARRIER_AT + 1.3));
+          if (nearBranch(p, 12)) continue;
+          const board = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: canvasTex(brakeCv(label)), side: THREE.DoubleSide }));
+          board.position.copy(p).setY(1.6);
+          board.lookAt(samples[(bi - 14 + N * 2) % N].x, 1.6, samples[(bi - 14 + N * 2) % N].z);
+          const bp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.6, 6), steel);
+          bp.position.copy(p).setY(0.8);
+          g.add(board, bp);
+        }
+      }
+    }
+
+    /* tribunes : grande tribune face à la ligne + 2 gradins répartis sur le circuit */
+    const makeStand = (out: number, railColor: number) => {
+      const grp = new THREE.Group();
       const concrete = new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: 0.9 });
       const base = new THREE.Mesh(new THREE.BoxGeometry(10, 4.4, 58), concrete);
       base.position.y = 2.2;
@@ -1424,16 +1443,28 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       roof.position.set(-out, 8.4, 0);
       roof.rotation.z = out * 0.12;
       roof.castShadow = true;
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.5, 58), new THREE.MeshStandardMaterial({ color: 0xd63a2f, roughness: 0.6 }));
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.5, 58), new THREE.MeshStandardMaterial({ color: railColor, roughness: 0.6 }));
       rail.position.set(out * 5.4, 1.2, 0);
-      standGroup.add(base, seats, roof, rail);
+      grp.add(base, seats, roof, rail);
       for (let k = -2; k <= 2; k++) {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 8.4, 6), steel);
         leg.position.set(-out * 4, 4.2, k * 13);
-        standGroup.add(leg);
+        grp.add(leg);
       }
+      return grp;
+    };
+    for (const [frac, railColor] of [[0, 0xd63a2f], [0.37, 0x2f6bb0], [0.72, 0xd63a2f]] as const) {
+      const i0 = (startIdx + 14 + Math.round(frac * N)) % N;
+      const s = samples[i0];
+      const tn = tangents[i0];
+      const nrm = normals[i0];
+      const out = nrm.z > 0 ? -1 : 1;
+      const stand = makeStand(out, railColor);
+      if (frac !== 0) stand.scale.setScalar(0.72);
+      stand.position.copy(s.clone().addScaledVector(nrm, out * (frac === 0 ? 30 : 24)));
+      stand.rotation.y = Math.atan2(tn.x, tn.z);
+      g.add(stand);
     }
-    g.add(standGroup);
 
     const pitGroup = new THREE.Group();
     {
@@ -1463,13 +1494,16 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       ["APEX", "OVERDRIVE", "#e10600"],
       ["PLEIN GAZ", "CLUB CIRCUIT", "#ffb020"],
       ["N°78", "VIRAGE APRÈS VIRAGE", "#f2f0e6"],
+      ["OVERDRIVE", "ÉDITION RALLYE", "#ff7a1f"],
+      ["GRIP", "PNEUS DE COMPÉTITION", "#4fc3ff"],
+      ["NITRO", "STATION OFFICIELLE", "#2fae76"],
     ];
     const bbGeo = new THREE.PlaneGeometry(7, 1.75);
     let bbk = 0;
     for (let i = 0; i < N; i += 26) {
       if (Math.min(Math.abs(i - startIdx), N - Math.abs(i - startIdx)) < 46) continue;
       if (nearBranch(samples[i], HALF_W + 18)) continue;
-      const [big, small, accent] = bbTexts[bbk % 3];
+      const [big, small, accent] = bbTexts[bbk % bbTexts.length];
       const cv = makeCanvas(512, 128, (c) => {
         c.fillStyle = "#10151c";
         c.fillRect(0, 0, 512, 128);
@@ -1498,6 +1532,36 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       legs.rotation.y = bb.rotation.y;
       g.add(bb, legs);
       bbk++;
+    }
+
+    /* tours de projecteurs : 4 mâts d'éclairage répartis autour du circuit,
+       lampes incandescentes de nuit comme sur un vrai circuit */
+    {
+      const lampMat = new THREE.MeshStandardMaterial({ color: 0x39404a, emissive: 0xfff2cc, emissiveIntensity: isNight ? 1.7 : 0, roughness: 0.4, metalness: 0.5 });
+      for (let q = 0; q < 4; q++) {
+        const i0 = (startIdx + Math.round(((q + 0.5) / 4) * N)) % N;
+        const s = samples[i0];
+        const nrm = normals[i0];
+        const out = nrm.z > 0 ? -1 : 1;
+        const p = s.clone().addScaledVector(nrm, out * (HALF_W + 14));
+        if (nearBranch(p, 10)) continue;
+        const tower = new THREE.Group();
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.46, 16, 8), steel);
+        mast.position.y = 8;
+        mast.castShadow = true;
+        tower.add(mast);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.5, 0.5), steel);
+        head.position.y = 16.2;
+        tower.add(head);
+        for (const lx of [-1.4, 0, 1.4]) {
+          const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.72, 0.22), lampMat);
+          lamp.position.set(lx, 16.2, 0.36);
+          tower.add(lamp);
+        }
+        tower.position.copy(p);
+        tower.rotation.y = Math.atan2(s.x - p.x, s.z - p.z);
+        g.add(tower);
+      }
     }
 
     /* forêt low-poly */
@@ -2702,18 +2766,14 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const h = bb.max.y - bb.min.y;
     const zF = bb.max.z, zR = bb.min.z;
 
-    /* kit arrière détaillé : barre de feux pleine largeur, diffuseur, échappements —
-       l'arrière est aussi défini que l'avant sur tous les modèles */
+    /* kit arrière discret : barre de feux et échappements — le diffuseur (bac sombre)
+       est retiré, l'arrière des modèles parle de lui-même */
     const tailMat = new THREE.MeshStandardMaterial({ color: 0x8a1013, emissive: 0xff2222, emissiveIntensity: 0.35, roughness: 0.4 });
     tailMats.push(tailMat);
     const tail = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.075, 0.06), tailMat);
     tail.position.set(0, bb.min.y + h * 0.52, zR - 0.03);
     tail.castShadow = true;
     body.add(tail);
-    const diffMat = new THREE.MeshStandardMaterial({ color: 0x11151b, roughness: 0.85 });
-    const diff = new THREE.Mesh(new THREE.BoxGeometry(w * 0.68, h * 0.17, 0.22), diffMat);
-    diff.position.set(0, bb.min.y + h * 0.1, zR - 0.05);
-    body.add(diff);
     const exhGeo = new THREE.CylinderGeometry(0.055, 0.062, 0.16, 10);
     exhGeo.rotateX(Math.PI / 2);
     const exhMat = new THREE.MeshStandardMaterial({ color: 0x353b43, roughness: 0.35, metalness: 0.8 });
@@ -2745,35 +2805,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       flames.push(fl);
     }
 
-    /* halos de lumière posés exactement sur les feux du modèle (aucun rectangle) : phares la
-     * nuit, feux stop au freinage, clignotants dans la direction prise */
-    const gTex = carGlowTexture();
-    const mkGlow = (color: number, x: number, y: number, z: number, scale: number): THREE.Sprite => {
-      const sm = new THREE.SpriteMaterial({ map: gTex, color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-      const sp = new THREE.Sprite(sm);
-      sp.scale.setScalar(scale);
-      sp.position.set(x, y, z);
-      body.add(sp);
-      return sp;
-    };
-    const glows: { mat: THREE.SpriteMaterial; front: boolean }[] = [];
-    for (const sx of [1, -1]) {
-      glows.push({ mat: mkGlow(0xfff3cf, sx * w * 0.3, bb.min.y + h * 0.42, zF + 0.06, 0.95).material, front: true });
-    }
-    const glowBrake = [
-      mkGlow(0xff2422, w * 0.3, bb.min.y + h * 0.5, zR - 0.06, 0.8).material,
-      mkGlow(0xff2422, -w * 0.3, bb.min.y + h * 0.5, zR - 0.06, 0.8).material,
-    ];
-    const glowTurn = [
-      mkGlow(0xff9a1f, w * 0.36, bb.min.y + h * 0.58, zR - 0.06, 0.62).material,
-      mkGlow(0xff9a1f, -w * 0.36, bb.min.y + h * 0.58, zR - 0.06, 0.62).material,
-    ];
-    for (const g of glows) {
-      g.mat.opacity = isNight ? 0.5 : 0;
-      if (g.front) headGlows.push(g.mat);
-    }
-
-    return { group, body, wheelsSpin: [] as THREE.Mesh[], wheelsSteer: [] as THREE.Group[], brakeMats: [], flames, glowBrake, glowTurn };
+    return { group, body, wheelsSpin: [] as THREE.Mesh[], wheelsSteer: [] as THREE.Group[], brakeMats: [], flames };
   }
 
   function buildCarMesh(def: { style: string; model?: string; painted?: boolean; paint: number; stripe: number | null; number: string; css: string }, isPlayer: boolean) {
@@ -3101,7 +3133,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       flames.push(fl);
     }
 
-    return { group, body, wheelsSpin, wheelsSteer, brakeMats: [brakeMat], flames, glowBrake: [], glowTurn: [] };
+    return { group, body, wheelsSpin, wheelsSteer, brakeMats: [brakeMat], flames };
   }
 
   function cssOf(hex: number): string {
@@ -4279,7 +4311,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
           stepCar(car, inp, dt, raceT);
           if (car.isPlayer && (mode === "race" || mode === "countdown")) updatePads(car, dt);
           carFx(car, inp, dt);
-          updateLightGlows(car, inp, dt);
           if (car.isPlayer) {
             const slipping = (inp.handbrake && Math.abs(car.speed) > 8) || (car.offTrack && Math.abs(car.speed) > 5);
             if (slipping && Math.abs(car.speed) > 6 && !car.offTrack) addSkid(car);
