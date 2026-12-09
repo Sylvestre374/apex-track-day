@@ -528,3 +528,26 @@ h1, h2, h3 { text-wrap: balance; }
 .flyover-skip:hover { border-color: var(--accent); background: rgba(255, 74, 31, 0.18); }
 .flyover-skip:active { transform: scale(0.97); }
 .sw:disabled { opacity: 0.35; cursor: not-allowed; filter: saturate(0.4); }
+
+/* ===== v1.16.3 — écran de charge niveau jeu pro + intro dynamique ===== */
+.loader-mark-wrap { position: relative; display: grid; place-items: center; margin-bottom: 8px; }
+.loader-ring { position: absolute; width: 88px; height: 88px; border-radius: 50%; border: 2px solid rgba(255, 122, 47, 0.6); box-shadow: 0 0 18px rgba(255, 74, 31, 0.35); animation: ringPulse 1.9s cubic-bezier(.2, .6, .4, 1) infinite; pointer-events: none; }
+.loader-ring::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid transparent; border-top-color: #ffd23c; animation: ringSpin 1.2s linear infinite; }
+@keyframes ringPulse { 0% { transform: scale(0.6); opacity: 0.95; } 100% { transform: scale(1.55); opacity: 0; } }
+@keyframes ringSpin { to { transform: rotate(360deg); } }
+.loader-word { display: flex; align-items: baseline; justify-content: center; gap: 10px; margin-bottom: 8px; font-family: "Barlow Condensed", sans-serif; font-style: italic; }
+.loader-word b { font-size: 32px; font-weight: 900; letter-spacing: 0.05em; color: #f4f1e8; text-shadow: 0 3px 18px rgba(225, 6, 0, 0.4); }
+.loader-word span { font-family: "DM Mono", monospace; font-size: 11px; letter-spacing: 0.52em; color: var(--accent2); transform: translateY(-2px); }
+.loader-track { position: relative; overflow: hidden; border-radius: 3px; }
+.loader-track::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(255, 255, 255, 0.08) calc(10% - 1px) 10%); pointer-events: none; }
+.loader-sheen { position: absolute; top: 0; bottom: 0; left: -45%; width: 45%; background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.42), transparent); animation: sheenMove 1.5s linear infinite; pointer-events: none; }
+@keyframes sheenMove { to { left: 115%; } }
+.loader-meta strong { font-size: 26px; letter-spacing: 0.04em; }
+.loader-meta span { letter-spacing: 0.14em; }
+
+/* intro : lignes de vitesse + voiture qui traverse */
+.i2-speed { position: absolute; inset: -20%; opacity: 0.55; background: repeating-linear-gradient(100deg, transparent 0 130px, rgba(255, 255, 255, 0.055) 130px 134px, transparent 134px 280px, rgba(225, 6, 0, 0.05) 280px 283px); animation: i2-speed 0.55s linear infinite; pointer-events: none; }
+@keyframes i2-speed { from { transform: translateX(0); } to { transform: translateX(-280px); } }
+.i2-sub { background: linear-gradient(90deg, #ff8a1f, #ff3b2f); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #ff3b2f; font-weight: 700; }
+.i2-car { position: absolute; bottom: 12%; left: 0; width: clamp(120px, 20vw, 230px); transform: translateX(-35vw) skewX(-4deg); filter: drop-shadow(0 0 18px rgba(225, 6, 0, 0.65)); animation: i2-car 1.4s cubic-bezier(.55, 0, .25, 1) 1.5s both; }
+.i2-car svg { width: 100%; height: auto; display: block; }

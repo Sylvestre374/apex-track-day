@@ -534,12 +534,21 @@ export default function App() {
         {intro && phase === "home" && (
           <div className={`intro2${introGo ? " go" : ""}`} onPointerDown={() => { setIntro(false); game().endIntro(); }} aria-hidden="true">
             <i className="i2-beam b1" /><i className="i2-beam b2" /><i className="i2-beam b3" />
+            <i className="i2-speed" aria-hidden="true" />
             <i className="i2-slash" />
             <div className="i2-logo">
               <div className="i2-word">{"APEX".split("").map((ch, k) => <b key={k} style={{ animationDelay: `${0.35 + k * 0.12}s` }}>{ch}</b>)}</div>
               <span className="i2-sub">OVERDRIVE</span>
               <i className="i2-line" />
             </div>
+            <i className="i2-car" aria-hidden="true">
+              <svg viewBox="0 0 64 26">
+                <path d="M3 17 L9 11 L20 9 L28 4 L44 4 L53 10 L61 13 L61 17 Z" fill="#e10600" />
+                <path d="M28 5 L42 5 L48 9 L26 9 Z" fill="#0d1117" />
+                <circle cx="16" cy="18" r="5.5" fill="#111318" /><circle cx="16" cy="18" r="2.2" fill="#9aa0a8" />
+                <circle cx="48" cy="18" r="5.5" fill="#111318" /><circle cx="48" cy="18" r="2.2" fill="#9aa0a8" />
+              </svg>
+            </i>
             <div className="i2-stats">{t("introTag")}</div>
             <span className="i2-skip">{t("tapSkip")}</span>
             <i className="i2-flash" />
@@ -554,7 +563,8 @@ export default function App() {
             <PassingCars loop />
             <div className="cine-logo" aria-hidden="true"><LogoMark className="cine-mark" /><b>APEX</b><span>OVERDRIVE</span></div>
             <div className="loader-card">
-              <LogoMark className="loader-mark" />
+              <div className="loader-mark-wrap"><i className="loader-ring" aria-hidden="true" /><LogoMark className="loader-mark" /></div>
+              <div className="loader-word" aria-hidden="true"><b>APEX</b><span>OVERDRIVE</span></div>
               <div className="eyebrow"><span className="eyebrow-line" /> PRÉPARATION DE LA SESSION</div>
               <h3>{load?.label ?? "CLUB CIRCUIT"}</h3>
               <div className="loader-track">
@@ -567,6 +577,7 @@ export default function App() {
                     <circle cx="48" cy="18" r="5.5" fill="#111318" /><circle cx="48" cy="18" r="2.2" fill="#9aa0a8" />
                   </svg>
                 </em>
+                <i className="loader-sheen" aria-hidden="true" />
               </div>
               <div className="loader-meta"><span ref={loaderStageRef}>INITIALISATION…</span><strong ref={loaderPctRef}>0 %</strong></div>
             </div>

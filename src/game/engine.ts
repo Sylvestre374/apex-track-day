@@ -239,9 +239,32 @@ function requestPaintTexture(modelKey: string, paint: number, apply: (tex: THREE
     const d = im.data;
     const pr = ((paint >> 16) & 255) / 255, pg = ((paint >> 8) & 255) / 255, pb = (paint & 255) / 255;
     const [ph, ps] = rgbToHsl(pr, pg, pb);
+    /* teinte dominante de la carrosserie : histogramme des pixels franchement colorés.
+       Ça permet de ne repeindre QUE la famille de teinte du corps — vitres, pneus,
+       décos neutres et phares gardent leur couleur d'origine quoi qu'il arrive. */
+    const hueHist = new Float64Array(36);
+    let satCount = 0, totCount = 0;
     for (let i = 0; i < d.length; i += 4) {
-      const [, s, l] = rgbToHsl(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
-      if (l < 0.28) continue; // vitres / pneus / ombres profondes : inchangés
+      const [h0, s0, l0] = rgbToHsl(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
+      totCount++;
+      if (s0 >= 0.3 && l0 > 0.12 && l0 < 0.95) { hueHist[Math.min(35, Math.floor(h0 * 36))] += s0; satCount++; }
+    }
+    let domH = 0, bestH = -1;
+    for (let b2 = 0; b2 < 36; b2++) if (hueHist[b2] > bestH) { bestH = hueHist[b2]; domH = (b2 + 0.5) / 36; }
+    const coloredBody = satCount / Math.max(1, totCount) > 0.06;
+    for (let i = 0; i < d.length; i += 4) {
+      const r0 = d[i] / 255, g0 = d[i + 1] / 255, b0 = d[i + 2] / 255;
+      const [h, s, l] = rgbToHsl(r0, g0, b0);
+      if (l < 0.1) continue; // pneus / ombres profondes : inchangés
+      if (b0 > r0 * 1.22 && b0 > g0 * 1.12 && l < 0.52) continue; // vitres bleutées : jamais teintées
+      let paintable: boolean;
+      if (coloredBody) {
+        const dh = Math.abs(h - domH);
+        paintable = s >= 0.3 || (s >= 0.12 && Math.min(dh, 1 - dh) < 0.15); // même famille de teinte que le corps
+      } else {
+        paintable = l >= 0.45; // carrosserie blanche/grise : zones claires uniquement
+      }
+      if (!paintable) continue;
       const ns = s < 0.15 ? ps * 0.85 : ps;
       const [r, g, b] = hslToRgb(ph, ns, l);
       d[i] = Math.round(r * 255); d[i + 1] = Math.round(g * 255); d[i + 2] = Math.round(b * 255);
