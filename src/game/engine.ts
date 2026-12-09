@@ -1,4 +1,4 @@
-/* APEX Track Day — moteur Three.js
+/* APEX OVERDRIVE — moteur Three.js
  * Monde reconstruisable par niveau (tracé + thème), 4 carrosseries,
  * radars, IA scalable, caméra chasse, marques de pneus, poussière. */
 
@@ -1368,7 +1368,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
     /* publicités */
     const bbTexts: [string, string, string][] = [
-      ["APEX", "TRACK DAY", "#e10600"],
+      ["APEX", "OVERDRIVE", "#e10600"],
       ["PLEIN GAZ", "CLUB CIRCUIT", "#ffb020"],
       ["N°78", "VIRAGE APRÈS VIRAGE", "#f2f0e6"],
     ];
@@ -2327,7 +2327,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     c.font = "italic 900 72px 'Barlow Condensed', 'Arial Narrow', sans-serif";
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillText("APEX TRACK DAY", 512, 56);
+    c.fillText("APEX OVERDRIVE", 512, 56);
     c.fillStyle = "#ffb020";
     c.font = "500 28px 'DM Mono', monospace";
     c.fillText(`LIGNE DE DÉPART — ${track.name} · ${track.style}`, 512, 104);

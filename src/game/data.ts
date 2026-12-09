@@ -1,4 +1,4 @@
-/* APEX Track Day — catalogue voitures, circuits, niveaux & sauvegarde */
+/* APEX OVERDRIVE — catalogue voitures, circuits, niveaux & sauvegarde */
 
 export type BodyStyle = "coupe65" | "gt" | "proto" | "openwheel" | "drift80" | "jdm" | "classic" | "hyper" | "wedge";
 

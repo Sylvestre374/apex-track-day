@@ -1,7 +1,7 @@
 {
   "name": "apex-track-day",
   "private": true,
-  "version": "1.16.0",
+  "version": "1.16.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -40,5 +40,5 @@
     "vite": "7.3.7",
     "vite-plugin-singlefile": "2.3.0"
   },
-  "description": "APEX Track Day — jeu de course 3D (PWA, Windows, Android)"
+  "description": "APEX OVERDRIVE — jeu de course 3D (PWA, Windows, Android)"
 }

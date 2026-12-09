@@ -1,4 +1,4 @@
-# APEX — Track Day
+# APEX OVERDRIVE
 
 Jeu de course 3D (Three.js + React + Vite) : 100 niveaux en 10 séries, 13 voitures.
 Fonctionne en site web, en **application installable (PWA)**, en **application Windows (.exe)** et en **application Android (.apk)**. Tout est embarqué (polices comprises) : aucun accès réseau n'est nécessaire pour jouer.
@@ -43,7 +43,7 @@ Résultat dans `desktop\release\` : un installateur (`APEX-Track-Day-…-x64.exe
 Pour tester sans installer : `npm run build` puis `cd desktop && npm install && npm start`.
 
 ### 3. Application Android (.apk)
-**Sans rien installer** : poussez le projet sur GitHub. L'onglet *Actions* (workflow *Build APEX Track Day*) compile l'installateur Windows **et** l'APK, téléchargeables dans *Artifacts* (ou dans *Releases* si vous poussez un tag `v1.1.0`).
+**Sans rien installer** : poussez le projet sur GitHub. L'onglet *Actions* (workflow *Build APEX OVERDRIVE*) compile l'installateur Windows **et** l'APK, téléchargeables dans *Artifacts* (ou dans *Releases* si vous poussez un tag `v1.1.0`).
 
 **En local** (Android Studio ou JDK 21 + SDK Android) :
 ```bash
@@ -90,6 +90,11 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **HUD mobile épuré** : cartes translucides et compactes, vitesse centrée, radar réduit, boutons plus petits et transparents pour garder l'écran dégagé.
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
+
+## v1.16.1 — le jeu s'appelle APEX OVERDRIVE
+
+- Renommage partout : titre de l'onglet, description, manifest PWA (nom installé sur le téléphone), écrans d'intro et de chargement, panneaux publicitaires et portique de la ligne de départ dans le monde 3D, application Android (Capacitor) et installateur Windows (Electron). Le logo « A » reste inchangé.
+- Cache hors ligne passé à `apex-v1.6.1` pour que les PWA déjà installées reprennent le nouveau nom.
 
 ## v1.16.0 — survol caméra au départ, feux vivants, peinture en 💎, économie resserrée
 

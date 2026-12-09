@@ -537,7 +537,7 @@ export default function App() {
             <i className="i2-slash" />
             <div className="i2-logo">
               <div className="i2-word">{"APEX".split("").map((ch, k) => <b key={k} style={{ animationDelay: `${0.35 + k * 0.12}s` }}>{ch}</b>)}</div>
-              <span className="i2-sub">TRACK DAY</span>
+              <span className="i2-sub">OVERDRIVE</span>
               <i className="i2-line" />
             </div>
             <div className="i2-stats">{t("introTag")}</div>
@@ -552,7 +552,7 @@ export default function App() {
             <i className="cine-bar bottom" aria-hidden="true" />
             <i className="cine-streaks" aria-hidden="true" />
             <PassingCars loop />
-            <div className="cine-logo" aria-hidden="true"><LogoMark className="cine-mark" /><b>APEX</b><span>TRACK DAY</span></div>
+            <div className="cine-logo" aria-hidden="true"><LogoMark className="cine-mark" /><b>APEX</b><span>OVERDRIVE</span></div>
             <div className="loader-card">
               <LogoMark className="loader-mark" />
               <div className="eyebrow"><span className="eyebrow-line" /> PRÉPARATION DE LA SESSION</div>
