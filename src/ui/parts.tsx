@@ -18,6 +18,46 @@ export function Star({ on }: { on: boolean }) {
   );
 }
 
+/** Logo APEX : « A » de course penché, barre = route avec bandes centrales (source : public/icons/logo.svg) */
+export function LogoMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 512 512" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="apx-bg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#1d2836" />
+          <stop offset="1" stopColor="#090d14" />
+        </linearGradient>
+        <linearGradient id="apx-fa" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ff8a1f" />
+          <stop offset="0.55" stopColor="#ff3b2f" />
+          <stop offset="1" stopColor="#d40812" />
+        </linearGradient>
+      </defs>
+      <rect width="512" height="512" rx="112" fill="url(#apx-bg)" />
+      <g opacity="0.05" fill="#ffffff" transform="rotate(-24 256 256)">
+        <rect x="-80" y="52" width="672" height="14" />
+        <rect x="-80" y="106" width="672" height="14" />
+        <rect x="-80" y="160" width="672" height="14" />
+      </g>
+      <g transform="translate(256 268) skewX(-8) translate(-256 -268)">
+        <path d="M256 96 L420 440 L326 440 L256 278 L186 440 L92 440 Z" fill="url(#apx-fa)" />
+        <rect x="132" y="330" width="248" height="34" rx="8" fill="#0b0f16" stroke="#ffffff" strokeOpacity="0.16" strokeWidth="2" />
+        <g fill="#f2f0e6">
+          <rect x="150" y="342" width="34" height="10" rx="3" />
+          <rect x="200" y="342" width="34" height="10" rx="3" />
+          <rect x="250" y="342" width="34" height="10" rx="3" />
+          <rect x="300" y="342" width="34" height="10" rx="3" />
+        </g>
+      </g>
+      <g fill="#ffffff">
+        <path d="M64 150 L128 132 L136 156 L72 174 Z" opacity="0.85" />
+        <path d="M64 196 L112 182 L120 206 L72 220 Z" opacity="0.5" />
+        <path d="M64 242 L96 233 L104 257 L72 266 Z" opacity="0.28" />
+      </g>
+    </svg>
+  );
+}
+
 /** Coach du tutoriel : pilote-mentor avec casque ouvert, casque-micro et combinaison d'écurie */
 export function Coach() {
   return (

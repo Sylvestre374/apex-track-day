@@ -91,6 +91,12 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.15.1 — vrai logo de course, écran de charge redessiné
+
+- **Nouveau logo** : un « A » de course penché (dégradé rouge/orange) dont la barre transversale est une route avec bandes centrales, sur fond carbone — l'icône d'application, les favicons et l'icône maskable Android/iOS sont régénérés depuis `public/icons/logo.svg`.
+- **Écran de charge refait** : le badge-logo entre en scène avec le mot APEX, fond carbone à rayures diagonales animées, carte de progression translucide avec liseré orange, barre de progression incandescente et bande damier rouge en bas — sur l'écran d'intro et l'écran de chargement de course.
+- Cache hors ligne passé à `apex-v1.5.1` (les nouvelles icônes sont retéléchargées).
+
 ## v1.15.0 — voitures redressées, feux d'origine, nitro épuré, interface retravaillée
 
 - **Orientation des voitures corrigée** : les modèles supercar étaient conduits à l'envers (la caméra voyait l'arrière). Le retournement superflu a été retiré — le nez regarde désormais la direction de la course.

@@ -1,5 +1,5 @@
 {
- "version": "apex-v1.5.0",
+ "version": "apex-v1.5.1",
  "assets": [
   {
    "url": "./index.html",
@@ -43,55 +43,59 @@
   },
   {
    "url": "./icons/apple-touch-icon.png",
-   "size": 4144
+   "size": 17461
   },
   {
    "url": "./icons/favicon-32.png",
-   "size": 757
+   "size": 1910
   },
   {
    "url": "./icons/favicon.png",
-   "size": 757
+   "size": 1910
   },
   {
    "url": "./icons/icon-144.png",
-   "size": 3087
+   "size": 13024
   },
   {
    "url": "./icons/icon-192.png",
-   "size": 4175
+   "size": 18480
   },
   {
    "url": "./icons/icon-256.png",
-   "size": 5835
+   "size": 26487
   },
   {
    "url": "./icons/icon-384.png",
-   "size": 9876
+   "size": 43420
   },
   {
    "url": "./icons/icon-48.png",
-   "size": 1097
+   "size": 3276
   },
   {
    "url": "./icons/icon-512.png",
-   "size": 14749
+   "size": 59047
   },
   {
    "url": "./icons/icon-72.png",
-   "size": 1596
+   "size": 5330
   },
   {
    "url": "./icons/icon-96.png",
-   "size": 2008
+   "size": 7858
+  },
+  {
+   "url": "./icons/logo.svg",
+   "size": 1736
   },
   {
    "url": "./icons/maskable-192.png",
-   "size": 4074
+   "size": 13933
   },
   {
    "url": "./icons/maskable-512.png",
-   "size": 14790
+   "size": 47402
   },
   {
    "url": "./manifest.webmanifest",

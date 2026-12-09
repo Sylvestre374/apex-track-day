@@ -9,7 +9,7 @@ import {
 } from "./game/data";
 import { tr } from "./i18n";
 import { Gyro } from "./gyro";
-import { Coach, DailyWindow, Hand, PassingCars, RoadGlyph, SettingsWindow, Star, TurnSign, fmt } from "./ui/parts";
+import { Coach, DailyWindow, Hand, LogoMark, PassingCars, RoadGlyph, SettingsWindow, Star, TurnSign, fmt } from "./ui/parts";
 import "./ui/screens.css";
 
 interface InstallPromptEvent extends Event {
@@ -547,8 +547,9 @@ export default function App() {
             <i className="cine-bar bottom" aria-hidden="true" />
             <i className="cine-streaks" aria-hidden="true" />
             <PassingCars loop />
-            <div className="cine-logo" aria-hidden="true"><b>APEX</b><span>TRACK DAY</span></div>
+            <div className="cine-logo" aria-hidden="true"><LogoMark className="cine-mark" /><b>APEX</b><span>TRACK DAY</span></div>
             <div className="loader-card">
+              <LogoMark className="loader-mark" />
               <div className="eyebrow"><span className="eyebrow-line" /> PRÉPARATION DE LA SESSION</div>
               <h3>{load?.label ?? "CLUB CIRCUIT"}</h3>
               <div className="loader-track">
