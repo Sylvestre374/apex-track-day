@@ -80,6 +80,8 @@ export interface GameAPI {
   startRace(): void;
   openGuide(): void;
   closeGuide(): void;
+  startIntro(): void;
+  endIntro(): void;
   pause(): void;
   resume(): void;
   restart(): void;
@@ -3657,7 +3659,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   /*  ÉTATS                                                               */
   /* ------------------------------------------------------------------ */
 
-  type Mode = "attract" | "guide" | "showroom" | "countdown" | "race" | "finished";
+  type Mode = "attract" | "intro" | "guide" | "showroom" | "countdown" | "race" | "finished";
   let mode: Mode = "attract";
   let paused = false;
   let raceT = 0;
@@ -3774,8 +3776,26 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   requestAnimationFrame(() => resize());
   window.setTimeout(() => resize(), 120);
 
+  let introT = 0;
   function updateCamera(dt: number, t: number): void {
     if (!T || !player) return;
+    if (mode === "intro") {
+      introT += dt;
+      if (introT >= 10) mode = "attract";
+      const u = clamp(introT / 9.6, 0, 1);
+      const e = u * u * (3 - 2 * u);
+      const c = player.pos;
+      const phi = player.heading + 2.4 + e * 3.2;
+      const r = 10.5 - 3.9 * e + Math.sin(e * Math.PI) * 0.9;
+      const h = 1.15 + 2.1 * e + Math.sin(e * Math.PI) * 0.35;
+      const desired = new THREE.Vector3(c.x + Math.cos(phi) * r, h, c.z + Math.sin(phi) * r);
+      camPos.lerp(desired, 1 - Math.exp(-7 * dt));
+      camera.position.copy(camPos);
+      camera.lookAt(c.x, 0.72 + e * 0.28, c.z);
+      camera.fov = lerp(camera.fov, 42, dt * 2);
+      camera.updateProjectionMatrix();
+      return;
+    }
     if (mode === "attract") {
       const a = t * 0.04;
       const target = trackCenter;
@@ -3851,7 +3871,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
     /* ambiance de tunnel : lumière du jour et brouillard s'éteignent progressivement */
     if (T && player) {
-      const k = !player.route && T.inTunnel[player.idx] && mode !== "showroom" && mode !== "attract" ? 1 : 0;
+      const k = !player.route && T.inTunnel[player.idx] && mode !== "showroom" && mode !== "attract" && mode !== "intro" ? 1 : 0;
       tunnelK += (k - tunnelK) * Math.min(1, dt * 3.5);
       sun.intensity = baseSun * (1 - 0.94 * tunnelK);
       hemi.intensity = baseHemi * (1 - tunnelK) + 1.05 * tunnelK;
@@ -4156,6 +4176,15 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       mode = "attract";
       cb.onSession("PRÊT À ROULER");
     },
+    startIntro(): void {
+      if (!T || !player) return;
+      introT = 0;
+      mode = "intro";
+      player.group.visible = true;
+      player.group.position.copy(player.pos);
+      player.group.rotation.y = player.heading;
+    },
+    endIntro(): void { if (mode === "intro") { mode = "attract"; } },
     pause(): void { if (!paused) togglePause(); },
     resume(): void { if (paused) togglePause(); },
     restart(): void { audio.resume(); this.startRace(); },

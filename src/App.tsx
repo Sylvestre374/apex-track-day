@@ -21,12 +21,6 @@ type Phase = "loading" | "home" | "career" | "detail" | "raceload" | "countdown"
 type Tut = null | "hello" | "choose" | "career" | "tile" | "race" | "curve" | "drift" | "nitro" | "finish" | "other";
 
 const INTRO_MS = 10500;
-/* parade de l'ouverture : [couleur, délai s, hauteur, durée s] — décalée après l'acte du logo (3,8 s → 10,5 s) */
-const INTRO_PARADE: [string, number, string, number][] = [
-  ["#f4f1e8", 3.8, "30%", 1.15], ["#2f8cff", 4.5, "18%", 1.0], ["#f5b301", 5.3, "26%", 1.25],
-  ["#2fae76", 6.1, "15%", 0.95], ["#ff7a2f", 6.9, "31%", 1.2], ["#e04a8a", 7.7, "20%", 1.05],
-  ["#38d0c0", 8.5, "28%", 1.3], ["#d84bd8", 9.3, "17%", 1.0],
-];
 const DOT_COLORS = ["#f0ede2", "#ffb020", "#2fae76", "#4a9fe8", "#ff7a2f", "#e04a8a", "#38d0c0", "#ff2b33"];
 const TIPS = [
   "Freinez en ligne droite, jamais en plein virage.",
@@ -59,11 +53,10 @@ export default function App() {
   const phaseRef = useRef<Phase>("loading");
   const prePauseRef = useRef<Phase>("race");
   const [ready, setReady] = useState(false);
-  const [intro, setIntro] = useState(true);
-  const [introGo, setIntroGo] = useState(false); // l'animation ne démarre qu'une fois la scène 3D prête et peinte
-  useEffect(() => { if (!ready || introGo) return; const r = requestAnimationFrame(() => requestAnimationFrame(() => setIntroGo(true))); return () => cancelAnimationFrame(r); }, [ready, introGo]);
-  useEffect(() => { if (!introGo) return; const id = window.setTimeout(() => setIntro(false), 12000); return () => window.clearTimeout(id); }, [introGo]);
-  useEffect(() => { const id = window.setTimeout(() => setIntro(false), 20000); return () => window.clearTimeout(id); }, []);
+  const [intro, setIntro] = useState(false); // cinématique 3D jouée sur l'accueil, une fois le chargement terminé
+  const [introGo, setIntroGo] = useState(false);
+  useEffect(() => { if (!intro || introGo) return; const r = requestAnimationFrame(() => requestAnimationFrame(() => setIntroGo(true))); return () => cancelAnimationFrame(r); }, [intro, introGo]);
+  useEffect(() => { if (!introGo) return; const id = window.setTimeout(() => setIntro(false), 10800); return () => window.clearTimeout(id); }, [introGo]);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [goFlash, setGoFlash] = useState(0);
   const [results, setResults] = useState<ResultsData | null>(null);
@@ -196,6 +189,8 @@ export default function App() {
           firstReadyRef.current = false;
           runLoader(pendingLabelRef.current, () => {
             setPhase("home");
+            setIntro(true);
+            game().startIntro();
             if (!saveRef.current.tutorialDone) setTut("hello");
           }, true);
         }
@@ -531,24 +526,14 @@ export default function App() {
         <div className="speed-vignette" ref={vignetteRef} aria-hidden="true" />
         <div className="speedlines" ref={linesRef} aria-hidden="true" />
 
-        {intro && (
-          <div className={`intro2${introGo ? " go" : ""}`} onPointerDown={() => setIntro(false)} aria-hidden="true">
+        {intro && phase === "home" && (
+          <div className={`intro2${introGo ? " go" : ""}`} onPointerDown={() => { setIntro(false); game().endIntro(); }} aria-hidden="true">
             <i className="i2-beam b1" /><i className="i2-beam b2" /><i className="i2-beam b3" />
             <i className="i2-slash" />
             <div className="i2-logo">
               <div className="i2-word">{"APEX".split("").map((ch, k) => <b key={k} style={{ animationDelay: `${0.35 + k * 0.12}s` }}>{ch}</b>)}</div>
               <span className="i2-sub">TRACK DAY</span>
               <i className="i2-line" />
-            </div>
-            <svg className="i2-car" viewBox="0 0 220 56"><path d="M4 40 L24 28 L60 24 L88 8 L150 8 L186 26 L214 32 L214 42 L4 42 Z" fill="#e10600" /><path d="M92 11 L146 11 L170 26 L84 26 Z" fill="#0b0f16" /><circle cx="56" cy="43" r="11" fill="#0b0f16" /><circle cx="56" cy="43" r="4.5" fill="#aab2bd" /><circle cx="168" cy="43" r="11" fill="#0b0f16" /><circle cx="168" cy="43" r="4.5" fill="#aab2bd" /></svg>
-            <PassingCars />
-            <div className="i2-parade">
-              {INTRO_PARADE.map(([c, d, b, du]) => (
-                <svg key={c} className="i2-car x" viewBox="0 0 220 56" style={{ bottom: b, animationDelay: `${d}s`, animationDuration: `${du}s`, filter: `drop-shadow(0 0 12px ${c})` }}>
-                  <path d="M4 40 L24 28 L60 24 L88 8 L150 8 L186 26 L214 32 L214 42 L4 42 Z" fill={c} /><path d="M92 11 L146 11 L170 26 L84 26 Z" fill="#0b0f16" />
-                  <circle cx="56" cy="43" r="11" fill="#0b0f16" /><circle cx="56" cy="43" r="4.5" fill="#aab2bd" /><circle cx="168" cy="43" r="11" fill="#0b0f16" /><circle cx="168" cy="43" r="4.5" fill="#aab2bd" />
-                </svg>
-              ))}
             </div>
             <div className="i2-stats">{t("introTag")}</div>
             <span className="i2-skip">{t("tapSkip")}</span>
@@ -1002,7 +987,7 @@ export default function App() {
         {settingsOpen && (
           <SettingsWindow
             save={save} isTouch={isTouch} gyro={gyro} gyroTick={gyroTick}
-            onSettings={patchSettings} onMode={setMode} onRedeem={redeem} onAskSensor={askSensor} onErase={eraseAll} onReplayIntro={() => { setSettingsOpen(false); setIntro(true); setIntroGo(true); }}
+            onSettings={patchSettings} onMode={setMode} onRedeem={redeem} onAskSensor={askSensor} onErase={eraseAll} onReplayIntro={() => { setSettingsOpen(false); setIntroGo(false); setIntro(true); game().startIntro(); }}
             onClose={() => setSettingsOpen(false)}
           />
         )}

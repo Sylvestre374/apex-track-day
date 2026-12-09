@@ -91,6 +91,12 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.14.0 — vraie cinématique d'ouverture en 3D
+
+- **L'ouverture montre maintenant le jeu lui-même** : à l'arrivée sur l'accueil, la caméra 3D effectue un travelling orbitale de ~10 s autour de ta voiture (le vrai modèle 3D, posé sur la grille de départ, phares allumés la nuit) — angle bas à l'avant, rapprochement sur le flanc, puis élévation derrière la voiture, avant de rejoindre en douceur la caméra d'ambiance du circuit.
+- L'écran-titre (logo APEX, cartouche « 13 voitures · 10 séries · 100 niveaux ») est désormais **translucide au-dessus de la scène 3D** — les voitures SVG 2D ont disparu au profit des vrais modèles.
+- Un toucher passe la cinématique ; « Réglages → Revoir l'intro » la rejoue. Le moteur gère un mode `intro` dédié (caméra + fin automatique), indépendant de l'UI.
+
 ## v1.13.0 — pause automatique en arrière-plan, radar corrigé, décor enrichi, nouvelles musiques
 
 - **Sortie de l'application = pause immédiate** : quand l'app passe en arrière-plan (changement d'onglet, autre appli, écran éteint), la course se met automatiquement en pause et l'audio est suspendu. Au retour, l'écran pause permet de reprendre exactement où on en était.
