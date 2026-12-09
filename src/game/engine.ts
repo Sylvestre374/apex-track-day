@@ -616,8 +616,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   let isNight = false;
   const padList: { x: number; z: number; big: boolean; group: THREE.Group; cool: number; t: number; can: THREE.Group }[] = [];
   const headMats: THREE.MeshStandardMaterial[] = [];
+  const glbMats: THREE.MeshStandardMaterial[] = [];
   function updateHeadlights(): void {
     headMats.forEach((m) => { m.emissiveIntensity = isNight ? 2.6 : 0.08; });
+    glbMats.forEach((m) => { m.emissiveIntensity = isNight ? 0.3 : 0; });
     carBeams.forEach((b) => { b.visible = isNight; });
   }
   const carBeams: THREE.SpotLight[] = [];
@@ -2131,8 +2133,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         const ring = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.07, 6, 28), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.9 }));
         ring.rotation.x = Math.PI / 2;
         ring.position.y = 0.08;
-        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.2, 5, 10, 1, true), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.14, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-        beam.position.y = 2.5;
         const glow = new THREE.MeshStandardMaterial({ color: 0x262b33, roughness: 0.35, metalness: 0.55, emissive: hex, emissiveIntensity: 0.5 });
         const bright = new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 1.5, roughness: 0.3 });
         const can = new THREE.Group();
@@ -2173,7 +2173,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         }
         if (big) can.scale.setScalar(1.25);
         can.position.y = 1.5; // flotte au-dessus du pad, bien visible
-        grp.add(disc, ring, beam, can);
+        grp.add(disc, ring, can);
         grp.userData.can = can;
         return grp;
       };
@@ -2368,8 +2368,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const size = new THREE.Vector3();
     box.getSize(size);
     const s = 5.0 / Math.max(0.01, size.z); // longueur cible ~ 5 m comme les autres voitures
-    src.scale.setScalar(s);
-    src.rotation.y = Math.PI; // les GLB regardent vers -Z (convention glTF) : le nez vers +Z
+    src.scale.setScalar(s); // les GLB ont déjà le nez vers +Z : aligné avec l'axe de la piste
     const box2 = new THREE.Box3().setFromObject(src);
     const c = new THREE.Vector3();
     box2.getCenter(c);
@@ -2409,8 +2408,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     });
   }
 
-  /* voiture à partir d'un modèle GLB : gabarit cloné, peinture optionnelle, feux/numéros/flammes ajoutés */
-  function buildGlbCarMesh(def: { model?: string; painted?: boolean; paint: number; number: string }, isPlayer: boolean, tpl: THREE.Group) {
+  /* voiture à partir d'un modèle GLB : gabarit cloné, peinture optionnelle, phares spot + flammes ajoutés */
+  function buildGlbCarMesh(def: { model?: string; painted?: boolean; paint: number }, isPlayer: boolean, tpl: THREE.Group) {
     const group = new THREE.Group();
     const body = new THREE.Group();
     group.add(body);
@@ -2423,6 +2422,11 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       mat.metalness = Math.min(0.3, mat.metalness ?? 0); // pas d'envmap : évite les reflets noirs
       mat.roughness = Math.max(0.35, mat.roughness ?? 0.6);
       if (def.painted) mat.color.setHex(def.paint); // multiplie la texture : le modèle reste reconnaissable
+      // les feux sont déjà cuits dans la texture du modèle : on les fait briller de nuit via l'emissive
+      mat.emissiveMap = mat.map;
+      mat.emissive.setHex(0xffffff);
+      mat.emissiveIntensity = isNight ? 0.3 : 0;
+      glbMats.push(mat);
       m.material = mat;
       m.castShadow = true;
     });
@@ -2433,14 +2437,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const h = bb.max.y - bb.min.y;
     const zF = bb.max.z, zR = bb.min.z;
 
-    const lightMat = new THREE.MeshStandardMaterial({ color: 0xfff2cc, emissive: 0xffe9b0, emissiveIntensity: isNight ? 2.6 : 0.08 });
-    headMats.push(lightMat);
-    const hlGeo = new THREE.BoxGeometry(w * 0.16, 0.07, 0.06);
-    for (const sx of [1, -1]) {
-      const hl = new THREE.Mesh(hlGeo, lightMat);
-      hl.position.set(sx * w * 0.28, bb.min.y + h * 0.42, zF - 0.03);
-      body.add(hl);
-    }
     if (isPlayer) {
       for (const sx of [1, -1]) {
         const sl = new THREE.SpotLight(0xfff0cc, 90, 70, 0.55, 0.7, 1.6);
@@ -2450,23 +2446,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         body.add(sl, sl.target);
         carBeams.push(sl);
       }
-    }
-
-    const brakeMat = new THREE.MeshStandardMaterial({ color: 0x3a0a0a, emissive: 0xff2222, emissiveIntensity: 0.7 });
-    const tlGeo = new THREE.BoxGeometry(w * 0.2, 0.12, 0.06);
-    for (const sx of [1, -1]) {
-      const tl = new THREE.Mesh(tlGeo, brakeMat);
-      tl.position.set(sx * w * 0.26, bb.min.y + h * 0.5, zR + 0.03);
-      body.add(tl);
-    }
-
-    const rt = canvasTex(roundelCanvas(def.number, "#f2f0e6", "#14161a"));
-    const rm = new THREE.MeshBasicMaterial({ map: rt, transparent: true });
-    for (const sx of [1, -1]) {
-      const rd = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), rm);
-      rd.position.set(sx * (w / 2 + 0.02), bb.min.y + h * 0.48, 0);
-      rd.rotation.y = sx * Math.PI / 2;
-      body.add(rd);
     }
 
     const flames: THREE.Mesh[] = [];
@@ -2480,7 +2459,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       flames.push(fl);
     }
 
-    return { group, body, wheelsSpin: [] as THREE.Mesh[], wheelsSteer: [] as THREE.Group[], brakeMats: [brakeMat], flames };
+    return { group, body, wheelsSpin: [] as THREE.Mesh[], wheelsSteer: [] as THREE.Group[], brakeMats: [], flames };
   }
 
   function buildCarMesh(def: { style: string; model?: string; painted?: boolean; paint: number; stripe: number | null; number: string; css: string }, isPlayer: boolean) {

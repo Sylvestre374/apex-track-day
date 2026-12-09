@@ -619,7 +619,7 @@ export default function App() {
             <button className="arrow r" aria-label="→" onClick={() => nav(1)}>›</button>
 
             <aside className="car-card">
-              <h2>{viewCar.name}<em>N°{viewCar.number}</em></h2>
+              <h2>{viewCar.name}</h2>
               <div className="bars">
                 <span><label>{t("speed")}</label><i><b style={{ width: `${clamp01((viewUp.topSpeed - 70) / 24) * 100}%` }} /></i></span>
                 <span><label>{t("accel")}</label><i><b style={{ width: `${clamp01((viewUp.accel - 1) / 0.36) * 100}%` }} /></i></span>

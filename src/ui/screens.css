@@ -463,3 +463,45 @@ h1, h2, h3 { text-wrap: balance; }
   .h2-nitro { width: min(210px, 30vw); }
   .h2-top { top: 50px; }
 }
+
+/* ===== APEX v1.5 — refresh interface : carbone, liserés de course, boutons penchés ===== */
+:root { --accent: #ff3b2f; --accent2: #ff9a1f; --glass: rgba(13, 18, 27, 0.86); }
+
+.cta { background: linear-gradient(105deg, var(--accent) 0%, #ff5a1f 55%, var(--accent2) 100%); box-shadow: 0 4px 0 #7d0606, 0 10px 26px rgba(255, 74, 31, 0.45); clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+.cta-s { background: linear-gradient(105deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06)); clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+.cta-s.on { background: linear-gradient(105deg, var(--accent2), #ffc21a); }
+.cta-s.buy { background: linear-gradient(105deg, #2fae76, #27c98a); }
+.cta:not(:disabled):active, .cta-s:not(:disabled):active { transform: translateY(2px); }
+
+.chip-cur { background: var(--glass); border-color: rgba(255, 122, 47, 0.35); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04), 0 4px 14px rgba(0, 0, 0, 0.35); }
+.round { background: var(--glass); border-color: rgba(255, 122, 47, 0.3); }
+.round:active { border-color: var(--accent2); }
+.round.gift { border-color: rgba(255, 194, 26, 0.4); }
+
+.class-tabs button { clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); background: var(--glass); transition: background 0.15s, color 0.15s; }
+.class-tabs button.on { background: linear-gradient(180deg, var(--accent), #c40d12); box-shadow: 0 0 16px rgba(255, 59, 47, 0.45); }
+
+.arrow { background: rgba(13, 18, 27, 0.62); border: 1px solid rgba(255, 122, 47, 0.25); }
+.arrow:active { background: linear-gradient(180deg, var(--accent), #c40d12); }
+
+.car-card { background: var(--glass); border: 1px solid rgba(255, 122, 47, 0.28); border-left: 0; border-radius: 10px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); }
+.car-card::before { content: ""; display: block; height: 4px; margin: 0 0 10px; border-radius: 2px; background: repeating-linear-gradient(-45deg, var(--accent) 0 12px, #14161a 12px 24px); }
+.car-card h2 { background: linear-gradient(90deg, #fff, #ffb08a); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.bars b { background: linear-gradient(90deg, var(--accent2), var(--accent)); box-shadow: 0 0 8px rgba(255, 74, 31, 0.55); }
+.score-line b { color: var(--accent2); }
+
+.win-head { background: linear-gradient(90deg, #151b26, #232c3d); border-bottom: 2px solid var(--accent); }
+.series-tabs { background: #151b26; }
+.series-tabs button { background: #263043; }
+.series-tabs button.on { background: linear-gradient(180deg, var(--accent), #c40d12); }
+.tile.sel { outline: 2px solid var(--accent2); }
+.mode-pill { background: linear-gradient(105deg, var(--accent), var(--accent2)); }
+.pvp { background: var(--glass); border-color: rgba(255, 122, 47, 0.3); }
+
+/* coach animé : clignement des yeux et micro qui bouge */
+.coach { filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45)); }
+.coach-eyes { animation: coach-blink 4.2s infinite; transform-origin: 48px 40px; }
+@keyframes coach-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.12); } }
+.coach-mic { animation: coach-mic 3.4s ease-in-out infinite; transform-origin: 31px 47px; }
+@keyframes coach-mic { 50% { transform: rotate(2.5deg); } }
+@media (prefers-reduced-motion: reduce) { .coach-eyes, .coach-mic { animation: none; } }

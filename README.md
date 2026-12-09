@@ -91,6 +91,18 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.15.0 — voitures redressées, feux d'origine, nitro épuré, interface retravaillée
+
+- **Orientation des voitures corrigée** : les modèles supercar étaient conduits à l'envers (la caméra voyait l'arrière). Le retournement superflu a été retiré — le nez regarde désormais la direction de la course.
+- **Les rectangles ajoutés sur les carrosseries ont disparu** : plus de phares/feux stop plaqués ni de numéros ronds — les feux présents dans les modèles 3D themselves servent maintenant de feux : la nuit, la texture s'illumine (emissive) et les phares du joueur éclairent réellement la route.
+- **Nitro épuré** : le cône de lumière translucide au-dessus des bidons a été supprimé — seuls le disque, l'anneau et le bidon flottant restent sur la piste.
+- **Circuits plus variés** : 3 nouveaux archétypes de tracé (en S, losange pincé, épingles à cheveux) élargissent la génération — 14 formes qui tournent au fil des 100 niveaux.
+- **Interface retravaillée** : thème « carbone » — panneaux sombres translucides, liserés rouge/orange, boutons et onglets de classes biseautés façon course, barres de stats incandescentes, bande à damier sur la fiche voiture.
+- **Coach du tutoriel redessiné** : vrai avatar de pilote-mentor (casque intégral relevé, visière ouverte, casque-micro avec perche animée, combinaison d'écurie, clignement des yeux).
+- **SAKURA RX (jaune) offerte** à tous les pilotes : présente dans le garage dès le début, y compris sur les sauvegardes existantes.
+- **Musique : 8 pistes** (4 nouvelles CC0 d'OpenGameArt : Hyperflight Racing, Synthwave, Hyper Ultra-Racing, tEcHNo gEeK) et cache hors ligne passé à `apex-v1.5.0`.
+- Numéros retirés de la fiche voiture ; `N°` n'apparaît plus dans l'interface.
+
 ## v1.14.0 — vraie cinématique d'ouverture en 3D
 
 - **L'ouverture montre maintenant le jeu lui-même** : à l'arrivée sur l'accueil, la caméra 3D effectue un travelling orbitale de ~10 s autour de ta voiture (le vrai modèle 3D, posé sur la grille de départ, phares allumés la nuit) — angle bas à l'avant, rapprochement sur le flanc, puis élévation derrière la voiture, avant de rejoindre en douceur la caméra d'ambiance du circuit.
