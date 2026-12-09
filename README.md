@@ -91,6 +91,17 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.16.0 — survol caméra au départ, feux vivants, peinture en 💎, économie resserrée
+
+- **Survol de la piste au départ de chaque course (~10 s)** : la caméra part d'un grand plan large en orbite, passe en rasant au-dessus de la grille des adversaires, puis se pose derrière votre voiture — le décompte 3-2-1 démarre pendant le passage bas, et la course s'élance à la pose. Bouton **PASSER ▸** en bas à droite pour démarrer tout de suite.
+- **Feux vivants intégrés aux modèles 3D** : halos de phares la nuit, **feux stop rouges au freinage** et **clignotants** du côté du virage sur toutes les voitures (GLB et carrosseries procédurales), en plus des feux émissifs jour/nuit déjà présents dans les modèles.
+- **Peinture sélective** : repeindre une voiture ne teinte plus les vitres ni les pneus — la texture d'origine est recoloriée pixel par pixel et seules les zones claires (carrosserie) changent de teinte ; vitres teintées restent noires, vitres claires restent claires.
+- **Diamants 💎 (nouvelle monnaie rare)** : on en gagne 2 au départ, +1 en battant un boss, +1 au premier 3★ d'un circuit. Chaque peinture coûte **1 💎**, achetée une seule fois puis réutilisable à volonté sur toutes vos voitures.
+- **Économie resserrée** : gains de course divisés d'environ moitié (1er : 160 ₵ + niveau × 7 au lieu de 300 ₵ + niveau × 14, boss ×2 au lieu de ×3), étoiles à 20 ₵ au lieu de 40, cadeaux quotidiens réduits — les voitures se méritent à nouveau.
+- **IA plus maligne** : aspiration dans le sillage, dépassement par l'intérieur des virages serrés, freinage tardif calculé et nitro d'attaque quand elle est en chasse.
+- **Qualité d'image** : pixel ratio jusqu'à 2,6 sur écrans denses et ombres en 3072 px en réglage « haute ».
+- Cache hors ligne passé à `apex-v1.6.0`.
+
 ## v1.15.1 — vrai logo de course, écran de charge redessiné
 
 - **Nouveau logo** : un « A » de course penché (dégradé rouge/orange) dont la barre transversale est une route avec bandes centrales, sur fond carbone — l'icône d'application, les favicons et l'icône maskable Android/iOS sont régénérés depuis `public/icons/logo.svg`.

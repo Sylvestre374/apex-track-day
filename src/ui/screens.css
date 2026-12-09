@@ -522,3 +522,9 @@ h1, h2, h3 { text-wrap: balance; }
 .raceload::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: repeating-linear-gradient(-45deg, var(--accent) 0 14px, #0a0e14 14px 28px); opacity: 0.85; }
 .raceload .rl-bar { background: #10161f; border: 1px solid rgba(255, 122, 47, 0.2); }
 .raceload .rl-bar i { background: linear-gradient(90deg, var(--accent), var(--accent2)); box-shadow: 0 0 14px rgba(255, 74, 31, 0.5); }
+
+/* ---------- survol caméra avant le départ ---------- */
+.flyover-skip { position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 40; padding: 12px 22px; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(10, 14, 20, 0.72); color: #fff; font-family: inherit; font-size: 15px; font-weight: 700; letter-spacing: 0.14em; cursor: pointer; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); backdrop-filter: blur(6px); transition: border-color 0.15s, background 0.15s; }
+.flyover-skip:hover { border-color: var(--accent); background: rgba(255, 74, 31, 0.18); }
+.flyover-skip:active { transform: scale(0.97); }
+.sw:disabled { opacity: 0.35; cursor: not-allowed; filter: saturate(0.4); }
