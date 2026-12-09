@@ -1024,6 +1024,34 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     startMark.position.copy(samples[startIdx]).setY(0.03);
     g.add(startMark);
 
+    /* grille de départ peinte sur le bitume : 8 cases en quinconce derrière la ligne */
+    {
+      const gridCv = makeCanvas(512, 512, (c) => {
+        c.clearRect(0, 0, 512, 512);
+        c.strokeStyle = "rgba(242, 240, 230, 0.9)";
+        c.lineWidth = 9;
+        for (let row = 0; row < 4; row++) {
+          for (let col = 0; col < 2; col++) {
+            const x = col * 262 + 30 + (row % 2 ? 92 : 0);
+            const y = 34 + row * 122;
+            c.strokeRect(x, y, 148, 88);
+            c.fillStyle = "rgba(242, 240, 230, 0.35)";
+            c.fillRect(x + 10, y + 66, 128, 10);
+          }
+        }
+      });
+      const grid = new THREE.Mesh(
+        new THREE.PlaneGeometry(HALF_W * 2 - 1.6, 24),
+        new THREE.MeshStandardMaterial({ map: canvasTex(gridCv), transparent: true, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })
+      );
+      grid.rotation.order = "YXZ";
+      const gi = (startIdx - 8 + N) % N;
+      grid.rotation.y = Math.atan2(tangents[gi].x, tangents[gi].z);
+      grid.rotation.x = -Math.PI / 2;
+      grid.position.copy(samples[gi]).setY(0.035);
+      g.add(grid);
+    }
+
     /* portique */
     const gantry = new THREE.Group();
     const pillarGeo = new THREE.BoxGeometry(0.5, 8, 0.5);
@@ -1367,16 +1395,41 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       }
     }
 
-    /* tribune + stands */
-    const standGroup = new THREE.Group();
+    /* bornes de freinage : panneaux 100 / 50 m à l'extérieur de l'abord de chaque virage serré */
     {
-      const i0 = (startIdx + 14) % N;
-      const s = samples[i0];
-      const tn = tangents[i0];
-      const nrm = normals[i0];
-      const out = nrm.z > 0 ? -1 : 1;
-      standGroup.position.copy(s.clone().addScaledVector(nrm, out * 30));
-      standGroup.rotation.y = Math.atan2(tn.x, tn.z);
+      const brakeCv = (label: string) => makeCanvas(128, 128, (c) => {
+        c.fillStyle = "#f2f0e6";
+        c.fillRect(0, 0, 128, 128);
+        c.strokeStyle = "#14161a";
+        c.lineWidth = 6;
+        c.strokeRect(3, 3, 122, 122);
+        c.fillStyle = "#14161a";
+        c.font = "900 58px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText(label, 64, 62);
+        c.fillStyle = "#d63a2f";
+        c.fillRect(14, 104, 100, 10);
+      });
+      for (const ci of cornerIdx) {
+        const outSide = kappa[ci] > 0 ? -1 : 1;
+        for (const [d, label] of [[-56, "100"], [-30, "50"]] as const) {
+          const bi = (ci + d + N) % N;
+          const p = samples[bi].clone().addScaledVector(normals[bi], outSide * (BARRIER_AT + 1.3));
+          if (nearBranch(p, 12)) continue;
+          const board = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: canvasTex(brakeCv(label)), side: THREE.DoubleSide }));
+          board.position.copy(p).setY(1.6);
+          board.lookAt(samples[(bi - 14 + N * 2) % N].x, 1.6, samples[(bi - 14 + N * 2) % N].z);
+          const bp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.6, 6), steel);
+          bp.position.copy(p).setY(0.8);
+          g.add(board, bp);
+        }
+      }
+    }
+
+    /* tribunes : grande tribune face à la ligne + 2 gradins répartis sur le circuit */
+    const makeStand = (out: number, railColor: number) => {
+      const grp = new THREE.Group();
       const concrete = new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: 0.9 });
       const base = new THREE.Mesh(new THREE.BoxGeometry(10, 4.4, 58), concrete);
       base.position.y = 2.2;
@@ -1390,16 +1443,28 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       roof.position.set(-out, 8.4, 0);
       roof.rotation.z = out * 0.12;
       roof.castShadow = true;
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.5, 58), new THREE.MeshStandardMaterial({ color: 0xd63a2f, roughness: 0.6 }));
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.5, 58), new THREE.MeshStandardMaterial({ color: railColor, roughness: 0.6 }));
       rail.position.set(out * 5.4, 1.2, 0);
-      standGroup.add(base, seats, roof, rail);
+      grp.add(base, seats, roof, rail);
       for (let k = -2; k <= 2; k++) {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 8.4, 6), steel);
         leg.position.set(-out * 4, 4.2, k * 13);
-        standGroup.add(leg);
+        grp.add(leg);
       }
+      return grp;
+    };
+    for (const [frac, railColor] of [[0, 0xd63a2f], [0.37, 0x2f6bb0], [0.72, 0xd63a2f]] as const) {
+      const i0 = (startIdx + 14 + Math.round(frac * N)) % N;
+      const s = samples[i0];
+      const tn = tangents[i0];
+      const nrm = normals[i0];
+      const out = nrm.z > 0 ? -1 : 1;
+      const stand = makeStand(out, railColor);
+      if (frac !== 0) stand.scale.setScalar(0.72);
+      stand.position.copy(s.clone().addScaledVector(nrm, out * (frac === 0 ? 30 : 24)));
+      stand.rotation.y = Math.atan2(tn.x, tn.z);
+      g.add(stand);
     }
-    g.add(standGroup);
 
     const pitGroup = new THREE.Group();
     {
@@ -1429,13 +1494,16 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       ["APEX", "OVERDRIVE", "#e10600"],
       ["PLEIN GAZ", "CLUB CIRCUIT", "#ffb020"],
       ["N°78", "VIRAGE APRÈS VIRAGE", "#f2f0e6"],
+      ["OVERDRIVE", "ÉDITION RALLYE", "#ff7a1f"],
+      ["GRIP", "PNEUS DE COMPÉTITION", "#4fc3ff"],
+      ["NITRO", "STATION OFFICIELLE", "#2fae76"],
     ];
     const bbGeo = new THREE.PlaneGeometry(7, 1.75);
     let bbk = 0;
     for (let i = 0; i < N; i += 26) {
       if (Math.min(Math.abs(i - startIdx), N - Math.abs(i - startIdx)) < 46) continue;
       if (nearBranch(samples[i], HALF_W + 18)) continue;
-      const [big, small, accent] = bbTexts[bbk % 3];
+      const [big, small, accent] = bbTexts[bbk % bbTexts.length];
       const cv = makeCanvas(512, 128, (c) => {
         c.fillStyle = "#10151c";
         c.fillRect(0, 0, 512, 128);
@@ -1464,6 +1532,36 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       legs.rotation.y = bb.rotation.y;
       g.add(bb, legs);
       bbk++;
+    }
+
+    /* tours de projecteurs : 4 mâts d'éclairage répartis autour du circuit,
+       lampes incandescentes de nuit comme sur un vrai circuit */
+    {
+      const lampMat = new THREE.MeshStandardMaterial({ color: 0x39404a, emissive: 0xfff2cc, emissiveIntensity: isNight ? 1.7 : 0, roughness: 0.4, metalness: 0.5 });
+      for (let q = 0; q < 4; q++) {
+        const i0 = (startIdx + Math.round(((q + 0.5) / 4) * N)) % N;
+        const s = samples[i0];
+        const nrm = normals[i0];
+        const out = nrm.z > 0 ? -1 : 1;
+        const p = s.clone().addScaledVector(nrm, out * (HALF_W + 14));
+        if (nearBranch(p, 10)) continue;
+        const tower = new THREE.Group();
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.46, 16, 8), steel);
+        mast.position.y = 8;
+        mast.castShadow = true;
+        tower.add(mast);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.5, 0.5), steel);
+        head.position.y = 16.2;
+        tower.add(head);
+        for (const lx of [-1.4, 0, 1.4]) {
+          const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.72, 0.22), lampMat);
+          lamp.position.set(lx, 16.2, 0.36);
+          tower.add(lamp);
+        }
+        tower.position.copy(p);
+        tower.rotation.y = Math.atan2(s.x - p.x, s.z - p.z);
+        g.add(tower);
+      }
     }
 
     /* forêt low-poly */

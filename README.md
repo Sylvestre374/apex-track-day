@@ -91,6 +91,13 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.16.6 — HUD télémétrie, menus pro, monde de circuit enrichi
+
+- **HUD course refait « télémétrie »** : cartes à coupes obliques avec liserés rouge/ambre, vitesse en chiffres géants dégradés et penchés avec soulignement racing, boutons tactiles en carrés anguleux (au lieu de cercles), radar et toasts alignés sur le même langage visuel.
+- **Menus façon jeu pro** : menu de modes à deux niveaux (titre + sous-titre, chevron de navigation), texture carbone discrète sur l'accueil, tuiles carrière avec survol dynamique et striage des duels de boss, classement final avec bannière de victoire et podium marqué par des liserés or/argent/bronze.
+- **Monde enrichi** : grille de départ peinte sur le bitume (8 cases en quinconce), bornes de freinage 100/50 m à l'abord de chaque virage serré, 2 tribunes supplémentaires réparties sur le circuit, 4 tours de projecteurs (lampes incandescentes la nuit), 6 visuels de panneaux publicitaires (au lieu de 3).
+- Cache hors ligne passé à `apex-v1.6.6`.
+
 ## v1.16.5 — arrières épurés : halos supprimés, diffuseur retiré
 
 - **Orbes lumineux supprimés** : les sprites de halo flottants (phares halos blancs, halos de freinage et clignotants additifs) sont entièrement retirés — la lumière ne provient plus que des feux intégrés aux modèles 3D (émissif cuit dans la texture) et des vraies projecteurs du joueur la nuit.

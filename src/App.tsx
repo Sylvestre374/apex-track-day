@@ -631,9 +631,9 @@ export default function App() {
 
             {homeMode === "menu" && (
               <nav className="mode-menu" aria-label={t("modes")}>
-                <button className={`primary${hl("career")}`} onClick={openCareer}>🏁 {t("career")}{tut === "career" && <Hand />}</button>
-                <button onClick={() => setHomeMode("garage")}>🔧 {t("garage")}</button>
-                <button onClick={() => setMsg(t("pvpLocked"))}><span>🔒 {t("pvp")}</span></button>
+                <button className={`primary${hl("career")}`} onClick={openCareer}><span>🏁 {t("career")}</span><small>{t("modeCareerSub")}</small>{tut === "career" && <Hand />}</button>
+                <button onClick={() => setHomeMode("garage")}><span>🔧 {t("garage")}</span><small>{t("modeGarageSub")}</small></button>
+                <button onClick={() => setMsg(t("pvpLocked"))}><span>🔒 {t("pvp")}</span><small>{t("modePvpSub")}</small></button>
               </nav>
             )}
 
