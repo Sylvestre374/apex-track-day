@@ -3,13 +3,14 @@
  * radars, IA scalable, caméra chasse, marques de pneus, poussière. */
 
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RaceAudio } from "./audio";
 import type { CarDef, LevelDef, TrackDef } from "./data";
-import { AI_TUNING, RADAR_FINE, RIVALS, RIVAL_STYLES, bossOf, levelRefCar } from "./data";
+import { AI_TUNING, CAR_MODELS, RADAR_FINE, RIVALS, RIVAL_MODELS, bossOf, levelRefCar } from "./data";
 
 const N = 900;
 const PLAYER_TOP_BOOST = 1.15; // vitesse de pointe réelle du joueur = topSpeed de la fiche × ce facteur
@@ -626,7 +627,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   let baseHemi = 2.0;
   let tunnelK = 0;
   let isNight = false;
-  const padList: { x: number; z: number; big: boolean; group: THREE.Group; cool: number }[] = [];
+  const padList: { x: number; z: number; big: boolean; group: THREE.Group; cool: number; t: number; can: THREE.Group }[] = [];
   const headMats: THREE.MeshStandardMaterial[] = [];
   function updateHeadlights(): void {
     headMats.forEach((m) => { m.emissiveIntensity = isNight ? 2.6 : 0.08; });
@@ -2015,20 +2016,61 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       }
     }
 
-    /* bornes de nitro sur la route : hexagone jaune = +25 %, losange bleu = +50 % (la jauge ne se recharge pas toute seule) */
+    /* bornes de nitro sur la route : bidons 3D flottants (5 styles), jaune = +25 %, bleu = +50 % (la jauge ne se recharge pas toute seule) */
     padList.length = 0;
     {
-      const mk = (hex: number, sides: number, rot: number) => {
+      const mk = (hex: number, big: boolean, variant: number): THREE.Group => {
         const grp = new THREE.Group();
-        const mat = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending });
-        const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.1, sides), mat);
-        disc.rotation.y = rot;
+        const padMat = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending });
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.1, big ? 4 : 6), padMat);
+        disc.rotation.y = big ? Math.PI / 4 : 0;
         const ring = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.07, 6, 28), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.9 }));
         ring.rotation.x = Math.PI / 2;
         ring.position.y = 0.08;
-        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.2, 2.4, 10, 1, true), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-        beam.position.y = 1.2;
-        grp.add(disc, ring, beam);
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.2, 5, 10, 1, true), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.14, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+        beam.position.y = 2.5;
+        const glow = new THREE.MeshStandardMaterial({ color: 0x262b33, roughness: 0.35, metalness: 0.55, emissive: hex, emissiveIntensity: 0.5 });
+        const bright = new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 1.5, roughness: 0.3 });
+        const can = new THREE.Group();
+        if (variant === 0) {
+          // bouteille de nitro : corps, épaulement, valve, poignée
+          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 1.0, 14), glow);
+          const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.34, 0.24, 14), glow); sh.position.y = 0.62;
+          const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.22, 8), bright); valve.position.y = 0.84;
+          const handle = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.035, 6, 12, Math.PI), glow);
+          handle.position.y = 0.86; handle.rotation.z = Math.PI / 2;
+          can.add(cyl, sh, valve, handle);
+        } else if (variant === 1) {
+          // bidon hexagonal avec bouchon et bec
+          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.95, 6), glow);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 6), bright); cap.position.y = 0.53;
+          const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.18, 8), bright); noz.position.y = 0.68;
+          can.add(cyl, cap, noz);
+        } else if (variant === 2) {
+          // aérosol capsule
+          const bod = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.62, 4, 12), glow);
+          const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.18, 8), bright); noz.position.y = 0.62;
+          can.add(bod, noz);
+        } else if (variant === 3) {
+          // jerrican avec bec verseur et poignée
+          const bx = new THREE.Mesh(roundedBoxGeo(0.62, 0.78, 0.4, 0.07), glow);
+          const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.3, 8), bright);
+          spout.position.set(0.24, 0.46, 0); spout.rotation.z = -0.7;
+          const grip = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 6, 12, Math.PI), glow);
+          grip.position.set(-0.1, 0.42, 0); grip.rotation.z = Math.PI / 2;
+          can.add(bx, spout, grip);
+        } else {
+          // cartouche à bandes lumineuses
+          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.05, 12), glow);
+          const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.03, 6, 16), bright); r1.rotation.x = Math.PI / 2; r1.position.y = 0.3;
+          const r2 = r1.clone(); r2.position.y = -0.3;
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.2, 8), bright); cap.position.y = 0.62;
+          can.add(cyl, r1, r2, cap);
+        }
+        if (big) can.scale.setScalar(1.25);
+        can.position.y = 1.5; // flotte au-dessus du pad, bien visible
+        grp.add(disc, ring, beam, can);
+        grp.userData.can = can;
         return grp;
       };
       let ps = (Math.imul(N + Math.round(samples[3].x * 13 + samples[3].z * 7), 2654435761) >>> 0) || 7;
@@ -2038,10 +2080,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
           const si = Math.floor(((k + phase) / count) * N) % N;
           const lat = (rr() - 0.5) * 2 * HALF_W * 0.55;
           const p = samples[si].clone().addScaledVector(normals[si], lat);
-          const grp = big ? mk(0x4fc3ff, 4, Math.PI / 4) : mk(0xffd23a, 6, 0);
+          const grp = big ? mk(0x4fc3ff, true, k % 5) : mk(0xffd23a, false, k % 5);
           grp.position.set(p.x, 0.07, p.z);
           g.add(grp);
-          padList.push({ x: p.x, z: p.z, big, group: grp, cool: 0 });
+          padList.push({ x: p.x, z: p.z, big, group: grp, cool: 0, t: rr() * 6, can: grp.userData.can as THREE.Group });
         }
       };
       place(12, false, 0.35);
@@ -2210,7 +2252,136 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     return g;
   }
 
-  function buildCarMesh(def: { style: string; paint: number; stripe: number | null; number: string; css: string }, isPlayer: boolean) {
+  /* ---------- modèles GLB (voitures supercar CC0) ---------- */
+
+  const carTemplates = new Map<string, THREE.Group>();
+  const gltfLoader = new GLTFLoader();
+  let carModelsRetries = 0;
+
+  function normalizeCarModel(src: THREE.Object3D): THREE.Group {
+    const g = new THREE.Group();
+    const box = new THREE.Box3().setFromObject(src);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const s = 5.0 / Math.max(0.01, size.z); // longueur cible ~ 5 m comme les autres voitures
+    src.scale.setScalar(s);
+    src.rotation.y = Math.PI; // les GLB regardent vers -Z (convention glTF) : le nez vers +Z
+    const box2 = new THREE.Box3().setFromObject(src);
+    const c = new THREE.Vector3();
+    box2.getCenter(c);
+    src.position.set(-c.x, -box2.min.y, -c.z); // centré, roues au sol
+    g.add(src);
+    g.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) {
+        m.castShadow = true;
+        m.userData.shared = true; // géométrie partagée : ne jamais la disposer par voiture
+      }
+    });
+    return g;
+  }
+
+  async function loadCarModel(key: string, url: string): Promise<void> {
+    try {
+      let res: Response | undefined = typeof caches !== "undefined" ? await caches.match(url, { ignoreVary: true }) : undefined;
+      if (!res) res = await fetch(url);
+      if (!res || !res.ok) throw new Error(url);
+      const buf = await res.arrayBuffer();
+      const gltf = await gltfLoader.parseAsync(buf, "");
+      carTemplates.set(key, normalizeCarModel(gltf.scene));
+    } catch {
+      /* réessaie plus tard : au pire la carrosserie procédurale est utilisée */
+    }
+  }
+
+  function preloadCarModels(): void {
+    const missing = Object.entries(CAR_MODELS).filter(([k]) => !carTemplates.has(k));
+    if (!missing.length) return;
+    void Promise.allSettled(missing.map(([k, u]) => loadCarModel(k, u))).then(() => {
+      if (carTemplates.size < Object.keys(CAR_MODELS).length && carModelsRetries < 20) {
+        carModelsRetries++;
+        window.setTimeout(preloadCarModels, 2500);
+      }
+    });
+  }
+
+  /* voiture à partir d'un modèle GLB : gabarit cloné, peinture optionnelle, feux/numéros/flammes ajoutés */
+  function buildGlbCarMesh(def: { model?: string; painted?: boolean; paint: number; number: string }, isPlayer: boolean, tpl: THREE.Group) {
+    const group = new THREE.Group();
+    const body = new THREE.Group();
+    group.add(body);
+    const inst = tpl.clone(true);
+    inst.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const src = m.material as THREE.MeshStandardMaterial;
+      const mat = src.clone();
+      mat.metalness = Math.min(0.3, mat.metalness ?? 0); // pas d'envmap : évite les reflets noirs
+      mat.roughness = Math.max(0.35, mat.roughness ?? 0.6);
+      if (def.painted) mat.color.setHex(def.paint); // multiplie la texture : le modèle reste reconnaissable
+      m.material = mat;
+      m.castShadow = true;
+    });
+    body.add(inst);
+
+    const bb = new THREE.Box3().setFromObject(inst);
+    const w = bb.max.x - bb.min.x;
+    const h = bb.max.y - bb.min.y;
+    const zF = bb.max.z, zR = bb.min.z;
+
+    const lightMat = new THREE.MeshStandardMaterial({ color: 0xfff2cc, emissive: 0xffe9b0, emissiveIntensity: isNight ? 2.6 : 0.08 });
+    headMats.push(lightMat);
+    const hlGeo = new THREE.BoxGeometry(w * 0.16, 0.07, 0.06);
+    for (const sx of [1, -1]) {
+      const hl = new THREE.Mesh(hlGeo, lightMat);
+      hl.position.set(sx * w * 0.28, bb.min.y + h * 0.42, zF - 0.03);
+      body.add(hl);
+    }
+    if (isPlayer) {
+      for (const sx of [1, -1]) {
+        const sl = new THREE.SpotLight(0xfff0cc, 90, 70, 0.55, 0.7, 1.6);
+        sl.position.set(sx * w * 0.28, bb.min.y + h * 0.35, zF);
+        sl.target.position.set(sx * w * 0.15, 0, zF + 22);
+        sl.visible = isNight;
+        body.add(sl, sl.target);
+        carBeams.push(sl);
+      }
+    }
+
+    const brakeMat = new THREE.MeshStandardMaterial({ color: 0x3a0a0a, emissive: 0xff2222, emissiveIntensity: 0.7 });
+    const tlGeo = new THREE.BoxGeometry(w * 0.2, 0.12, 0.06);
+    for (const sx of [1, -1]) {
+      const tl = new THREE.Mesh(tlGeo, brakeMat);
+      tl.position.set(sx * w * 0.26, bb.min.y + h * 0.5, zR + 0.03);
+      body.add(tl);
+    }
+
+    const rt = canvasTex(roundelCanvas(def.number, "#f2f0e6", "#14161a"));
+    const rm = new THREE.MeshBasicMaterial({ map: rt, transparent: true });
+    for (const sx of [1, -1]) {
+      const rd = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), rm);
+      rd.position.set(sx * (w / 2 + 0.02), bb.min.y + h * 0.48, 0);
+      rd.rotation.y = sx * Math.PI / 2;
+      body.add(rd);
+    }
+
+    const flames: THREE.Mesh[] = [];
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.85 });
+    for (const sx of [-0.45, 0.45]) {
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.14, 1.1, 6), flameMat);
+      fl.rotation.x = -Math.PI / 2;
+      fl.position.set(sx, bb.min.y + h * 0.4, zR - 0.45);
+      fl.visible = false;
+      body.add(fl);
+      flames.push(fl);
+    }
+
+    return { group, body, wheelsSpin: [] as THREE.Mesh[], wheelsSteer: [] as THREE.Group[], brakeMats: [brakeMat], flames };
+  }
+
+  function buildCarMesh(def: { style: string; model?: string; painted?: boolean; paint: number; stripe: number | null; number: string; css: string }, isPlayer: boolean) {
+    const tpl = def.model ? carTemplates.get(def.model) : undefined;
+    if (tpl) return buildGlbCarMesh(def, isPlayer, tpl);
     const group = new THREE.Group();
     const body = new THREE.Group();
     group.add(body);
@@ -2555,7 +2726,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       scene.remove(c.group);
       c.group.traverse((o) => {
         const mesh = o as THREE.Mesh;
-        if (mesh.geometry) mesh.geometry.dispose();
+        if (mesh.geometry && !mesh.userData.shared) mesh.geometry.dispose(); // GLB : géométrie partagée entre voitures
         const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
         if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
         else if (mat) mat.dispose();
@@ -2592,9 +2763,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     defs.forEach((d) => {
       const ri = cars.length;
       const carDef = d.isPlayer
-        ? { style: playerDef.style, paint: d.color, stripe: playerDef.stripe, number: playerDef.number, css: d.css }
+        ? { style: playerDef.style, model: playerDef.model, painted: playerDef.painted, paint: d.color, stripe: playerDef.stripe, number: playerDef.number, css: d.css }
         : {
-            style: bossLevel >= 0 ? "hyper" : RIVAL_STYLES[ri % RIVAL_STYLES.length],
+            style: bossLevel >= 0 ? "hyper" : "gt",
+            model: bossLevel >= 0 ? "purple" : RIVAL_MODELS[ri % RIVAL_MODELS.length],
             paint: d.color,
             stripe: ri % 2 === 0 ? 0x111318 : 0xf2f0e6,
             number: String(ri + 1).padStart(2, "0"),
@@ -2869,6 +3041,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   let camMode: "behind" | "up" = "behind";
   let quality: "medium" | "high" = "high";
   let showroomDef: CarDef | null = null;
+  let showroomPainted = false;
+  let showroomPaintHex = 0;
 
   function onKeyDown(e: KeyboardEvent): void {
     switch (e.code) {
@@ -2983,13 +3157,18 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   function updatePads(car: CarState, dt: number): void {
     for (const p of padList) {
       p.group.rotation.y += dt * 1.6;
+      p.t += dt;
+      if (p.can) {
+        p.can.rotation.y += dt * 2.4;
+        p.can.position.y = 1.5 + Math.sin(p.t * 2.2) * 0.14; // flottement doux
+      }
       if (p.cool > 0) {
         p.cool -= dt;
         if (p.cool <= 0) p.group.visible = true;
         continue;
       }
       const dx = car.pos.x - p.x, dz = car.pos.z - p.z;
-      if (dx * dx + dz * dz < 2.9 * 2.9) {
+      if (dx * dx + dz * dz < 3.3 * 3.3) {
         car.nitroRes = Math.min(100, car.nitroRes + (p.big ? 50 : 25));
         p.group.visible = false;
         p.cool = 25;
@@ -3795,6 +3974,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   let trackCenter = new THREE.Vector3(-10, 0, 38);
 
   /* chargement initial */
+  preloadCarModels(); // modèles GLB des voitures (cache-first, retombe sur les carrosseries procédurales)
+
   function setupMapSpan(): void {
     if (!T) return;
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -3920,19 +4101,21 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     showroom(def: CarDef): void {
       if (!player || !T) return;
       audio.ensure();
-      if (showroomDef?.id !== def.id || !player.group.visible) {
+      if (showroomDef?.id !== def.id || showroomPainted !== !!def.painted || showroomPaintHex !== def.paint || !player.group.visible) {
         scene.remove(player.group);
         player.group.traverse((ob) => {
           const mesh = ob as THREE.Mesh;
-          if (mesh.geometry) mesh.geometry.dispose();
+          if (mesh.geometry && !mesh.userData.shared) mesh.geometry.dispose();
           const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
           if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
           else if (mat) mat.dispose();
         });
-        const built = buildCarMesh({ style: def.style, paint: def.paint, stripe: def.stripe, number: def.number, css: def.paintCss }, true);
+        const built = buildCarMesh({ style: def.style, model: def.model, painted: def.painted, paint: def.paint, stripe: def.stripe, number: def.number, css: def.paintCss }, true);
         scene.add(built.group);
         Object.assign(player, built);
         showroomDef = def;
+        showroomPainted = !!def.painted;
+        showroomPaintHex = def.paint;
       }
       /* la nouvelle carrosserie est créée à l'origine : on la pose sur la grille, sinon on ne voit rien */
       player.group.visible = true;

@@ -91,6 +91,13 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.11.0 — voitures supercar GLB, bornes de nitro 3D, interface unifiée
+
+- **Voitures supercar** : les 13 voitures utilisent désormais de vrais modèles 3D GLB low-poly (12 formes distinctes, style supercar, licence CC0 — voir `public/models/cars/LICENCE.md`), chargés par `GLTFLoader` avec repli automatique sur les carrosseries procédurales si un modèle manque. Numéros, feux, phares de nuit et flammes de nitro toujours présents ; la peinture personnalisée teinte le modèle.
+- **Bornes de nitro 3D** : les bornes au sol deviennent des bidons flottants animés (5 styles : bouteille NOS, bidon hexagonal, aérosol, jerrican, cartouche), jaune +25 %, bleu +50 %, plus grands et visibles de loin ; rayon de ramassage élargi.
+- **Interface unifiée** : suppression de l'habillage « émail » v1.9 (mélange de styles, `!important` en cascade) au profit du thème sombre rouge/ambre cohérent ; rotation portrait durcie (unités `dvh`), safe-areas (encoche), corrections de chevauchements HUD, carte du garage avec défilement.
+- **Cache** : version des données passée à `apex-v1.3.0` — tous les joueurs retéléchargent les données (modèles inclus) au premier lancement.
+
 ## v1.10.0 — nitro à bornes, classes de voitures, phares, museaux
 
 - **Nitro** : un appui lance une poussée jaune qui part toute seule (25 % de la jauge) ; un double appui la passe en bleu (50 %, 2× plus forte et 2× plus rapide). **Plus de recharge automatique** : on ramasse des bornes translucides sur la route (hexagone jaune +25 %, losange bleu +50 %, elles reviennent après 25 s). On démarre avec 60 %.

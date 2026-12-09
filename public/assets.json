@@ -1,5 +1,5 @@
 {
- "version": "apex-v1.2.0",
+ "version": "apex-v1.3.0",
  "assets": [
   {
    "url": "./index.html",
@@ -75,7 +75,59 @@
   },
   {
    "url": "./manifest.webmanifest",
-   "size": 847
+   "size": 839
+  },
+  {
+   "url": "./models/cars/LICENCE.md",
+   "size": 472
+  },
+  {
+   "url": "./models/cars/black-sports-car.glb",
+   "size": 1894204
+  },
+  {
+   "url": "./models/cars/blue-sports-car.glb",
+   "size": 1820884
+  },
+  {
+   "url": "./models/cars/cartoon-sports-car.glb",
+   "size": 1480336
+  },
+  {
+   "url": "./models/cars/gray-sports-car.glb",
+   "size": 1772904
+  },
+  {
+   "url": "./models/cars/gt-race-car.glb",
+   "size": 1940860
+  },
+  {
+   "url": "./models/cars/low-poly-rally-car.glb",
+   "size": 1479648
+  },
+  {
+   "url": "./models/cars/orange-drift-car.glb",
+   "size": 1903248
+  },
+  {
+   "url": "./models/cars/purple-sports-car.glb",
+   "size": 1904436
+  },
+  {
+   "url": "./models/cars/red-sports-car.glb",
+   "size": 1853660
+  },
+  {
+   "url": "./models/cars/supercar.glb",
+   "size": 1817236
+  },
+  {
+   "url": "./models/cars/white-sports-car.glb",
+   "size": 1737412
+  },
+  {
+   "url": "./models/cars/yellow-sports-car.glb",
+   "size": 1726764
   }
  ]
 }
