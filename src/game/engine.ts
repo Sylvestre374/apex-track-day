@@ -169,22 +169,6 @@ function canvasTex(cv: HTMLCanvasElement, rx = 1, ry = 1): THREE.CanvasTexture {
   return t;
 }
 
-/* halo lumineux doux (phares, feux stop, clignotants) : sprite additif collé au feu du modèle */
-let glowSpriteTex: THREE.Texture | null = null;
-function carGlowTexture(): THREE.Texture {
-  if (!glowSpriteTex) {
-    glowSpriteTex = canvasTex(makeCanvas(64, 64, (c) => {
-      const g = c.createRadialGradient(32, 32, 2, 32, 32, 30);
-      g.addColorStop(0, "rgba(255,255,255,1)");
-      g.addColorStop(0.35, "rgba(255,255,255,0.55)");
-      g.addColorStop(1, "rgba(255,255,255,0)");
-      c.fillStyle = g;
-      c.fillRect(0, 0, 64, 64);
-    }));
-  }
-  return glowSpriteTex;
-}
-
 function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
   if (mx === mn) return [0, 0, l];
@@ -529,8 +513,6 @@ interface CarState {
   wheelsSpin: THREE.Mesh[];
   wheelsSteer: THREE.Group[];
   brakeMats: THREE.MeshStandardMaterial[];
-  glowBrake: THREE.SpriteMaterial[];
-  glowTurn: THREE.SpriteMaterial[];
   pos: THREE.Vector3;
   heading: number;
   speed: number;
@@ -736,27 +718,11 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   const headMats: THREE.MeshStandardMaterial[] = [];
   const glbMats: THREE.MeshStandardMaterial[] = [];
   const tailMats: THREE.MeshStandardMaterial[] = []; // barres de feux arrière des GLB
-  const headGlows: THREE.SpriteMaterial[] = [];
   function updateHeadlights(): void {
     headMats.forEach((m) => { m.emissiveIntensity = isNight ? 2.6 : 0.08; });
     glbMats.forEach((m) => { m.emissiveIntensity = isNight ? 0.3 : 0; });
-    tailMats.forEach((m) => { m.emissiveIntensity = isNight ? 1.8 : 0.35; });
-    headGlows.forEach((m) => { m.opacity = isNight ? 0.5 : 0; });
+    tailMats.forEach((m) => { m.emissiveIntensity = isNight ? 1.4 : 0.15; });
     carBeams.forEach((b) => { b.visible = isNight; });
-  }
-  /* feux dynamiques : stop au freinage, clignotant du côté pris, halos de phares la nuit */
-  function updateLightGlows(car: CarState, inp: Inputs, dt: number): void {
-    if (!car.glowBrake.length && !car.glowTurn.length) return;
-    const braking = inp.brake > 0.25 || inp.handbrake;
-    const bTarget = braking ? 0.95 : isNight ? 0.22 : 0;
-    const k = Math.min(1, dt * 12);
-    for (const gm of car.glowBrake) gm.opacity += (bTarget - gm.opacity) * k;
-    const blink = (performance.now() / 1000) % 0.9 < 0.55;
-    const lT = inp.steer < -0.15 && blink ? 0.95 : 0;
-    const rT = inp.steer > 0.15 && blink ? 0.95 : 0;
-    const kf = Math.min(1, dt * 22);
-    if (car.glowTurn[0]) car.glowTurn[0].opacity += (lT - car.glowTurn[0].opacity) * kf;
-    if (car.glowTurn[1]) car.glowTurn[1].opacity += (rT - car.glowTurn[1].opacity) * kf;
   }
   const carBeams: THREE.SpotLight[] = [];
   function applyTheme(t: TrackDef["theme"]): void {
@@ -2702,18 +2668,14 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const h = bb.max.y - bb.min.y;
     const zF = bb.max.z, zR = bb.min.z;
 
-    /* kit arrière détaillé : barre de feux pleine largeur, diffuseur, échappements —
-       l'arrière est aussi défini que l'avant sur tous les modèles */
+    /* kit arrière discret : barre de feux et échappements — le diffuseur (bac sombre)
+       est retiré, l'arrière des modèles parle de lui-même */
     const tailMat = new THREE.MeshStandardMaterial({ color: 0x8a1013, emissive: 0xff2222, emissiveIntensity: 0.35, roughness: 0.4 });
     tailMats.push(tailMat);
     const tail = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.075, 0.06), tailMat);
     tail.position.set(0, bb.min.y + h * 0.52, zR - 0.03);
     tail.castShadow = true;
     body.add(tail);
-    const diffMat = new THREE.MeshStandardMaterial({ color: 0x11151b, roughness: 0.85 });
-    const diff = new THREE.Mesh(new THREE.BoxGeometry(w * 0.68, h * 0.17, 0.22), diffMat);
-    diff.position.set(0, bb.min.y + h * 0.1, zR - 0.05);
-    body.add(diff);
     const exhGeo = new THREE.CylinderGeometry(0.055, 0.062, 0.16, 10);
     exhGeo.rotateX(Math.PI / 2);
     const exhMat = new THREE.MeshStandardMaterial({ color: 0x353b43, roughness: 0.35, metalness: 0.8 });
@@ -2745,35 +2707,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       flames.push(fl);
     }
 
-    /* halos de lumière posés exactement sur les feux du modèle (aucun rectangle) : phares la
-     * nuit, feux stop au freinage, clignotants dans la direction prise */
-    const gTex = carGlowTexture();
-    const mkGlow = (color: number, x: number, y: number, z: number, scale: number): THREE.Sprite => {
-      const sm = new THREE.SpriteMaterial({ map: gTex, color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-      const sp = new THREE.Sprite(sm);
-      sp.scale.setScalar(scale);
-      sp.position.set(x, y, z);
-      body.add(sp);
-      return sp;
-    };
-    const glows: { mat: THREE.SpriteMaterial; front: boolean }[] = [];
-    for (const sx of [1, -1]) {
-      glows.push({ mat: mkGlow(0xfff3cf, sx * w * 0.3, bb.min.y + h * 0.42, zF + 0.06, 0.95).material, front: true });
-    }
-    const glowBrake = [
-      mkGlow(0xff2422, w * 0.3, bb.min.y + h * 0.5, zR - 0.06, 0.8).material,
-      mkGlow(0xff2422, -w * 0.3, bb.min.y + h * 0.5, zR - 0.06, 0.8).material,
-    ];
-    const glowTurn = [
-      mkGlow(0xff9a1f, w * 0.36, bb.min.y + h * 0.58, zR - 0.06, 0.62).material,
-      mkGlow(0xff9a1f, -w * 0.36, bb.min.y + h * 0.58, zR - 0.06, 0.62).material,
-    ];
-    for (const g of glows) {
-      g.mat.opacity = isNight ? 0.5 : 0;
-      if (g.front) headGlows.push(g.mat);
-    }
-
-    return { group, body, wheelsSpin: [] as THREE.Mesh[], wheelsSteer: [] as THREE.Group[], brakeMats: [], flames, glowBrake, glowTurn };
+    return { group, body, wheelsSpin: [] as THREE.Mesh[], wheelsSteer: [] as THREE.Group[], brakeMats: [], flames };
   }
 
   function buildCarMesh(def: { style: string; model?: string; painted?: boolean; paint: number; stripe: number | null; number: string; css: string }, isPlayer: boolean) {
@@ -3101,7 +3035,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       flames.push(fl);
     }
 
-    return { group, body, wheelsSpin, wheelsSteer, brakeMats: [brakeMat], flames, glowBrake: [], glowTurn: [] };
+    return { group, body, wheelsSpin, wheelsSteer, brakeMats: [brakeMat], flames };
   }
 
   function cssOf(hex: number): string {
@@ -4279,7 +4213,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
           stepCar(car, inp, dt, raceT);
           if (car.isPlayer && (mode === "race" || mode === "countdown")) updatePads(car, dt);
           carFx(car, inp, dt);
-          updateLightGlows(car, inp, dt);
           if (car.isPlayer) {
             const slipping = (inp.handbrake && Math.abs(car.speed) > 8) || (car.offTrack && Math.abs(car.speed) > 5);
             if (slipping && Math.abs(car.speed) > 6 && !car.offTrack) addSkid(car);

@@ -91,6 +91,13 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.16.5 — arrières épurés : halos supprimés, diffuseur retiré
+
+- **Orbes lumineux supprimés** : les sprites de halo flottants (phares halos blancs, halos de freinage et clignotants additifs) sont entièrement retirés — la lumière ne provient plus que des feux intégrés aux modèles 3D (émissif cuit dans la texture) et des vraies projecteurs du joueur la nuit.
+- **Bac arrière retiré** : le diffuseur sombre plaqué sous le pare-chocs (boîte noire « collage ») est supprimé ; l'arrière garde la barre de feux discrète (rouge terne de jour, incandescente la nuit) et les 2 échappements chromés.
+- **Feux arrière affinés** : intensité réduite (1,4 la nuit, 0,15 le jour) pour un rendu intégré, pas surchargé.
+- Cache hors ligne passé à `apex-v1.6.5`.
+
 ## v1.16.4 — menu de modes, écran de charge sans logo, arrières de voitures détaillés
 
 - **Menu d'ouverture façon jeu pro** : à l'accueil, colonne de boutons à droite — **CARRIÈRE** (ouvre la liste des courses), **GARAGE** (rouleur de voitures, classes et fiches), **MULTIJOUER 🔒** (bientôt). Bouton RETOUR pour revenir au menu depuis le garage.
