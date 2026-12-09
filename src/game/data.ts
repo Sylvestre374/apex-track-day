@@ -717,12 +717,6 @@ export function defaultSave(): SaveData {
   };
 }
 
-/** complète (40 -> 100 niveaux) ou tronque un tableau sauvegardé sans perdre la progression */
-function padTo(src: unknown, base: number[]): number[] {
-  if (!Array.isArray(src)) return base;
-  return base.map((v, i) => (typeof src[i] === "number" ? (src[i] as number) : v));
-}
-
 const clampN = (v: unknown, lo: number, hi: number, dflt: number): number =>
   typeof v === "number" && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt;
 const clampArr = (src: unknown, base: number[], lo: number, hi: number, int = true): number[] =>

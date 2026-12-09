@@ -1,8 +1,9 @@
 // Génère public/assets.json : liste des fichiers à télécharger au premier lancement (mode hors ligne).
 import { readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("../public/", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../public/", import.meta.url));
 const skip = new Set(["sw.js", "assets.json"]);
 const out = [];
 (function walk(dir) {

@@ -3,13 +3,13 @@ import { installData, isDataInstalled } from "./offline";
 import { createGame, type FrameData, type ResultsData } from "./game/engine";
 import {
   CARS, TOTAL_LEVELS, PILOTS, SERIES, CLASS_LETTERS, CLASS_GATE, RIVALS,
-  levelDef, carById, loadSave, persistSave, payoutFor, starsForPosition, starsForRace, isBoss, bossOf, REPLAY_RATE, DAMAGE_BLOCK, repairCost, RADAR_FINE,
+  levelDef, carById, loadSave, persistSave, payoutFor, starsForPosition, starsForRace, isBoss, REPLAY_RATE, DAMAGE_BLOCK, repairCost, RADAR_FINE,
   seriesOfLevel, seriesOpen, redeemValue, eraseSave, CHAPTER_MILESTONES, chapterReward, upgradedCar, paintedCar, PAINTS, upgradeCost, UPG_MAX, UPG_KEYS, carScore, carClass, rewardFor, dailyState, todayKey, DAILY_REWARDS,
   type SaveData, type Settings,
 } from "./game/data";
 import { tr } from "./i18n";
 import { Gyro } from "./gyro";
-import { Coach, DailyWindow, Hand, PassingCars, RoadGlyph, SettingsWindow, Star, TurnSign, codeValue, fmt } from "./ui/parts";
+import { Coach, DailyWindow, Hand, PassingCars, RoadGlyph, SettingsWindow, Star, TurnSign, fmt } from "./ui/parts";
 import "./ui/screens.css";
 
 interface InstallPromptEvent extends Event {

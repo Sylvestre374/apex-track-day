@@ -233,21 +233,6 @@ function limitCurvature(xs: number[], zs: number[]): void {
 
 /* ---------------- textures ---------------- */
 
-function dirtCanvas(): HTMLCanvasElement {
-  return makeCanvas(256, 256, (c) => {
-    c.fillStyle = "#8a6a43";
-    c.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 3200; i++) {
-      const g = 90 + Math.random() * 70;
-      c.fillStyle = `rgba(${g + 30},${g},${g - 30},${0.25 + Math.random() * 0.3})`;
-      c.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-    }
-    c.fillStyle = "rgba(40,28,16,0.28)";
-    c.fillRect(70, 0, 22, 256);
-    c.fillRect(164, 0, 22, 256);
-  });
-}
-
 function asphaltCanvas(): HTMLCanvasElement {
   return makeCanvas(256, 256, (c) => {
     c.fillStyle = "#484b52";
@@ -836,7 +821,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         pts[M - 1].copy(samples[best.b]);
         const EXT = 70;
         const bs: THREE.Vector3[] = pts.map((p) => p.clone());
-        const bt: THREE.Vector3[] = pts.map((p, k) => {
+        const bt: THREE.Vector3[] = pts.map((_p, k) => {
           if (k === 0) return tangents[best!.a].clone();
           if (k === M - 1) return tangents[best!.b].clone();
           return new THREE.Vector3(pts[k + 1].x - pts[k - 1].x, 0, pts[k + 1].z - pts[k - 1].z).normalize();
@@ -3139,7 +3124,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   const keys = { up: false, down: false, left: false, right: false, hand: false, nitro: false, rev: false };
   let nitroActive = false;
   let nitroTurbo = false;
-  let turboKey = false;
   let lastNitroDown = 0;
   let burstLeft = 0;
   let burstTurbo = false;
@@ -3149,7 +3133,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       if (now - lastNitroDown < 380) { burstTurbo = true; burstLeft = 50; } else { burstTurbo = false; burstLeft = 25; }
       lastNitroDown = now;
     }
-    turboKey = burstTurbo;
     keys.nitro = on;
   }
   let steerOverride: number | null = null; // pilotage analogique (gyroscope mobile)
