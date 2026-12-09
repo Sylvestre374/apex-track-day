@@ -150,7 +150,10 @@ export function RoadGlyph({ pts }: { pts: number[] }) {
   );
 }
 
-const PASSING: [string, number, string, number][] = [["#2f8cff", 0.15, "24%", 0.8], ["#f5b301", 0.5, "17%", 0.7], ["#2fae76", 0.85, "30%", 0.75], ["#d84bd8", 1.3, "21%", 0.65], ["#e10600", 1.7, "27%", 0.7]];
+const PASSING: [string, number, string, number][] = [
+  ["#2f8cff", 0.15, "24%", 0.8], ["#f5b301", 0.5, "17%", 0.7], ["#2fae76", 0.85, "30%", 0.75], ["#d84bd8", 1.3, "21%", 0.65],
+  ["#e10600", 1.7, "27%", 0.7], ["#f2f0e6", 2.15, "14%", 0.6], ["#ff7a1f", 2.6, "33%", 0.85], ["#25c4d4", 3.05, "20%", 0.65],
+];
 /** route animée + voitures de couleurs qui passent (ouverture et écran de chargement) */
 export function PassingCars({ loop }: { loop?: boolean }) {
   return (

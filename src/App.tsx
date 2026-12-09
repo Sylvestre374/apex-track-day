@@ -59,6 +59,7 @@ export default function App() {
   useEffect(() => { if (!introGo) return; const id = window.setTimeout(() => setIntro(false), 10800); return () => window.clearTimeout(id); }, [introGo]);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [flyover, setFlyover] = useState(false); // survol caméra de la piste avant le décompte
+  const [homeMode, setHomeMode] = useState<"menu" | "garage">("menu"); // menu de modes façon jeu pro
   const [goFlash, setGoFlash] = useState(0);
   const [results, setResults] = useState<ResultsData | null>(null);
   const [wrongWay, setWrongWay] = useState(false);
@@ -561,7 +562,7 @@ export default function App() {
             <i className="cine-bar bottom" aria-hidden="true" />
             <i className="cine-streaks" aria-hidden="true" />
             <PassingCars loop />
-            <div className="cine-logo" aria-hidden="true"><LogoMark className="cine-mark" /><b>APEX</b><span>OVERDRIVE</span></div>
+            <div className="cine-brand" aria-hidden="true"><b>APEX</b><span>OVERDRIVE</span></div>
             <div className="loader-card">
               <div className="loader-mark-wrap"><i className="loader-ring" aria-hidden="true" /><LogoMark className="loader-mark" /></div>
               <div className="loader-word" aria-hidden="true"><b>APEX</b><span>OVERDRIVE</span></div>
@@ -587,6 +588,7 @@ export default function App() {
         {/* ---------- chargement de course : tableau des adversaires ---------- */}
         {phase === "raceload" && (
           <div className="raceload">
+            <div className="rl-brand" aria-hidden="true"><b>APEX</b> <span>OVERDRIVE</span></div>
             <div className="rl-head">
               <div><small>{t("level")} {level + 1}</small><h2>{trackNow.name}</h2></div>
               <div className="rl-pct"><span ref={loaderStageRef} hidden /><strong ref={loaderPctRef}>0 %</strong></div>
@@ -613,6 +615,7 @@ export default function App() {
         {/* ---------- ACCUEIL (showroom) ---------- */}
         {phase === "home" && (
           <section className="home">
+            {homeMode === "garage" && <button className="mode-back" onClick={() => setHomeMode("menu")} aria-label={t("back")}>‹ {t("back")}</button>}
             <header className="topbar">
               <div className="tb-left">
                 <span className="chip-cur"><b>₵</b>{save.credits.toLocaleString("fr-FR")}</span>
@@ -626,15 +629,27 @@ export default function App() {
               </div>
             </header>
 
-            <nav className="class-tabs" aria-label="Classes">
-              {CLASS_LETTERS.map((L, k) => {
-                const has = CARS.some((c) => carClass(c) === k);
-                return <button key={L} disabled={!has} className={k === classTab ? "on" : ""} onClick={() => pickClass(k)}>{L}</button>;
-              })}
-            </nav>
+            {homeMode === "menu" && (
+              <nav className="mode-menu" aria-label={t("modes")}>
+                <button className={`primary${hl("career")}`} onClick={openCareer}>🏁 {t("career")}{tut === "career" && <Hand />}</button>
+                <button onClick={() => setHomeMode("garage")}>🔧 {t("garage")}</button>
+                <button onClick={() => setMsg(t("pvpLocked"))}><span>🔒 {t("pvp")}</span></button>
+              </nav>
+            )}
 
-            <button className="arrow l" aria-label="←" onClick={() => nav(-1)}>‹</button>
-            <button className="arrow r" aria-label="→" onClick={() => nav(1)}>›</button>
+            {homeMode === "garage" && (
+              <>
+                <nav className="class-tabs" aria-label="Classes">
+                  {CLASS_LETTERS.map((L, k) => {
+                    const has = CARS.some((c) => carClass(c) === k);
+                    return <button key={L} disabled={!has} className={k === classTab ? "on" : ""} onClick={() => pickClass(k)}>{L}</button>;
+                  })}
+                </nav>
+
+                <button className="arrow l" aria-label="←" onClick={() => nav(-1)}>‹</button>
+                <button className="arrow r" aria-label="→" onClick={() => nav(1)}>›</button>
+              </>
+            )}
 
             <aside className="car-card">
               <h2>{viewCar.name}</h2>
@@ -712,10 +727,6 @@ export default function App() {
               </div>
             )}
 
-            <div className="home-actions">
-              <button className="pvp" onClick={() => setMsg(t("pvpLocked"))}><span>🔒 {t("pvp")}</span></button>
-              <button className={`cta big${hl("career")}`} onClick={openCareer}>{t("career")}{tut === "career" && <Hand />}</button>
-            </div>
           </section>
         )}
 

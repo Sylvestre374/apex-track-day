@@ -551,3 +551,19 @@ h1, h2, h3 { text-wrap: balance; }
 .i2-sub { background: linear-gradient(90deg, #ff8a1f, #ff3b2f); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #ff3b2f; font-weight: 700; }
 .i2-car { position: absolute; bottom: 12%; left: 0; width: clamp(120px, 20vw, 230px); transform: translateX(-35vw) skewX(-4deg); filter: drop-shadow(0 0 18px rgba(225, 6, 0, 0.65)); animation: i2-car 1.4s cubic-bezier(.55, 0, .25, 1) 1.5s both; }
 .i2-car svg { width: 100%; height: auto; display: block; }
+
+/* ===== v1.16.4 — menu de modes, écran de charge sans logo, arrières détaillés ===== */
+.cine-brand { display: flex; align-items: baseline; justify-content: center; gap: 12px; padding-top: 26px; font-family: "Barlow Condensed", sans-serif; font-style: italic; }
+.cine-brand b { font-size: clamp(40px, 9vw, 74px); font-weight: 900; letter-spacing: 0.04em; color: #f4f1e8; text-shadow: 0 6px 34px rgba(225, 6, 0, 0.45); }
+.cine-brand span { font-family: "DM Mono", monospace; font-size: clamp(12px, 2.2vw, 19px); letter-spacing: 0.5em; color: var(--accent2); }
+.i2-car.x { width: clamp(104px, 16vw, 208px); }
+.rl-brand { text-align: center; padding: 14px 0 4px; font-family: "Barlow Condensed", sans-serif; font-style: italic; font-size: 22px; letter-spacing: 0.06em; color: #f4f1e8; }
+.rl-brand b { color: #fff; } .rl-brand span { font-family: "DM Mono", monospace; font-size: 11px; letter-spacing: 0.45em; color: var(--accent2); }
+
+.mode-menu { position: absolute; right: 14px; top: 104px; display: grid; gap: 10px; width: min(250px, 58vw); z-index: 6; }
+.mode-menu button { display: flex; align-items: center; gap: 10px; padding: 15px 18px; border: 1px solid var(--card-line, #34425a); border-left: 4px solid var(--accent); background: var(--glass, rgba(10, 15, 23, 0.8)); color: #fff; font: italic 800 21px "Barlow Condensed", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; text-align: left; cursor: pointer; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); backdrop-filter: blur(6px); transition: transform 0.12s, border-color 0.12s; }
+.mode-menu button:active { transform: scale(0.97); }
+.mode-menu button.primary { background: linear-gradient(105deg, var(--accent), var(--accent2)); border: none; border-left: 4px solid #ffd23c; box-shadow: 0 8px 26px rgba(255, 74, 31, 0.35); }
+.mode-menu button span { display: inline-flex; align-items: center; gap: 8px; }
+.mode-menu button.locked { opacity: 0.7; }
+.mode-back { position: absolute; left: 12px; top: 74px; z-index: 6; padding: 8px 16px; border: 1px solid var(--card-line, #34425a); background: var(--glass, rgba(10, 15, 23, 0.8)); color: #fff; font: italic 700 16px "Barlow Condensed", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }

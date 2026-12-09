@@ -735,10 +735,12 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   const padList: { x: number; z: number; big: boolean; group: THREE.Group; cool: number; t: number; can: THREE.Group }[] = [];
   const headMats: THREE.MeshStandardMaterial[] = [];
   const glbMats: THREE.MeshStandardMaterial[] = [];
+  const tailMats: THREE.MeshStandardMaterial[] = []; // barres de feux arrière des GLB
   const headGlows: THREE.SpriteMaterial[] = [];
   function updateHeadlights(): void {
     headMats.forEach((m) => { m.emissiveIntensity = isNight ? 2.6 : 0.08; });
     glbMats.forEach((m) => { m.emissiveIntensity = isNight ? 0.3 : 0; });
+    tailMats.forEach((m) => { m.emissiveIntensity = isNight ? 1.8 : 0.35; });
     headGlows.forEach((m) => { m.opacity = isNight ? 0.5 : 0; });
     carBeams.forEach((b) => { b.visible = isNight; });
   }
@@ -2699,6 +2701,27 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const w = bb.max.x - bb.min.x;
     const h = bb.max.y - bb.min.y;
     const zF = bb.max.z, zR = bb.min.z;
+
+    /* kit arrière détaillé : barre de feux pleine largeur, diffuseur, échappements —
+       l'arrière est aussi défini que l'avant sur tous les modèles */
+    const tailMat = new THREE.MeshStandardMaterial({ color: 0x8a1013, emissive: 0xff2222, emissiveIntensity: 0.35, roughness: 0.4 });
+    tailMats.push(tailMat);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.075, 0.06), tailMat);
+    tail.position.set(0, bb.min.y + h * 0.52, zR - 0.03);
+    tail.castShadow = true;
+    body.add(tail);
+    const diffMat = new THREE.MeshStandardMaterial({ color: 0x11151b, roughness: 0.85 });
+    const diff = new THREE.Mesh(new THREE.BoxGeometry(w * 0.68, h * 0.17, 0.22), diffMat);
+    diff.position.set(0, bb.min.y + h * 0.1, zR - 0.05);
+    body.add(diff);
+    const exhGeo = new THREE.CylinderGeometry(0.055, 0.062, 0.16, 10);
+    exhGeo.rotateX(Math.PI / 2);
+    const exhMat = new THREE.MeshStandardMaterial({ color: 0x353b43, roughness: 0.35, metalness: 0.8 });
+    for (const ex of [1, -1]) {
+      const pipe = new THREE.Mesh(exhGeo, exhMat);
+      pipe.position.set(ex * w * 0.22, bb.min.y + h * 0.17, zR - 0.09);
+      body.add(pipe);
+    }
 
     if (isPlayer) {
       for (const sx of [1, -1]) {
