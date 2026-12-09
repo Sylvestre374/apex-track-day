@@ -59,6 +59,7 @@ export default function App() {
   useEffect(() => { if (!introGo) return; const id = window.setTimeout(() => setIntro(false), 10800); return () => window.clearTimeout(id); }, [introGo]);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [flyover, setFlyover] = useState(false); // survol caméra de la piste avant le décompte
+  const [homeMode, setHomeMode] = useState<"menu" | "garage">("menu"); // menu de modes façon jeu pro
   const [goFlash, setGoFlash] = useState(0);
   const [results, setResults] = useState<ResultsData | null>(null);
   const [wrongWay, setWrongWay] = useState(false);
@@ -534,12 +535,21 @@ export default function App() {
         {intro && phase === "home" && (
           <div className={`intro2${introGo ? " go" : ""}`} onPointerDown={() => { setIntro(false); game().endIntro(); }} aria-hidden="true">
             <i className="i2-beam b1" /><i className="i2-beam b2" /><i className="i2-beam b3" />
+            <i className="i2-speed" aria-hidden="true" />
             <i className="i2-slash" />
             <div className="i2-logo">
               <div className="i2-word">{"APEX".split("").map((ch, k) => <b key={k} style={{ animationDelay: `${0.35 + k * 0.12}s` }}>{ch}</b>)}</div>
               <span className="i2-sub">OVERDRIVE</span>
               <i className="i2-line" />
             </div>
+            <i className="i2-car" aria-hidden="true">
+              <svg viewBox="0 0 64 26">
+                <path d="M3 17 L9 11 L20 9 L28 4 L44 4 L53 10 L61 13 L61 17 Z" fill="#e10600" />
+                <path d="M28 5 L42 5 L48 9 L26 9 Z" fill="#0d1117" />
+                <circle cx="16" cy="18" r="5.5" fill="#111318" /><circle cx="16" cy="18" r="2.2" fill="#9aa0a8" />
+                <circle cx="48" cy="18" r="5.5" fill="#111318" /><circle cx="48" cy="18" r="2.2" fill="#9aa0a8" />
+              </svg>
+            </i>
             <div className="i2-stats">{t("introTag")}</div>
             <span className="i2-skip">{t("tapSkip")}</span>
             <i className="i2-flash" />
@@ -552,9 +562,10 @@ export default function App() {
             <i className="cine-bar bottom" aria-hidden="true" />
             <i className="cine-streaks" aria-hidden="true" />
             <PassingCars loop />
-            <div className="cine-logo" aria-hidden="true"><LogoMark className="cine-mark" /><b>APEX</b><span>OVERDRIVE</span></div>
+            <div className="cine-brand" aria-hidden="true"><b>APEX</b><span>OVERDRIVE</span></div>
             <div className="loader-card">
-              <LogoMark className="loader-mark" />
+              <div className="loader-mark-wrap"><i className="loader-ring" aria-hidden="true" /><LogoMark className="loader-mark" /></div>
+              <div className="loader-word" aria-hidden="true"><b>APEX</b><span>OVERDRIVE</span></div>
               <div className="eyebrow"><span className="eyebrow-line" /> PRÉPARATION DE LA SESSION</div>
               <h3>{load?.label ?? "CLUB CIRCUIT"}</h3>
               <div className="loader-track">
@@ -567,6 +578,7 @@ export default function App() {
                     <circle cx="48" cy="18" r="5.5" fill="#111318" /><circle cx="48" cy="18" r="2.2" fill="#9aa0a8" />
                   </svg>
                 </em>
+                <i className="loader-sheen" aria-hidden="true" />
               </div>
               <div className="loader-meta"><span ref={loaderStageRef}>INITIALISATION…</span><strong ref={loaderPctRef}>0 %</strong></div>
             </div>
@@ -576,6 +588,7 @@ export default function App() {
         {/* ---------- chargement de course : tableau des adversaires ---------- */}
         {phase === "raceload" && (
           <div className="raceload">
+            <div className="rl-brand" aria-hidden="true"><b>APEX</b> <span>OVERDRIVE</span></div>
             <div className="rl-head">
               <div><small>{t("level")} {level + 1}</small><h2>{trackNow.name}</h2></div>
               <div className="rl-pct"><span ref={loaderStageRef} hidden /><strong ref={loaderPctRef}>0 %</strong></div>
@@ -602,6 +615,7 @@ export default function App() {
         {/* ---------- ACCUEIL (showroom) ---------- */}
         {phase === "home" && (
           <section className="home">
+            {homeMode === "garage" && <button className="mode-back" onClick={() => setHomeMode("menu")} aria-label={t("back")}>‹ {t("back")}</button>}
             <header className="topbar">
               <div className="tb-left">
                 <span className="chip-cur"><b>₵</b>{save.credits.toLocaleString("fr-FR")}</span>
@@ -615,15 +629,27 @@ export default function App() {
               </div>
             </header>
 
-            <nav className="class-tabs" aria-label="Classes">
-              {CLASS_LETTERS.map((L, k) => {
-                const has = CARS.some((c) => carClass(c) === k);
-                return <button key={L} disabled={!has} className={k === classTab ? "on" : ""} onClick={() => pickClass(k)}>{L}</button>;
-              })}
-            </nav>
+            {homeMode === "menu" && (
+              <nav className="mode-menu" aria-label={t("modes")}>
+                <button className={`primary${hl("career")}`} onClick={openCareer}>🏁 {t("career")}{tut === "career" && <Hand />}</button>
+                <button onClick={() => setHomeMode("garage")}>🔧 {t("garage")}</button>
+                <button onClick={() => setMsg(t("pvpLocked"))}><span>🔒 {t("pvp")}</span></button>
+              </nav>
+            )}
 
-            <button className="arrow l" aria-label="←" onClick={() => nav(-1)}>‹</button>
-            <button className="arrow r" aria-label="→" onClick={() => nav(1)}>›</button>
+            {homeMode === "garage" && (
+              <>
+                <nav className="class-tabs" aria-label="Classes">
+                  {CLASS_LETTERS.map((L, k) => {
+                    const has = CARS.some((c) => carClass(c) === k);
+                    return <button key={L} disabled={!has} className={k === classTab ? "on" : ""} onClick={() => pickClass(k)}>{L}</button>;
+                  })}
+                </nav>
+
+                <button className="arrow l" aria-label="←" onClick={() => nav(-1)}>‹</button>
+                <button className="arrow r" aria-label="→" onClick={() => nav(1)}>›</button>
+              </>
+            )}
 
             <aside className="car-card">
               <h2>{viewCar.name}</h2>
@@ -701,10 +727,6 @@ export default function App() {
               </div>
             )}
 
-            <div className="home-actions">
-              <button className="pvp" onClick={() => setMsg(t("pvpLocked"))}><span>🔒 {t("pvp")}</span></button>
-              <button className={`cta big${hl("career")}`} onClick={openCareer}>{t("career")}{tut === "career" && <Hand />}</button>
-            </div>
           </section>
         )}
 

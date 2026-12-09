@@ -239,9 +239,32 @@ function requestPaintTexture(modelKey: string, paint: number, apply: (tex: THREE
     const d = im.data;
     const pr = ((paint >> 16) & 255) / 255, pg = ((paint >> 8) & 255) / 255, pb = (paint & 255) / 255;
     const [ph, ps] = rgbToHsl(pr, pg, pb);
+    /* teinte dominante de la carrosserie : histogramme des pixels franchement colorés.
+       Ça permet de ne repeindre QUE la famille de teinte du corps — vitres, pneus,
+       décos neutres et phares gardent leur couleur d'origine quoi qu'il arrive. */
+    const hueHist = new Float64Array(36);
+    let satCount = 0, totCount = 0;
     for (let i = 0; i < d.length; i += 4) {
-      const [, s, l] = rgbToHsl(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
-      if (l < 0.28) continue; // vitres / pneus / ombres profondes : inchangés
+      const [h0, s0, l0] = rgbToHsl(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
+      totCount++;
+      if (s0 >= 0.3 && l0 > 0.12 && l0 < 0.95) { hueHist[Math.min(35, Math.floor(h0 * 36))] += s0; satCount++; }
+    }
+    let domH = 0, bestH = -1;
+    for (let b2 = 0; b2 < 36; b2++) if (hueHist[b2] > bestH) { bestH = hueHist[b2]; domH = (b2 + 0.5) / 36; }
+    const coloredBody = satCount / Math.max(1, totCount) > 0.06;
+    for (let i = 0; i < d.length; i += 4) {
+      const r0 = d[i] / 255, g0 = d[i + 1] / 255, b0 = d[i + 2] / 255;
+      const [h, s, l] = rgbToHsl(r0, g0, b0);
+      if (l < 0.1) continue; // pneus / ombres profondes : inchangés
+      if (b0 > r0 * 1.22 && b0 > g0 * 1.12 && l < 0.52) continue; // vitres bleutées : jamais teintées
+      let paintable: boolean;
+      if (coloredBody) {
+        const dh = Math.abs(h - domH);
+        paintable = s >= 0.3 || (s >= 0.12 && Math.min(dh, 1 - dh) < 0.15); // même famille de teinte que le corps
+      } else {
+        paintable = l >= 0.45; // carrosserie blanche/grise : zones claires uniquement
+      }
+      if (!paintable) continue;
       const ns = s < 0.15 ? ps * 0.85 : ps;
       const [r, g, b] = hslToRgb(ph, ns, l);
       d[i] = Math.round(r * 255); d[i + 1] = Math.round(g * 255); d[i + 2] = Math.round(b * 255);
@@ -712,10 +735,12 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   const padList: { x: number; z: number; big: boolean; group: THREE.Group; cool: number; t: number; can: THREE.Group }[] = [];
   const headMats: THREE.MeshStandardMaterial[] = [];
   const glbMats: THREE.MeshStandardMaterial[] = [];
+  const tailMats: THREE.MeshStandardMaterial[] = []; // barres de feux arrière des GLB
   const headGlows: THREE.SpriteMaterial[] = [];
   function updateHeadlights(): void {
     headMats.forEach((m) => { m.emissiveIntensity = isNight ? 2.6 : 0.08; });
     glbMats.forEach((m) => { m.emissiveIntensity = isNight ? 0.3 : 0; });
+    tailMats.forEach((m) => { m.emissiveIntensity = isNight ? 1.8 : 0.35; });
     headGlows.forEach((m) => { m.opacity = isNight ? 0.5 : 0; });
     carBeams.forEach((b) => { b.visible = isNight; });
   }
@@ -2676,6 +2701,27 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const w = bb.max.x - bb.min.x;
     const h = bb.max.y - bb.min.y;
     const zF = bb.max.z, zR = bb.min.z;
+
+    /* kit arrière détaillé : barre de feux pleine largeur, diffuseur, échappements —
+       l'arrière est aussi défini que l'avant sur tous les modèles */
+    const tailMat = new THREE.MeshStandardMaterial({ color: 0x8a1013, emissive: 0xff2222, emissiveIntensity: 0.35, roughness: 0.4 });
+    tailMats.push(tailMat);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.075, 0.06), tailMat);
+    tail.position.set(0, bb.min.y + h * 0.52, zR - 0.03);
+    tail.castShadow = true;
+    body.add(tail);
+    const diffMat = new THREE.MeshStandardMaterial({ color: 0x11151b, roughness: 0.85 });
+    const diff = new THREE.Mesh(new THREE.BoxGeometry(w * 0.68, h * 0.17, 0.22), diffMat);
+    diff.position.set(0, bb.min.y + h * 0.1, zR - 0.05);
+    body.add(diff);
+    const exhGeo = new THREE.CylinderGeometry(0.055, 0.062, 0.16, 10);
+    exhGeo.rotateX(Math.PI / 2);
+    const exhMat = new THREE.MeshStandardMaterial({ color: 0x353b43, roughness: 0.35, metalness: 0.8 });
+    for (const ex of [1, -1]) {
+      const pipe = new THREE.Mesh(exhGeo, exhMat);
+      pipe.position.set(ex * w * 0.22, bb.min.y + h * 0.17, zR - 0.09);
+      body.add(pipe);
+    }
 
     if (isPlayer) {
       for (const sx of [1, -1]) {

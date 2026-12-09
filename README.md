@@ -91,6 +91,20 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.16.4 — menu de modes, écran de charge sans logo, arrières de voitures détaillés
+
+- **Menu d'ouverture façon jeu pro** : à l'accueil, colonne de boutons à droite — **CARRIÈRE** (ouvre la liste des courses), **GARAGE** (rouleur de voitures, classes et fiches), **MULTIJOUER 🔒** (bientôt). Bouton RETOUR pour revenir au menu depuis le garage.
+- **Écran de charge** : le logo-badge disparaît — **APEX OVERDRIVE en grand en haut**, **8 voitures** (au lieu de 5) plus **larges** défilent sur la route animée. L'écran de chargement de course affiche aussi le mot-symbole en haut.
+- **Arrières des voitures redessinés** : sur les 12 modèles 3D, ajout d'une **barre de feux arrière pleine largeur** (rouge de jour, incandescente de nuit), d'un **diffuseur** sombre sous le pare-chocs et de **2 échappements** chromés — l'arrière est aussi défini que l'avant, cohérent sur toute la flotte.
+- Cache hors ligne passé à `apex-v1.6.4`.
+
+## v1.16.3 — vitres préservées au repaint, écran de charge pro, intro dynamique
+
+- **Vitres : vrai correctif** — la peinture ne se base plus sur un seuil de luminance (insuffisant : sur la voiture bleue, vitres et carrosserie sont toutes deux sombres). L'algorithme détecte maintenant la **teinte dominante de la carrosserie** dans la texture et ne repeint que cette famille de couleur : vitres bleutées/noires, pneus, phares et décos neutres gardent leur teinte d'origine sur **tous** les modèles (analyse pixel par pixel faite sur les 12 GLB).
+- **Écran de charge refait « jeu pro »** : logo avec **anneau pulsant + arc doré rotatif**, mot-symbole APEX OVERDRIVE, barre de progression avec **graduations, reflet balayant** et pourcentage en grand format tabulaire.
+- **Intro d'ouverture dynamique** : nouvelle couche de **lignes de vitesse** animées en fond, la voiture rouge **traverse l'écran** sous le titre, le sous-titre OVERDRIVE passe en dégradé orange/rouge — la séquence (rayons de lumière, slash rouge, lettres qui claquent, flash) joue à chaque démarrage à froid de l'application.
+- Cache hors ligne passé à `apex-v1.6.3`.
+
 ## v1.16.2 — décor style rallye
 
 - **Glissières rouge/blanc** : la barrière de sécurité devient galvanisée sur les lignes droites et **rouge sur l'abord de chaque virage serré** (±34 m autour de l'apex), comme les spéciales de rallye.
