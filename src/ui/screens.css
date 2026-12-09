@@ -505,3 +505,26 @@ h1, h2, h3 { text-wrap: balance; }
 .coach-mic { animation: coach-mic 3.4s ease-in-out infinite; transform-origin: 31px 47px; }
 @keyframes coach-mic { 50% { transform: rotate(2.5deg); } }
 @media (prefers-reduced-motion: reduce) { .coach-eyes, .coach-mic { animation: none; } }
+
+/* ===== APEX v1.15.1 — écran de charge redessiné + logo ===== */
+.cine-mark { width: clamp(60px, 12vh, 104px); height: auto; display: block; margin: 0 auto 16px; filter: drop-shadow(0 10px 30px rgba(255, 59, 47, 0.4)); animation: logo-in 2.2s cubic-bezier(.2, .8, .2, 1) both 0.5s; }
+.loader-mark { width: 52px; height: 52px; margin-bottom: 12px; filter: drop-shadow(0 6px 18px rgba(255, 59, 47, 0.35)); }
+
+.loader { background: radial-gradient(ellipse at 50% 30%, #141c29 0%, #05070b 72%); }
+.loader::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(-48deg, transparent 0 46px, rgba(255, 255, 255, 0.025) 46px 52px); pointer-events: none; }
+.loader::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: repeating-linear-gradient(-45deg, var(--accent) 0 14px, #0a0e14 14px 28px); opacity: 0.85; }
+
+.loader-card { background: rgba(10, 15, 23, 0.84); border: 1px solid rgba(255, 122, 47, 0.25); border-top: 3px solid var(--accent); backdrop-filter: blur(6px); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6); }
+.loader-track { background: #10161f; border-color: rgba(255, 122, 47, 0.2); }
+.loader-track i { background: linear-gradient(90deg, var(--accent), var(--accent2)); box-shadow: 0 0 16px rgba(255, 74, 31, 0.55); }
+.loader-meta strong { color: var(--accent2); font-size: 18px; }
+
+.raceload::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: repeating-linear-gradient(-45deg, var(--accent) 0 14px, #0a0e14 14px 28px); opacity: 0.85; }
+.raceload .rl-bar { background: #10161f; border: 1px solid rgba(255, 122, 47, 0.2); }
+.raceload .rl-bar i { background: linear-gradient(90deg, var(--accent), var(--accent2)); box-shadow: 0 0 14px rgba(255, 74, 31, 0.5); }
+
+/* ---------- survol caméra avant le départ ---------- */
+.flyover-skip { position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 40; padding: 12px 22px; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(10, 14, 20, 0.72); color: #fff; font-family: inherit; font-size: 15px; font-weight: 700; letter-spacing: 0.14em; cursor: pointer; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); backdrop-filter: blur(6px); transition: border-color 0.15s, background 0.15s; }
+.flyover-skip:hover { border-color: var(--accent); background: rgba(255, 74, 31, 0.18); }
+.flyover-skip:active { transform: scale(0.97); }
+.sw:disabled { opacity: 0.35; cursor: not-allowed; filter: saturate(0.4); }

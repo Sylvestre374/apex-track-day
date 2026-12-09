@@ -4,12 +4,12 @@ import { createGame, type FrameData, type ResultsData } from "./game/engine";
 import {
   CARS, TOTAL_LEVELS, PILOTS, SERIES, CLASS_LETTERS, CLASS_GATE, RIVALS,
   levelDef, carById, loadSave, persistSave, payoutFor, starsForPosition, starsForRace, isBoss, REPLAY_RATE, DAMAGE_BLOCK, repairCost, RADAR_FINE,
-  seriesOfLevel, seriesOpen, redeemValue, eraseSave, CHAPTER_MILESTONES, chapterReward, upgradedCar, paintedCar, PAINTS, upgradeCost, UPG_MAX, UPG_KEYS, carScore, carClass, rewardFor, dailyState, todayKey, DAILY_REWARDS,
+  seriesOfLevel, seriesOpen, redeemValue, eraseSave, CHAPTER_MILESTONES, chapterReward, upgradedCar, paintedCar, PAINTS, upgradeCost, UPG_MAX, UPG_KEYS, carScore, carClass, rewardFor, dailyState, todayKey, DAILY_REWARDS, PAINT_COST_GEMS,
   type SaveData, type Settings,
 } from "./game/data";
 import { tr } from "./i18n";
 import { Gyro } from "./gyro";
-import { Coach, DailyWindow, Hand, PassingCars, RoadGlyph, SettingsWindow, Star, TurnSign, fmt } from "./ui/parts";
+import { Coach, DailyWindow, Hand, LogoMark, PassingCars, RoadGlyph, SettingsWindow, Star, TurnSign, fmt } from "./ui/parts";
 import "./ui/screens.css";
 
 interface InstallPromptEvent extends Event {
@@ -58,6 +58,7 @@ export default function App() {
   useEffect(() => { if (!intro || introGo) return; const r = requestAnimationFrame(() => requestAnimationFrame(() => setIntroGo(true))); return () => cancelAnimationFrame(r); }, [intro, introGo]);
   useEffect(() => { if (!introGo) return; const id = window.setTimeout(() => setIntro(false), 10800); return () => window.clearTimeout(id); }, [introGo]);
   const [countdown, setCountdown] = useState<number | null>(null);
+  const [flyover, setFlyover] = useState(false); // survol caméra de la piste avant le décompte
   const [goFlash, setGoFlash] = useState(0);
   const [results, setResults] = useState<ResultsData | null>(null);
   const [wrongWay, setWrongWay] = useState(false);
@@ -202,6 +203,7 @@ export default function App() {
         if (n === 0) cdTimerRef.current = window.setTimeout(() => { setCountdown(null); cdTimerRef.current = null; }, 950);
       },
       onGo: () => { setPhase("race"); setGoFlash((k) => k + 1); },
+      onFlyover: (active) => { setFlyover(active); if (active) setCountdown(null); },
       onLap: (lap, last, _best, total) => {
         if (lap <= total && last !== null) setToast({ label: lap === total ? "DERNIER TOUR" : `TOUR ${String(lap).padStart(2, "0")}`, time: fmt(last) });
       },
@@ -378,11 +380,12 @@ export default function App() {
     setPhase("raceload");
     ensureLoaded(lv, true);
     if (tutRef.current === "race") setTut(null);
-    runLoader(levelDef(lv).track.name, () => { setPhase("countdown"); game().startRace(); });
+    runLoader(levelDef(lv).track.name, () => { setPhase("countdown"); game().startRaceFlyover(); });
   };
 
   const goHome = () => {
     setResults(null); setToast(null); setCountdown(null);
+    setFlyover(false);
     setPhase("home");
     game().closeGuide();
     game().toMenu();
@@ -400,7 +403,7 @@ export default function App() {
   const startStarsRef = useRef(0);
   const starsEarned = results ? (results.wrecked ? 0 : starsForRace(results.position, level)) : 0;
   const replayRate = startStarsRef.current >= 3 ? REPLAY_RATE : 1; // déjà 3★ : 5 % du gain
-  const gross = results ? Math.round((results.wrecked ? 0 : payoutFor(results.position, level) + starsEarned * 40) * replayRate) : 0;
+  const gross = results ? Math.round((results.wrecked ? 0 : payoutFor(results.position, level) + starsEarned * 20) * replayRate) : 0;
   const fineTotal = results?.fines ?? 0;
   const net = Math.max(0, gross - fineTotal);
   const resultsAppliedRef = useRef(false);
@@ -417,7 +420,9 @@ export default function App() {
         if (results.totalMs && results.position <= PILOTS) bestMs[level] = bestMs[level] === 0 ? results.totalMs : Math.min(bestMs[level], results.totalMs);
         const unlocked = !results.wrecked && results.position <= (isBoss(level) ? 1 : 3) ? Math.max(s.unlocked, Math.min(TOTAL_LEVELS, level + 2)) : s.unlocked;
         const damage = { ...s.damage, [selectedCar.id]: results.damage };
-        return { ...s, credits: s.credits + net, stars, bestPos, bestMs, unlocked, damage };
+        const bossWin = !results.wrecked && results.position === 1 && isBoss(level); // 💎 rare : battre un boss
+        const firstThree = starsEarned >= 3 && (s.stars[level] ?? 0) < 3; // 💎 rare : premier 3★ sur ce circuit
+        return { ...s, credits: s.credits + net, gems: s.gems + (bossWin ? 1 : 0) + (firstThree ? 1 : 0), stars, bestPos, bestMs, unlocked, damage };
       });
     }
     if (phase !== "finished") resultsAppliedRef.current = false;
@@ -532,7 +537,7 @@ export default function App() {
             <i className="i2-slash" />
             <div className="i2-logo">
               <div className="i2-word">{"APEX".split("").map((ch, k) => <b key={k} style={{ animationDelay: `${0.35 + k * 0.12}s` }}>{ch}</b>)}</div>
-              <span className="i2-sub">TRACK DAY</span>
+              <span className="i2-sub">OVERDRIVE</span>
               <i className="i2-line" />
             </div>
             <div className="i2-stats">{t("introTag")}</div>
@@ -547,8 +552,9 @@ export default function App() {
             <i className="cine-bar bottom" aria-hidden="true" />
             <i className="cine-streaks" aria-hidden="true" />
             <PassingCars loop />
-            <div className="cine-logo" aria-hidden="true"><b>APEX</b><span>TRACK DAY</span></div>
+            <div className="cine-logo" aria-hidden="true"><LogoMark className="cine-mark" /><b>APEX</b><span>OVERDRIVE</span></div>
             <div className="loader-card">
+              <LogoMark className="loader-mark" />
               <div className="eyebrow"><span className="eyebrow-line" /> PRÉPARATION DE LA SESSION</div>
               <h3>{load?.label ?? "CLUB CIRCUIT"}</h3>
               <div className="loader-track">
@@ -600,6 +606,7 @@ export default function App() {
               <div className="tb-left">
                 <span className="chip-cur"><b>₵</b>{save.credits.toLocaleString("fr-FR")}</span>
                 <span className="chip-cur"><Star on />{totalStars}</span>
+                <span className="chip-cur">💎 {save.gems}</span>
               </div>
               <div className="tb-right">
                 {(installEvt || (isIOS && !isStandalone)) && <button className="round" aria-label={t("install")} onClick={() => { if (installEvt) { const e = installEvt; setInstallEvt(null); void e.prompt(); } else setHint(t("installIos")); }}>⤓</button>}
@@ -648,6 +655,7 @@ export default function App() {
                   <header className="win-head">
                     <h2>{viewCar.name}</h2>
                     <span className="chip-cur"><b>₵</b>{save.credits.toLocaleString("fr-FR")}</span>
+                    <span className="chip-cur">💎 {save.gems}</span>
                     <button className="win-back" onClick={() => setUpgOpen(false)} aria-label={t("back")}>✕</button>
                   </header>
                   <div className="upg-body">
@@ -656,10 +664,19 @@ export default function App() {
                       <div className="swatches">
                         <button role="radio" aria-checked={!(save.paints[viewCar.id] ?? 0)} className={`sw sw-default ${!(save.paints[viewCar.id] ?? 0) ? "on" : ""}`} title={t("paintDefault")} aria-label={t("paintDefault")} style={{ background: viewCar.paintCss }}
                           onClick={() => update((s) => ({ ...s, paints: { ...s.paints, [viewCar.id]: 0 } }))}><small>★</small></button>
-                        {PAINTS.map((pt, pi) => (
-                          <button key={pt.css} role="radio" aria-checked={(save.paints[viewCar.id] ?? 0) === pi + 1} aria-label={pt.name} title={pt.name} className={`sw ${(save.paints[viewCar.id] ?? 0) === pi + 1 ? "on" : ""}`} style={{ background: pt.css }}
-                            onClick={() => update((s) => ({ ...s, paints: { ...s.paints, [viewCar.id]: pi + 1 } }))} />
-                        ))}
+                        {PAINTS.map((pt, pi) => {
+                          const ownedPaint = save.paintsOwned.includes(pi + 1);
+                          const canBuy = ownedPaint || save.gems >= PAINT_COST_GEMS;
+                          return (
+                            <button key={pt.css} role="radio" aria-checked={(save.paints[viewCar.id] ?? 0) === pi + 1} aria-label={pt.name} title={ownedPaint ? pt.name : `${pt.name} · 💎${PAINT_COST_GEMS}`} className={`sw ${(save.paints[viewCar.id] ?? 0) === pi + 1 ? "on" : ""}`} style={{ background: pt.css }}
+                              disabled={!canBuy}
+                              onClick={() => {
+                                if (ownedPaint) { update((s) => ({ ...s, paints: { ...s.paints, [viewCar.id]: pi + 1 } })); return; }
+                                if (save.gems < PAINT_COST_GEMS) { setHint(tr(save.settings.lang, "needGem")); return; }
+                                update((s) => ({ ...s, gems: s.gems - PAINT_COST_GEMS, paintsOwned: [...s.paintsOwned, pi + 1], paints: { ...s.paints, [viewCar.id]: pi + 1 } }));
+                              }} />
+                          );
+                        })}
                       </div>
                     </div>
                     {UPG_KEYS.map((k, ki) => {
@@ -875,6 +892,10 @@ export default function App() {
         )}
 
         {goFlash > 0 && <div key={goFlash} className="start-flash" aria-hidden="true" />}
+
+        {flyover && (
+          <button className="flyover-skip" onClick={() => game().skipFlyover()}>{t("skip")} ▸</button>
+        )}
 
         {countdown !== null && (
           <div className="countdown">

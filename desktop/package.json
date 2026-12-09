@@ -1,7 +1,7 @@
 {
   "name": "apex-track-day-desktop",
   "version": "1.1.0",
-  "description": "APEX Track Day — application Windows (Electron)",
+  "description": "APEX OVERDRIVE — application Windows (Electron)",
   "author": "APEX Motorsport",
   "main": "main.cjs",
   "private": true,
@@ -16,7 +16,7 @@
   },
   "build": {
     "appId": "com.apex.trackday",
-    "productName": "APEX Track Day",
+    "productName": "APEX Overdrive",
     "copyright": "APEX Motorsport",
     "directories": { "output": "release", "buildResources": "build" },
     "files": ["main.cjs", "app/**/*", "build/icon.png"],
@@ -29,8 +29,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "APEX Track Day"
+      "shortcutName": "APEX Overdrive"
     },
-    "artifactName": "APEX-Track-Day-${version}-${arch}.${ext}"
+    "artifactName": "APEX-Overdrive-${version}-${arch}.${ext}"
   }
 }

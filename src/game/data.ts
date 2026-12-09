@@ -1,4 +1,4 @@
-/* APEX Track Day — catalogue voitures, circuits, niveaux & sauvegarde */
+/* APEX OVERDRIVE — catalogue voitures, circuits, niveaux & sauvegarde */
 
 export type BodyStyle = "coupe65" | "gt" | "proto" | "openwheel" | "drift80" | "jdm" | "classic" | "hyper" | "wedge";
 
@@ -664,13 +664,12 @@ export function starsForPosition(pos: number): number {
 }
 
 export function payoutFor(pos: number, level: number): number {
-  if (isBoss(level)) return pos === 1 ? (300 + level * 14) * 3 : 50 + level * 2;
-  // revenus calibrés pour que chaque voiture soit accessible vers son niveau
-  // de déblocage, avec un peu de rejouabilité (réparations et radars comprises)
-  return pos === 1 ? 300 + level * 14 :
-    pos === 2 ? 190 + level * 9 :
-    pos === 3 ? 120 + level * 6 :
-    50 + level * 2;
+  if (isBoss(level)) return pos === 1 ? (160 + level * 7) * 2 : 28 + level;
+  // économie resserrée : chaque victoire compte davantage, les voitures se méritent
+  return pos === 1 ? 160 + level * 7 :
+    pos === 2 ? 100 + level * 4 :
+    pos === 3 ? 60 + level * 3 :
+    28 + level;
 }
 
 export const RADAR_FINE = 150;
@@ -707,6 +706,8 @@ export interface SaveData {
   upgrades: Record<string, number[]>; // [moteur, pneus, aéro] niveaux 0..5 par voiture
   chapters: string[]; // récompenses de chapitre réclamées, ex. "3:20"
   paints: Record<string, number>; // peinture choisie par voiture (0 = d'origine)
+  gems: number; // diamants : monnaie rare, sert à acheter les peintures
+  paintsOwned: number[]; // index de peintures déjà achetées (payables une seule fois)
 }
 
 export function repairCost(damage: number): number {
@@ -733,6 +734,8 @@ export function defaultSave(): SaveData {
     upgrades: {},
     chapters: [],
     paints: {},
+    gems: 2,
+    paintsOwned: [],
   };
 }
 
@@ -807,6 +810,11 @@ export function loadSave(): SaveData {
         return out;
       })(),
       chapters: Array.isArray(d.chapters) ? d.chapters.filter((x): x is string => typeof x === "string" && /^\d{1,2}:(10|20|30)$/.test(x)) : [],
+      gems: Math.round(clampN((d as { gems?: unknown }).gems, 0, 999, base.gems)),
+      paintsOwned: Array.isArray((d as { paintsOwned?: unknown }).paintsOwned)
+        ? [...new Set(((d as { paintsOwned?: unknown[] }).paintsOwned as unknown[])
+            .filter((x): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0 && x < PAINTS.length))]
+        : [],
     };
   } catch {
     return defaultSave();
@@ -901,10 +909,12 @@ export function levelRefCar(level: number): { topSpeed: number; accel: number; g
 
 /* récompenses affichées avant la course */
 export function rewardFor(pos: 1 | 2 | 3, level: number): number {
-  return payoutFor(pos, level) + starsForPosition(pos) * 40;
+  return payoutFor(pos, level) + starsForPosition(pos) * 20;
 }
 
-export const DAILY_REWARDS = [300, 500, 800, 1200, 1800, 2500, 5000];
+export const DAILY_REWARDS = [150, 250, 400, 600, 900, 1300, 2500];
+
+export const PAINT_COST_GEMS = 1; // une peinture coûte 1 💎, achetée une seule fois
 
 export function todayKey(): string {
   const d = new Date();

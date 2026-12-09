@@ -1,4 +1,4 @@
-# APEX — Track Day
+# APEX OVERDRIVE
 
 Jeu de course 3D (Three.js + React + Vite) : 100 niveaux en 10 séries, 13 voitures.
 Fonctionne en site web, en **application installable (PWA)**, en **application Windows (.exe)** et en **application Android (.apk)**. Tout est embarqué (polices comprises) : aucun accès réseau n'est nécessaire pour jouer.
@@ -43,7 +43,7 @@ Résultat dans `desktop\release\` : un installateur (`APEX-Track-Day-…-x64.exe
 Pour tester sans installer : `npm run build` puis `cd desktop && npm install && npm start`.
 
 ### 3. Application Android (.apk)
-**Sans rien installer** : poussez le projet sur GitHub. L'onglet *Actions* (workflow *Build APEX Track Day*) compile l'installateur Windows **et** l'APK, téléchargeables dans *Artifacts* (ou dans *Releases* si vous poussez un tag `v1.1.0`).
+**Sans rien installer** : poussez le projet sur GitHub. L'onglet *Actions* (workflow *Build APEX OVERDRIVE*) compile l'installateur Windows **et** l'APK, téléchargeables dans *Artifacts* (ou dans *Releases* si vous poussez un tag `v1.1.0`).
 
 **En local** (Android Studio ou JDK 21 + SDK Android) :
 ```bash
@@ -90,6 +90,36 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **HUD mobile épuré** : cartes translucides et compactes, vitesse centrée, radar réduit, boutons plus petits et transparents pour garder l'écran dégagé.
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
+
+## v1.16.2 — décor style rallye
+
+- **Glissières rouge/blanc** : la barrière de sécurité devient galvanisée sur les lignes droites et **rouge sur l'abord de chaque virage serré** (±34 m autour de l'apex), comme les spéciales de rallye.
+- **Chevrons d'abordée** : 4 panneaux flèches rouge/blanc par virage serré, placés à l'extérieur avant l'apex, pointant l'intérieur du virage et orientés face aux voitures qui arrivent.
+- **Végétation dense** : en forêt et en montagne, la moitié des arbres deviennent des **sapins** (tronc + étages de cônes), presque deux fois plus nombreux (470 arbres, 410 buissons) et plus proches de la piste — les sous-bois défilent au bord du bitume.
+- **Montagnes habillées** : anneau de **contreforts** (collines basses) qui relie les sommets au sol, et **calottes de neige** sur les pics (toujours en montagne, et en forêt sous la neige).
+- Cache hors ligne passé à `apex-v1.6.2`.
+
+## v1.16.1 — le jeu s'appelle APEX OVERDRIVE
+
+- Renommage partout : titre de l'onglet, description, manifest PWA (nom installé sur le téléphone), écrans d'intro et de chargement, panneaux publicitaires et portique de la ligne de départ dans le monde 3D, application Android (Capacitor) et installateur Windows (Electron). Le logo « A » reste inchangé.
+- Cache hors ligne passé à `apex-v1.6.1` pour que les PWA déjà installées reprennent le nouveau nom.
+
+## v1.16.0 — survol caméra au départ, feux vivants, peinture en 💎, économie resserrée
+
+- **Survol de la piste au départ de chaque course (~10 s)** : la caméra part d'un grand plan large en orbite, passe en rasant au-dessus de la grille des adversaires, puis se pose derrière votre voiture — le décompte 3-2-1 démarre pendant le passage bas, et la course s'élance à la pose. Bouton **PASSER ▸** en bas à droite pour démarrer tout de suite.
+- **Feux vivants intégrés aux modèles 3D** : halos de phares la nuit, **feux stop rouges au freinage** et **clignotants** du côté du virage sur toutes les voitures (GLB et carrosseries procédurales), en plus des feux émissifs jour/nuit déjà présents dans les modèles.
+- **Peinture sélective** : repeindre une voiture ne teinte plus les vitres ni les pneus — la texture d'origine est recoloriée pixel par pixel et seules les zones claires (carrosserie) changent de teinte ; vitres teintées restent noires, vitres claires restent claires.
+- **Diamants 💎 (nouvelle monnaie rare)** : on en gagne 2 au départ, +1 en battant un boss, +1 au premier 3★ d'un circuit. Chaque peinture coûte **1 💎**, achetée une seule fois puis réutilisable à volonté sur toutes vos voitures.
+- **Économie resserrée** : gains de course divisés d'environ moitié (1er : 160 ₵ + niveau × 7 au lieu de 300 ₵ + niveau × 14, boss ×2 au lieu de ×3), étoiles à 20 ₵ au lieu de 40, cadeaux quotidiens réduits — les voitures se méritent à nouveau.
+- **IA plus maligne** : aspiration dans le sillage, dépassement par l'intérieur des virages serrés, freinage tardif calculé et nitro d'attaque quand elle est en chasse.
+- **Qualité d'image** : pixel ratio jusqu'à 2,6 sur écrans denses et ombres en 3072 px en réglage « haute ».
+- Cache hors ligne passé à `apex-v1.6.0`.
+
+## v1.15.1 — vrai logo de course, écran de charge redessiné
+
+- **Nouveau logo** : un « A » de course penché (dégradé rouge/orange) dont la barre transversale est une route avec bandes centrales, sur fond carbone — l'icône d'application, les favicons et l'icône maskable Android/iOS sont régénérés depuis `public/icons/logo.svg`.
+- **Écran de charge refait** : le badge-logo entre en scène avec le mot APEX, fond carbone à rayures diagonales animées, carte de progression translucide avec liseré orange, barre de progression incandescente et bande damier rouge en bas — sur l'écran d'intro et l'écran de chargement de course.
+- Cache hors ligne passé à `apex-v1.5.1` (les nouvelles icônes sont retéléchargées).
 
 ## v1.15.0 — voitures redressées, feux d'origine, nitro épuré, interface retravaillée
 

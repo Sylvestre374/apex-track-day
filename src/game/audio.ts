@@ -1,4 +1,4 @@
-/* APEX Track Day — synthèse audio WebAudio (aucun asset externe) */
+/* APEX OVERDRIVE — synthèse audio WebAudio (aucun asset externe) */
 
 export class RaceAudio {
   private ctx: AudioContext | null = null;
