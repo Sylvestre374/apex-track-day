@@ -687,9 +687,6 @@ export interface Settings {
   quality: "medium" | "high";
   lang: Lang;
   tiltSens: number; // sensibilité de l'inclinaison du téléphone, 0.2..1.6
-  hudCompact: boolean; // HUD allégé : écart adversaires masqué
-  leftHanded: boolean; // commandes tactiles inversées (main gauche)
-  colorSafe: boolean; // palette adaptée au daltonisme (vert → bleu)
 }
 
 export interface SaveData {
@@ -731,7 +728,7 @@ export function defaultSave(): SaveData {
     touchMode: "gyro",
     tutorialDone: false,
     damage: {},
-    settings: { music: 0.8, sound: 0.9, blur: true, camera: "behind", quality: "high", lang: "fr", tiltSens: 0.6, hudCompact: false, leftHanded: false, colorSafe: false },
+    settings: { music: 0.8, sound: 0.9, blur: true, camera: "behind", quality: "high", lang: "fr", tiltSens: 0.6 },
     daily: { last: "", streak: 0 },
     redeemed: [],
     bestMs: Array(TOTAL_LEVELS).fill(0),
@@ -808,9 +805,6 @@ export function loadSave(): SaveData {
       quality: ds.quality === "medium" ? "medium" : "high",
       tiltSens: clampN(ds.tiltSens, 0.2, 1.6, base.settings.tiltSens),
       lang: ds.lang === "en" || ds.lang === "es" || ds.lang === "pt" || ds.lang === "fr" ? ds.lang : base.settings.lang,
-      hudCompact: typeof ds.hudCompact === "boolean" ? ds.hudCompact : base.settings.hudCompact,
-      leftHanded: typeof ds.leftHanded === "boolean" ? ds.leftHanded : base.settings.leftHanded,
-      colorSafe: typeof ds.colorSafe === "boolean" ? ds.colorSafe : base.settings.colorSafe,
     };
     const dl = d.daily as { last?: unknown; streak?: unknown } | undefined;
     const daily = dl && typeof dl.last === "string" && (dl.last === "" || DAY_RE.test(dl.last))

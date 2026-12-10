@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { LANGS, tr } from "../i18n";
 import { DAILY_REWARDS, redeemValue, type Lang, type SaveData, type Settings } from "../game/data";
 import type { Gyro } from "../gyro";
@@ -217,22 +217,6 @@ function KeyCap({ k, kind, wide }: { k: string; kind?: string; wide?: boolean })
   return <span className={`kcap ${kind ?? ""} ${wide ? "wide" : ""}`}>{k}</span>;
 }
 
-export function CountUp({ value, ms = 900 }: { value: number; ms?: number }) {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    let raf = 0;
-    const t0 = performance.now();
-    const tick = (now: number) => {
-      const k = Math.min(1, (now - t0) / ms);
-      setN(Math.round(value * (1 - Math.pow(1 - k, 3))));
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value, ms]);
-  return <>{n.toLocaleString("fr-FR")}</>;
-}
-
 export function SettingsWindow(p: {
   save: SaveData;
   isTouch: boolean;
@@ -282,10 +266,6 @@ export function SettingsWindow(p: {
               <Slider label="sound" value={s.sound} lang={L} onChange={(v) => p.onSettings({ sound: v })} />
               <div className="set-row"><span className="set-label">{tr(L, "blur")}</span>
                 <Seg value={s.blur ? "on" : "off"} opts={[{ id: "on", label: tr(L, "on") }, { id: "off", label: tr(L, "off") }]} onChange={(v) => p.onSettings({ blur: v === "on" })} /></div>
-              <div className="set-row"><span className="set-label">{tr(L, "hudCompact")}</span>
-                <Seg value={s.hudCompact ? "on" : "off"} opts={[{ id: "on", label: tr(L, "on") }, { id: "off", label: tr(L, "off") }]} onChange={(v) => p.onSettings({ hudCompact: v === "on" })} /></div>
-              <div className="set-row"><span className="set-label">{tr(L, "colorSafe")}</span>
-                <Seg value={s.colorSafe ? "on" : "off"} opts={[{ id: "on", label: tr(L, "on") }, { id: "off", label: tr(L, "off") }]} onChange={(v) => p.onSettings({ colorSafe: v === "on" })} /></div>
               <div className="set-row"><span className="set-label">{tr(L, "camera")}</span>
                 <Seg value={s.camera} opts={[{ id: "behind", label: tr(L, "camBehind") }, { id: "up", label: tr(L, "camUp") }]} onChange={(v) => p.onSettings({ camera: v })} /></div>
               <div className="set-row"><span className="set-label">{tr(L, "quality")}</span>
@@ -308,10 +288,6 @@ export function SettingsWindow(p: {
                   { id: "buttons", label: tr(L, "opButton") }, { id: "auto", label: tr(L, "opAuto") },
                   ...(p.isTouch ? [{ id: "gyro" as const, label: tr(L, "opTilt") }] : []),
                 ]} onChange={p.onMode} /></div>
-              {p.isTouch && (
-                <div className="set-row"><span className="set-label">{tr(L, "leftHanded")}</span>
-                  <Seg value={s.leftHanded ? "on" : "off"} opts={[{ id: "on", label: tr(L, "on") }, { id: "off", label: tr(L, "off") }]} onChange={(v) => p.onSettings({ leftHanded: v === "on" })} /></div>
-              )}
               {p.isTouch && save.touchMode === "gyro" && (
                 <Range label="tiltSens" value={s.tiltSens} min={0.2} max={1.6} step={0.05} lang={L} onChange={(v) => p.onSettings({ tiltSens: v })} />
               )}
