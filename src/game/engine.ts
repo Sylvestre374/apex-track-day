@@ -9,6 +9,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RaceAudio } from "./audio";
+import { CACHE_NAME } from "../offline";
 import type { CarDef, LevelDef, TrackDef } from "./data";
 import { AI_TUNING, CAR_MODELS, RADAR_FINE, RIVALS, RIVAL_MODELS, bossOf, levelRefCar } from "./data";
 
@@ -218,9 +219,9 @@ function rasterGlassTri(mask: Uint8Array, uvs: number[][]): void {
   const sgn = area > 0 ? 1 : -1;
   for (let py = minY; py <= maxY; py++) for (let px = minX; px <= maxX; px++) {
     const fx = px + 0.5, fy = py + 0.5;
-    const e0 = (fx - ax) * (by - ay) - (fy - ay) * (bx - ax);
-    const e1 = (fx - bx) * (cy - by) - (fy - by) * (cx - bx);
-    const e2 = (fx - cx) * (ay - cy) - (fy - cy) * (ax - cx);
+    const e0 = (bx - ax) * (fy - ay) - (by - ay) * (fx - ax);
+    const e1 = (cx - bx) * (fy - by) - (cy - by) * (fx - bx);
+    const e2 = (ax - cx) * (fy - cy) - (ay - cy) * (fx - cx);
     if (e0 * sgn >= 0 && e1 * sgn >= 0 && e2 * sgn >= 0) mask[py * GLASS_RES + px] = 1;
   }
 }
@@ -2946,9 +2947,19 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
   async function loadCarModel(key: string, url: string): Promise<void> {
     try {
-      let res: Response | undefined = typeof caches !== "undefined" ? await caches.match(url, { ignoreVary: true }) : undefined;
-      if (!res) res = await fetch(url);
+      let res: Response | undefined;
+      if (typeof caches !== "undefined") {
+        const cache = await caches.open(CACHE_NAME);
+        res = await cache.match(url, { ignoreVary: true });
+      }
+      if (!res) res = await fetch(url + "?v=" + CACHE_NAME, { cache: "reload" });
       if (!res || !res.ok) throw new Error(url);
+      if (typeof caches !== "undefined") {
+        try {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(url, res.clone());
+        } catch { /* quota : le SW recopiera depuis le réseau */ }
+      }
       const buf = await res.arrayBuffer();
       const gltf = await gltfLoader.parseAsync(buf, "");
       const g = normalizeCarModel(gltf.scene);
