@@ -91,6 +91,13 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.17.1 — correctifs confort (fantôme fondu, auto-qualité entre les courses)
+
+- **Fantôme fondu par distance** : la voiture-fantôme devient invisible quand elle est sur votre trajectoire (moins de 3,5 m) et apparaît progressivement quand elle s'en écarte — plus de teinte bleue parasite sur votre voiture au passage de la ligne.
+- **Auto-qualité sans à-coups** : la détection de fps lents ne change plus les graphismes en pleine course ; la bascule en qualité moyenne est appliquée entre deux courses, au chargement du niveau suivant.
+- **Pluie limitée à la course** : les gouttes n'apparaissent plus dans les menus ni la salle d'exposition.
+- Cache hors ligne passé à `apex-v1.7.1`.
+
 ## v1.17.0 — gameplay et sensations (écarts, drift→nitro, fantôme, pluie, auto-qualité)
 
 - **Écarts en direct** : le HUD affiche en permanence l'écart en secondes avec la voiture juste devant (▲) et celle juste derrière (▼), calculés sur la progression réelle de chaque pilote.

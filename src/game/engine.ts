@@ -759,12 +759,14 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   let rainK = 1;
   let rainPts: THREE.Points | null = null;
   let ghostMesh: THREE.Group | null = null;
+  let ghostMat: THREE.MeshBasicMaterial | null = null;
   let ghostKey = "";
   let ghostTime = 0;
   let ghostPts: number[] = [];
   let ghostRec: number[] = [];
   let ghostAcc = 0;
   let autoQualityDone = false;
+  let pendingQualityDrop = false;
   let qFrames = 0;
   let qAccum = 0;
 
@@ -790,6 +792,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     if (!ghostPts.length) return;
     const g = new THREE.Group();
     const mat = new THREE.MeshBasicMaterial({ color: 0x4fc3ff, transparent: true, opacity: 0.28, depthWrite: false });
+    ghostMat = mat;
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 4.4), mat);
     body.position.y = 0.5;
     const cab = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 2), mat);
@@ -845,6 +848,11 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     }
     attr.needsUpdate = true;
     rainPts.position.set(camera.position.x, 0, camera.position.z);
+  }
+
+  function updateRainVisible(): void {
+    if (!rainPts) return;
+    rainPts.visible = mode === "race" || mode === "countdown" || mode === "flyover" || mode === "finished";
   }
 
   function disposeWorld(): void {
@@ -4318,6 +4326,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       cloudGroup.rotation.y += dt * 0.004;
       updateParticles(dt);
       updateRain(dt);
+      updateRainVisible();
 
       if (mode === "flyover" && flyoverT >= FLYOVER_CD) {
         cdT += dt;
@@ -4411,6 +4420,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
               ghostMesh.position.set(ghostPts[i0] + (ghostPts[i1] - ghostPts[i0]) * k, 0, ghostPts[i0 + 1] + (ghostPts[i1 + 1] - ghostPts[i0 + 1]) * k);
               ghostMesh.rotation.y = ghostPts[i0 + 2] + (ghostPts[i1 + 2] - ghostPts[i0 + 2]) * k;
             }
+            if (ghostMat) {
+              const d = Math.hypot(ghostMesh.position.x - player.pos.x, ghostMesh.position.z - player.pos.z);
+              ghostMat.opacity = clamp((d - 3.5) / 7, 0, 0.28);
+            }
           }
           ghostMesh.visible = show;
         }
@@ -4424,10 +4437,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
             qAccum = 0;
             if (fps < 34) {
               autoQualityDone = true;
-              if (quality === "high") {
-                applyQuality(true);
-                cb.onSession("QUALITÉ AJUSTÉE");
-              }
+              if (quality === "high") pendingQualityDrop = true;
             }
           }
         }
@@ -4648,6 +4658,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
   return {
     loadLevel(level: LevelDef, car: CarDef, damage = 0): void {
+      if (pendingQualityDrop && quality === "high") {
+        pendingQualityDrop = false;
+        applyQuality(true);
+      }
       applyTheme(level.track.theme);
       LV_VARIANT = level.index % 4;
       disposeWorld();
