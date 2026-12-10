@@ -9,7 +9,7 @@ import {
 } from "./game/data";
 import { tr } from "./i18n";
 import { Gyro } from "./gyro";
-import { Coach, DailyWindow, Hand, LogoMark, PassingCars, RoadGlyph, SettingsWindow, Star, TurnSign, fmt } from "./ui/parts";
+import { Coach, CountUp, DailyWindow, Hand, LogoMark, PassingCars, RoadGlyph, SettingsWindow, Star, TurnSign, fmt } from "./ui/parts";
 import "./ui/screens.css";
 
 interface InstallPromptEvent extends Event {
@@ -169,6 +169,18 @@ export default function App() {
     });
   };
   const patchSettings = (patch: Partial<Settings>) => update((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("vibrate" in navigator)) return;
+    const h = (e: PointerEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && typeof el.closest === "function" && el.closest("button")) {
+        try { navigator.vibrate(8); } catch { /* vibration indisponible */ }
+      }
+    };
+    window.addEventListener("pointerdown", h, { capture: true });
+    return () => window.removeEventListener("pointerdown", h, { capture: true });
+  }, []);
 
   const game = () => apiRef.current as unknown as ReturnType<typeof createGame>;
 
@@ -549,7 +561,7 @@ export default function App() {
   );
 
   return (
-    <div className={`game-shell${isTouch ? " touch-ui" : ""}`}>
+    <div className={`game-shell${isTouch ? " touch-ui" : ""}${save.settings.colorSafe ? " cb" : ""}`}>
       <div id="viewport" ref={mountRef} aria-label="Vue 3D du circuit">
         <div className="speed-vignette" ref={vignetteRef} aria-hidden="true" />
         <div className="speedlines" ref={linesRef} aria-hidden="true" />
@@ -640,9 +652,9 @@ export default function App() {
             {homeMode === "garage" && <button className="mode-back" onClick={() => setHomeMode("menu")} aria-label={t("back")}>‹ {t("back")}</button>}
             <header className="topbar">
               <div className="tb-left">
-                <span className="chip-cur"><b>₵</b>{save.credits.toLocaleString("fr-FR")}</span>
-                <span className="chip-cur"><Star on />{totalStars}</span>
-                <button className="chip-cur clickable" onClick={() => setHomeMode("garage")} aria-label={t("garage")}>💎 {save.gems}</button>
+                <span className="chip-cur"><b>₵</b><b key={save.credits} className="cur-val">{save.credits.toLocaleString("fr-FR")}</b></span>
+                <span className="chip-cur"><Star on /><b key={totalStars} className="cur-val">{totalStars}</b></span>
+                <button className="chip-cur clickable" onClick={() => setHomeMode("garage")} aria-label={t("garage")}>💎 <b key={save.gems} className="cur-val">{save.gems}</b></button>
               </div>
               <div className="tb-right">
                 {(installEvt || (isIOS && !isStandalone)) && <button className="round" aria-label={t("install")} onClick={() => { if (installEvt) { const e = installEvt; setInstallEvt(null); void e.prompt(); } else setHint(t("installIos")); }}>⤓</button>}
@@ -673,6 +685,7 @@ export default function App() {
               </>
             )}
 
+            {homeMode === "garage" ? (
             <aside className="car-card">
               <h2>{viewCar.name}</h2>
               <div className="bars">
@@ -696,6 +709,12 @@ export default function App() {
                 <button className="cta-s buy" disabled={save.credits < viewCar.price} onClick={buyOrSelect}>{t("buy")} ₵{viewCar.price.toLocaleString("fr-FR")}</button>
               )}
             </aside>
+            ) : (
+              <aside className="car-card mini">
+                <h2>{viewCar.name}</h2>
+                <div className="score-line">{t("score")} <b>{carScore(viewUp)}</b> · {CLASS_LETTERS[carClass(viewCar)]}</div>
+              </aside>
+            )}
 
             {upgOpen && (
               <div className="modal-back" onPointerDown={(e) => { if (e.target === e.currentTarget) { setPreviewPaint(null); setUpgOpen(false); } }}>
@@ -771,6 +790,10 @@ export default function App() {
               <header className="win-head">
                 <button className="win-back" onClick={goHome} aria-label={t("back")}>‹</button>
                 <h2>{t("career")}</h2>
+                <div className="career-prog" aria-hidden="true">
+                  <em><i style={{ width: `${Math.round((save.bestPos.filter((p) => p > 0).length / TOTAL_LEVELS) * 100)}%` }} /></em>
+                  <span>{t("careerDone", { n: save.bestPos.filter((p) => p > 0).length, m: TOTAL_LEVELS })}</span>
+                </div>
                 <span className="chip-cur"><Star on />{totalStars}</span>
                 <span className="chip-cur"><b>₵</b>{save.credits.toLocaleString("fr-FR")}</span>
               </header>
@@ -873,7 +896,7 @@ export default function App() {
 
         {/* ---------- HUD ---------- */}
         {hudVisible && (
-          <div className="hud2">
+          <div className={`hud2${save.settings.hudCompact ? " compact" : ""}`}>
             <div className="h2-tl">
               {(phase === "race" || phase === "countdown") && (
                 <button className="h2-pause" aria-label={t("pause")} onPointerDown={(e) => { e.preventDefault(); game().pause(); }}><i /><i /></button>
@@ -911,7 +934,7 @@ export default function App() {
             {inRadar !== null && phase === "race" && <div className="radar-zone"><span>⌖</span> RADAR {inRadar} KM/H</div>}
 
             {isTouch ? (
-              <div className="h2-controls">
+              <div className={`h2-controls${save.settings.leftHanded ? " lh" : ""}`}>
                 <div className="h2-steer">
                   {(save.touchMode === "buttons" || (save.touchMode === "gyro" && gyroDead)) && (
                     <>
@@ -1046,7 +1069,7 @@ export default function App() {
                   {recordFlash && <div className="record-flash">🏆 {t("recordBeaten")}</div>}
                   <div><small>{t("totalTime")}</small><strong>{fmt(results.totalMs)}</strong></div>
                   <div><small>{t("bestLap")}</small><strong className="amber">{fmt(results.bestMs)}</strong></div>
-                  <div><small>{t("gains")}</small><strong className="green">+{gross.toLocaleString("fr-FR")} ₵</strong></div>
+                  <div><small>{t("gains")}</small><strong className="green">+<CountUp value={gross} /> ₵</strong></div>
                   {fineTotal > 0 && <div><small>{t("fines")}</small><strong className="red">−{fineTotal.toLocaleString("fr-FR")} ₵</strong></div>}
                   {results.damage > 0 && <div><small>{t("damage")}</small><strong className="red">{results.damage} %</strong></div>}
                   {replayRate < 1 && !results.wrecked && <div><small>{t("replayNote")}</small></div>}
@@ -1055,7 +1078,7 @@ export default function App() {
               </div>
               {tut === "finish" && <Bubble text={t("tFinish")} />}
               <footer className="rank-foot">
-                {tut !== "finish" && <button className="cta-s" onClick={() => launch(level)}>↻ {t("replay")}</button>}
+                {tut !== "finish" && <button className="cta" onClick={() => launch(level)}>↻ {t("replay")}</button>}
                 {tut !== "finish" && <button className="cta-s" onClick={goHome}>⌂ {t("home")}</button>}
                 <button className={`cta${tut === "finish" ? " tut-hl" : ""}`} onClick={nextAfter}>{t("next")}{tut === "finish" && <Hand />}</button>
               </footer>
