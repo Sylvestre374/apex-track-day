@@ -673,3 +673,23 @@ h1, h2, h3 { text-wrap: balance; }
 /* --- écrans de charge : liseré damier bas déjà présent, on aligne les panneaux --- */
 .rl-head h2 { background: linear-gradient(90deg, #fff, #ffc9a8); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 .rl-table tr.you td { border-left: 3px solid var(--red-hi); }
+
+/* --- v1.17.0 : écarts de course, record battu, gemmes cliquables --- */
+.h2-gap { display: flex; gap: 7px; justify-content: center; margin-top: 3px; }
+.h2-gap span {
+  font: 700 11px "DM Mono", monospace; letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.88); background: rgba(10, 14, 21, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 4px; padding: 1px 8px;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+}
+.h2-gap span:empty::before { content: "—"; }
+.record-flash {
+  margin: 2px 0 8px; padding: 9px 14px; text-align: center;
+  font: 800 17px "Barlow Condensed", sans-serif; letter-spacing: 0.14em;
+  color: #1c1102; background: linear-gradient(100deg, #ffd23a, #ffb300);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  animation: recordPulse 0.85s ease-in-out infinite alternate;
+}
+@keyframes recordPulse { from { filter: brightness(1); transform: scale(1); } to { filter: brightness(1.18); transform: scale(1.02); } }
+.chip-cur.clickable { cursor: pointer; transition: transform 0.12s; }
+.chip-cur.clickable:active { transform: scale(0.94); }
