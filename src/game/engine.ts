@@ -717,14 +717,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   const padList: { x: number; z: number; big: boolean; group: THREE.Group; cool: number; t: number; can: THREE.Group }[] = [];
   const headMats: THREE.MeshStandardMaterial[] = [];
   const glbMats: THREE.MeshStandardMaterial[] = [];
-  const tailMats: THREE.MeshStandardMaterial[] = []; // barres de feux arrière des GLB
   function updateHeadlights(): void {
     headMats.forEach((m) => { m.emissiveIntensity = isNight ? 2.6 : 0.08; });
     glbMats.forEach((m) => { m.emissiveIntensity = isNight ? 0.3 : 0; });
-    tailMats.forEach((m) => { m.emissiveIntensity = isNight ? 1.4 : 0.15; });
-    carBeams.forEach((b) => { b.visible = isNight; });
   }
-  const carBeams: THREE.SpotLight[] = [];
   function applyTheme(t: TrackDef["theme"]): void {
     isNight = t.sunIntensity < 1.6;
     updateHeadlights();
@@ -1024,34 +1020,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     startMark.position.copy(samples[startIdx]).setY(0.03);
     g.add(startMark);
 
-    /* grille de départ peinte sur le bitume : 8 cases en quinconce derrière la ligne */
-    {
-      const gridCv = makeCanvas(512, 512, (c) => {
-        c.clearRect(0, 0, 512, 512);
-        c.strokeStyle = "rgba(242, 240, 230, 0.9)";
-        c.lineWidth = 9;
-        for (let row = 0; row < 4; row++) {
-          for (let col = 0; col < 2; col++) {
-            const x = col * 262 + 30 + (row % 2 ? 92 : 0);
-            const y = 34 + row * 122;
-            c.strokeRect(x, y, 148, 88);
-            c.fillStyle = "rgba(242, 240, 230, 0.35)";
-            c.fillRect(x + 10, y + 66, 128, 10);
-          }
-        }
-      });
-      const grid = new THREE.Mesh(
-        new THREE.PlaneGeometry(HALF_W * 2 - 1.6, 24),
-        new THREE.MeshStandardMaterial({ map: canvasTex(gridCv), transparent: true, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })
-      );
-      grid.rotation.order = "YXZ";
-      const gi = (startIdx - 8 + N) % N;
-      grid.rotation.y = Math.atan2(tangents[gi].x, tangents[gi].z);
-      grid.rotation.x = -Math.PI / 2;
-      grid.position.copy(samples[gi]).setY(0.035);
-      g.add(grid);
-    }
-
     /* portique */
     const gantry = new THREE.Group();
     const pillarGeo = new THREE.BoxGeometry(0.5, 8, 0.5);
@@ -1075,6 +1043,33 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     gantryCheck.position.set(0, 6.9, 0.32);
     gantry.add(gantryCheck);
     drawGantry(gantryCv, gantryTex, track);
+    /* bannière ARRIVÉE : grande affiche damier posée au-dessus du portique,
+       lisible des deux sens de course et visible de loin */
+    {
+      const arrCv = makeCanvas(1024, 192, (c) => {
+        c.fillStyle = "#d40812";
+        c.fillRect(0, 0, 1024, 192);
+        for (let x = 0; x < 1024; x += 24) {
+          c.fillStyle = (x / 24) % 2 === 0 ? "#f2f0e6" : "#14161a";
+          c.fillRect(x, 0, 24, 24);
+          c.fillStyle = (x / 24) % 2 === 0 ? "#14161a" : "#f2f0e6";
+          c.fillRect(x, 168, 24, 24);
+        }
+        c.fillStyle = "#f2f0e6";
+        c.font = "italic 900 108px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText("ARRIVÉE", 512, 98);
+      });
+      const arrTex = canvasTex(arrCv);
+      const arrGeo = new THREE.PlaneGeometry(HALF_W * 2 + 5, 2.7);
+      const arrFront = new THREE.Mesh(arrGeo, new THREE.MeshBasicMaterial({ map: arrTex }));
+      arrFront.position.set(0, 9.6, 0.34);
+      const arrBack = new THREE.Mesh(arrGeo, new THREE.MeshBasicMaterial({ map: arrTex }));
+      arrBack.position.set(0, 9.6, -0.34);
+      arrBack.rotation.y = Math.PI;
+      gantry.add(arrFront, arrBack);
+    }
     gantry.rotation.order = "YXZ";
     gantry.rotation.y = Math.atan2(tangents[startIdx].x, tangents[startIdx].z);
     gantry.position.copy(samples[startIdx]);
@@ -1197,8 +1192,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       );
       dirt.receiveShadow = true;
       g.add(dirt);
-      const edgeMat = lineMat;
-      g.add(new THREE.Mesh(ribbonB(HALF_B - 0.3, HALF_B - 0.6, 0.02, 1), edgeMat), new THREE.Mesh(ribbonB(-HALF_B + 0.6, -HALF_B + 0.3, 0.02, 1), edgeMat));
+      /* raccourci camouflé : pas de lignes blanches, bitume plus sombre et usé —
+         il doit se fondre dans le décor, jamais attirer l'œil */
+      dirt.material.color.multiplyScalar(0.62);
+      dirt.material.roughness = 0.99;
       // glissières propres au raccourci (jamais sur la piste principale)
       const maxBar = Mb * 2;
       const bBars = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.85, 0.28), barrierMat, maxBar);
@@ -2731,8 +2728,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     });
   }
 
-  /* voiture à partir d'un modèle GLB : gabarit cloné, peinture optionnelle, phares spot + flammes ajoutés */
-  function buildGlbCarMesh(def: { model?: string; painted?: boolean; paint: number }, isPlayer: boolean, tpl: THREE.Group) {
+  /* voiture à partir d'un modèle GLB : gabarit cloné, peinture optionnelle + flammes ajoutées */
+  function buildGlbCarMesh(def: { model?: string; painted?: boolean; paint: number }, _isPlayer: boolean, tpl: THREE.Group) {
     const group = new THREE.Group();
     const body = new THREE.Group();
     group.add(body);
@@ -2762,37 +2759,11 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     body.add(inst);
 
     const bb = new THREE.Box3().setFromObject(inst);
-    const w = bb.max.x - bb.min.x;
     const h = bb.max.y - bb.min.y;
-    const zF = bb.max.z, zR = bb.min.z;
+    const zR = bb.min.z;
 
-    /* kit arrière discret : barre de feux et échappements — le diffuseur (bac sombre)
-       est retiré, l'arrière des modèles parle de lui-même */
-    const tailMat = new THREE.MeshStandardMaterial({ color: 0x8a1013, emissive: 0xff2222, emissiveIntensity: 0.35, roughness: 0.4 });
-    tailMats.push(tailMat);
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.075, 0.06), tailMat);
-    tail.position.set(0, bb.min.y + h * 0.52, zR - 0.03);
-    tail.castShadow = true;
-    body.add(tail);
-    const exhGeo = new THREE.CylinderGeometry(0.055, 0.062, 0.16, 10);
-    exhGeo.rotateX(Math.PI / 2);
-    const exhMat = new THREE.MeshStandardMaterial({ color: 0x353b43, roughness: 0.35, metalness: 0.8 });
-    for (const ex of [1, -1]) {
-      const pipe = new THREE.Mesh(exhGeo, exhMat);
-      pipe.position.set(ex * w * 0.22, bb.min.y + h * 0.17, zR - 0.09);
-      body.add(pipe);
-    }
-
-    if (isPlayer) {
-      for (const sx of [1, -1]) {
-        const sl = new THREE.SpotLight(0xfff0cc, 90, 70, 0.55, 0.7, 1.6);
-        sl.position.set(sx * w * 0.28, bb.min.y + h * 0.35, zF);
-        sl.target.position.set(sx * w * 0.15, 0, zF + 22);
-        sl.visible = isNight;
-        body.add(sl, sl.target);
-        carBeams.push(sl);
-      }
-    }
+    /* aucun élément plaqué à l'arrière : barre de feux, diffuseur, échappements et
+       projecteurs supprimés — l'arrière est celui du modèle 3D, feux cuits dans la texture */
 
     const flames: THREE.Mesh[] = [];
     const flameMat = new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.85 });
@@ -3103,16 +3074,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         lamp.rotation.y = -sx * 0.5;
         lamp.rotation.z = sx * 0.12;
       }
-      if (isPlayer) {
-        for (const sx of [1, -1]) {
-          const sl = new THREE.SpotLight(0xfff0cc, 90, 70, 0.55, 0.7, 1.6);
-          sl.position.set(sx * ni.hw * 0.7, ni.y + ni.h * 0.3, ni.z);
-          sl.target.position.set(sx * ni.hw * 0.4, 0, ni.z + 22);
-          sl.visible = isNight;
-          body.add(sl, sl.target);
-          carBeams.push(sl);
-        }
-      }
     }
     add(new THREE.BoxGeometry(0.46, 0.12, 0.06), brakeMat, tl.x, tl.y, tl.z);
     add(new THREE.BoxGeometry(0.46, 0.12, 0.06), brakeMat, -tl.x, tl.y, tl.z);
@@ -3150,7 +3111,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
   function disposeCars(): void {
     headMats.length = 0;
-    carBeams.length = 0;
     for (const c of cars) {
       scene.remove(c.group);
       c.group.traverse((o) => {
