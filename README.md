@@ -91,6 +91,19 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.18.5 — interface : transitions, feedback et accessibilité (analyse comparative nº1)
+
+Audit comparatif avec Asphalt 9 / Real Racing 3 / CSR 2, 8 points corrigés :
+
+- **Transitions d'écran** : fenêtres, menus et cartes arrivent en glissement/zoom animé (fini les coupures sèches).
+- **Hiérarchie du menu** : sur l'écran d'accueil en mode menu, la fiche voiture est réduite à une bande compacte (nom + score) — la voiture 3D devient l'objet central ; les stats complètes restent dans le garage.
+- **Feedback** : vibration légère sur chaque bouton (mobiles compatibles) et « bump » animé des compteurs crédits/étoiles/gemmes quand ils changent.
+- **HUD compact** : nouveau réglage « HUD COMPACT » qui masque les écarts adversaires ; masquage automatique sur les petits écrans (hauteur < 540 px).
+- **Progression visible** : jauge « COURSES TERMINÉES n/40 » dans l'en-tête de la carrière.
+- **Fin de course** : gains crédités avec compteur animé, bouton REJOUER promo au rang de bouton principal.
+- **Hiérarchie typographique** : titres de fenêtres plus larges, libellés de réglages en romain (plus lisible), vitesse en chiffres tabulaires.
+- **Accessibilité** : réglages « GAUCHER » (commandes tactiles inversées) et « DALTONIEN » (verts → bleus) en 4 langues.
+
 ## v1.18.4 — correction majeure : les vitres étaient repeintes à cause d'un signe inversé
 
 Le test complet des nouvelles voitures (rendu logiciel des 4 vues + simulation de repeinture sur les vraies textures) a révélé que le masque de vitres géométrique v1.18.2 était **vide à l'exécution** : la rastérisation utilisait une formule d'arête aux facteurs transposés (signe opposé), donc aucun pixel n'était jamais classé « vitre » — c'est ce qui expliquait les vitres teintées par la peinture malgré les corrections précédentes.
