@@ -4,6 +4,7 @@
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
@@ -207,6 +208,36 @@ const paintTexCache = new Map<string, THREE.Texture>();
 const paintTexWaiters = new Map<string, ((tex: THREE.Texture) => void)[]>();
 const GLASS_RES = 512;
 const glassMasks = new Map<string, Uint8Array>();
+const lightMasks = new Map<string, { tail: Uint8Array | null; head: Uint8Array | null }>();
+const lightEmissiveCache = new Map<string, THREE.Texture>();
+const CAR_FINISH: Record<string, { metal: number; rough: number; coat: number }> = {
+  gtrace: { metal: 0.3, rough: 0.5, coat: 0.25 },
+  white: { metal: 0.55, rough: 0.16, coat: 1 },
+  gray: { metal: 0.75, rough: 0.32, coat: 0.55 },
+};
+const CAR_FINISH_DEFAULT = { metal: 0.5, rough: 0.24, coat: 0.8 };
+
+function lightEmissive(key: string): THREE.Texture | undefined {
+  const hit = lightEmissiveCache.get(key);
+  if (hit) return hit;
+  const mk = lightMasks.get(key);
+  if (!mk || (!mk.tail && !mk.head)) return undefined;
+  const cv = document.createElement("canvas");
+  cv.width = GLASS_RES;
+  cv.height = GLASS_RES;
+  const ctx = cv.getContext("2d")!;
+  const im = ctx.createImageData(GLASS_RES, GLASS_RES);
+  const d = im.data;
+  for (let i = 0; i < GLASS_RES * GLASS_RES; i++) {
+    if (mk.tail && mk.tail[i]) { d[i * 4] = 255; d[i * 4 + 1] = 70; d[i * 4 + 2] = 45; d[i * 4 + 3] = 255; }
+    else if (mk.head && mk.head[i]) { d[i * 4] = 255; d[i * 4 + 1] = 225; d[i * 4 + 2] = 170; d[i * 4 + 3] = 255; }
+  }
+  ctx.putImageData(im, 0, 0);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  lightEmissiveCache.set(key, tex);
+  return tex;
+}
 function rasterGlassTri(mask: Uint8Array, uvs: number[][]): void {
   const P = uvs.map(([u, v]) => [u * GLASS_RES, v * GLASS_RES]);
   let minX = GLASS_RES, maxX = 0, minY = GLASS_RES, maxY = 0;
@@ -232,6 +263,8 @@ function buildGlassMask(modelKey: string, root: THREE.Object3D): void {
   box.getSize(size);
   const h = Math.max(0.01, size.y);
   const mask = new Uint8Array(GLASS_RES * GLASS_RES);
+  const tailMask = new Uint8Array(GLASS_RES * GLASS_RES);
+  const headMask = new Uint8Array(GLASS_RES * GLASS_RES);
   root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
@@ -261,6 +294,29 @@ function buildGlassMask(modelKey: string, root: THREE.Object3D): void {
       b.fromBufferAttribute(pos, i1).applyMatrix4(m.matrixWorld);
       c.fromBufferAttribute(pos, i2).applyMatrix4(m.matrixWorld);
       const yNorm = ((a.y + b.y + c.y) / 3 - box.min.y) / h;
+      const zNorm = ((a.z + b.z + c.z) / 3 - box.min.z) / Math.max(0.01, size.z);
+      const rearZone = zNorm < 0.22 && yNorm > 0.2 && yNorm < 0.8;
+      const frontZone = zNorm > 0.8 && yNorm > 0.3 && yNorm < 0.85;
+      if (rearZone || frontZone) {
+        let rs = 0, gs = 0, bs = 0;
+        const fl2 = mat.map!.flipY;
+        for (const [u, v] of [[uv.getX(i0), uv.getY(i0)], [uv.getX(i1), uv.getY(i1)], [uv.getX(i2), uv.getY(i2)]]) {
+          const vi2 = fl2 ? 1 - v : v;
+          const sx2 = Math.min(cv.width - 1, Math.max(0, Math.round(u * (cv.width - 1))));
+          const sy2 = Math.min(cv.height - 1, Math.max(0, Math.round(vi2 * (cv.height - 1))));
+          const p2 = (sy2 * cv.width + sx2) * 4;
+          rs += px[p2] / 255; gs += px[p2 + 1] / 255; bs += px[p2 + 2] / 255;
+        }
+        rs /= 3; gs /= 3; bs /= 3;
+        const uvTri = [[uv.getX(i0), uv.getY(i0)], [uv.getX(i1), uv.getY(i1)], [uv.getX(i2), uv.getY(i2)]];
+        if (rearZone) {
+          const [, , l2] = rgbToHsl(rs, gs, bs);
+          if (rs > gs * 1.3 && rs > bs * 1.3 && l2 < 0.75) rasterGlassTri(tailMask, uvTri);
+        } else {
+          const [, , l2] = rgbToHsl(rs, gs, bs);
+          if (l2 > 0.72 && rs > bs + 0.1 && gs > bs * 0.85) rasterGlassTri(headMask, uvTri);
+        }
+      }
       if (yNorm < 0.45) continue; // la vitre est toujours dans la moitié haute
       if (nor) n.fromBufferAttribute(nor, i0).applyMatrix3(nm).normalize();
       else n.copy(b).sub(a).cross(c.clone().sub(a)).normalize();
@@ -289,6 +345,52 @@ function buildGlassMask(modelKey: string, root: THREE.Object3D): void {
     }
   }
   glassMasks.set(modelKey, dil);
+  const dil1 = (src: Uint8Array): Uint8Array => {
+    const out = new Uint8Array(src);
+    for (let i = 0; i < src.length; i++) {
+      if (!src[i]) continue;
+      const x = i % GLASS_RES, y = (i / GLASS_RES) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx >= 0 && nx < GLASS_RES && ny >= 0 && ny < GLASS_RES) out[ny * GLASS_RES + nx] = 1;
+      }
+    }
+    return out;
+  };
+  const area = GLASS_RES * GLASS_RES;
+  const keepLightClusters = (src: Uint8Array, minPx: number): Uint8Array => {
+    const out = new Uint8Array(src.length);
+    const seen = new Uint8Array(src.length);
+    const stack: number[] = [];
+    const comp: number[] = [];
+    for (let i = 0; i < src.length; i++) {
+      if (!src[i] || seen[i]) continue;
+      stack.length = 0; comp.length = 0;
+      stack.push(i); seen[i] = 1;
+      while (stack.length) {
+        const j = stack.pop()!;
+        comp.push(j);
+        const x = j % GLASS_RES, y = (j / GLASS_RES) | 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || nx >= GLASS_RES || ny < 0 || ny >= GLASS_RES) continue;
+          const k = ny * GLASS_RES + nx;
+          if (src[k] && !seen[k]) { seen[k] = 1; stack.push(k); }
+        }
+      }
+      if (comp.length >= minPx) for (const j of comp) out[j] = 1;
+    }
+    return out;
+  };
+  const tailRaw = keepLightClusters(tailMask, 24);
+  const headRaw = keepLightClusters(headMask, 24);
+  let cntT = 0;
+  for (let i = 0; i < area; i++) if (tailRaw[i]) cntT++;
+  let cntH = 0;
+  for (let i = 0; i < area; i++) if (headRaw[i]) cntH++;
+  const tail = cntT > 0 && cntT < area * 0.01 ? dil1(tailRaw) : null;
+  const head = cntH > 0 && cntH < area * 0.04 ? dil1(headRaw) : null;
+  if (tail || head) lightMasks.set(modelKey, { tail, head });
 }
 function requestPaintTexture(modelKey: string, paint: number, apply: (tex: THREE.Texture) => void): void {
   const key = `${modelKey}:${paint}`;
@@ -725,6 +827,9 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.5;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
   const cvs = renderer.domElement;
   cvs.style.position = "absolute";
   cvs.style.inset = "0";
@@ -842,7 +947,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   }
   function updateHeadlights(): void {
     headMats.forEach((m) => { m.emissiveIntensity = isNight ? 2.6 : 0.08; });
-    glbMats.forEach((m) => { m.emissiveIntensity = isNight ? 0.3 : 0; });
+    glbMats.forEach((m) => { m.emissiveIntensity = m.userData.lights ? (isNight ? 1.5 : 0.55) : (isNight ? 0.3 : 0); });
   }
   function applyTheme(t: TrackDef["theme"]): void {
     isNight = t.sunIntensity < 1.6;
@@ -2987,24 +3092,50 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const body = new THREE.Group();
     group.add(body);
     const inst = tpl.clone(true);
+    const brakes: THREE.MeshStandardMaterial[] = [];
+    const fin = (def.model && CAR_FINISH[def.model]) || CAR_FINISH_DEFAULT;
     inst.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       const src = m.material as THREE.MeshStandardMaterial;
-      const mat = src.clone();
-      mat.metalness = Math.min(0.3, mat.metalness ?? 0); // pas d'envmap : évite les reflets noirs
-      mat.roughness = Math.max(0.35, mat.roughness ?? 0.6);
+      const mat = new THREE.MeshPhysicalMaterial();
+      mat.map = src.map ?? null;
+      mat.normalMap = src.normalMap ?? null;
+      mat.roughnessMap = src.roughnessMap ?? null;
+      mat.metalnessMap = src.metalnessMap ?? null;
+      mat.aoMap = src.aoMap ?? null;
+      mat.transparent = src.transparent;
+      mat.opacity = src.opacity;
+      mat.alphaTest = src.alphaTest;
+      mat.side = src.side;
+      mat.vertexColors = src.vertexColors;
+      mat.color.copy(src.color);
+      mat.envMap = envTex;
+      mat.envMapIntensity = 0.8;
+      mat.metalness = fin.metal;
+      mat.roughness = fin.rough;
+      mat.clearcoat = fin.coat;
+      mat.clearcoatRoughness = 0.12;
+      const lightTex = def.model ? lightEmissive(def.model) : undefined;
+      if (lightTex) {
+        mat.emissiveMap = lightTex;
+        mat.emissive.setHex(0xffffff);
+        mat.emissiveIntensity = isNight ? 1.5 : 0.55;
+        mat.userData.lights = true;
+        brakes.push(mat);
+      }
       if (def.painted && def.model) {
         // peinture sélective dans la texture : la vitre gardera sa teinte d'origine
         mat.color.setHex(0xffffff);
         requestPaintTexture(def.model, def.paint, (tex) => {
-          if (m.material === mat) { mat.map = tex; mat.emissiveMap = tex; mat.needsUpdate = true; }
+          if (m.material === mat) { mat.map = tex; if (!lightTex) mat.emissiveMap = tex; mat.needsUpdate = true; }
         });
       }
-      // les feux sont déjà cuits dans la texture du modèle : on les fait briller de nuit via l'emissive
-      mat.emissiveMap = mat.map;
-      mat.emissive.setHex(0xffffff);
-      mat.emissiveIntensity = isNight ? 0.3 : 0;
+      if (!lightTex) {
+        // les feux sont déjà cuits dans la texture du modèle : on les fait briller de nuit via l'emissive
+        mat.emissiveMap = mat.map;
+        mat.emissive.setHex(0xffffff);
+      }
       glbMats.push(mat);
       m.material = mat;
       m.castShadow = true;
@@ -3029,7 +3160,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       flames.push(fl);
     }
 
-    return { group, body, wheelsSpin: [] as THREE.Mesh[], wheelsSteer: [] as THREE.Group[], brakeMats: [], flames };
+    return { group, body, wheelsSpin: [] as THREE.Mesh[], wheelsSteer: [] as THREE.Group[], brakeMats: brakes, flames };
   }
 
   function buildCarMesh(def: { style: string; model?: string; painted?: boolean; paint: number; stripe: number | null; number: string; css: string }, isPlayer: boolean) {
