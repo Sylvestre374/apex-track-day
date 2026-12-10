@@ -91,6 +91,14 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.16.7 — arrières 100 % modèles, raccourcis camouflés, bannière ARRIVÉE
+
+- **Arrières entièrement nettoyés** : la barre de feux plaquée, les échappements ajoutés et les projecteurs qui projetaient un cône de lumière au sol sont supprimés — plus rien n'est collé sur les modèles : l'arrière est celui du modèle 3D, feux cuits dans sa texture (incandescents la nuit).
+- **Raccourcis camouflés** : plus de lignes blanches ni de bitume identique sur la branche — bitume assombri et usé, aucune balise : le raccourci se fond dans le décor au lieu d'attirer l'œil.
+- **Bannière ARRIVÉE** : grande affiche rouge à damiers posée au-dessus du portique de la ligne, lisible des deux sens de course et visible de loin.
+- **Grille de départ retirée** : les cases peintes sur le bitume derrière la ligne sont supprimées.
+- Cache hors ligne passé à `apex-v1.6.7`.
+
 ## v1.16.6 — HUD télémétrie, menus pro, monde de circuit enrichi
 
 - **HUD course refait « télémétrie »** : cartes à coupes obliques avec liserés rouge/ambre, vitesse en chiffres géants dégradés et penchés avec soulignement racing, boutons tactiles en carrés anguleux (au lieu de cercles), radar et toasts alignés sur le même langage visuel.
