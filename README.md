@@ -91,6 +91,15 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.17.2 — analyse profonde du code : 5 bugs corrigés
+
+- **Faux records de tour** : repasser en marche arrière sur la ligne puis la refranchir comptait un « tour » de quelques secondes — record du tour et fantôme étaient alors écrasés par une boucle bidon près de la ligne. Le tour n'est plus chronométré s'il a été invalidé par un demi-tour sur la ligne.
+- **Fantôme figé en fin de parcours** : quand votre tour était plus long que le fantôme enregistré, la voiture translucide restait plantée sur la ligne d'arrivée ; elle disparaît maintenant à la fin de son enregistrement.
+- **Fuite mémoire des matériaux GLB** : les matériaux clonés des voitures s'accumulaient à chaque course et chaque repeinture (jamais retirés après destruction) — nettoyage systématique dans `disposeCars` et à chaque repeinture du showroom.
+- **Fuite du maillage fantôme** : le mesh du fantôme était remplacé sans libérer sa géométrie ni son matériau à chaque record battu.
+- **Toasts radar empilés** : deux flashs radar rapprochés s'effaçaient trop tôt (le premier minuteur effaçait le second message) ; le minuteur est maintenant réarmé proprement.
+- Cache hors ligne passé à `apex-v1.7.2`.
+
 ## v1.17.1 — correctifs confort (fantôme fondu, auto-qualité entre les courses)
 
 - **Fantôme fondu par distance** : la voiture-fantôme devient invisible quand elle est sur votre trajectoire (moins de 3,5 m) et apparaît progressivement quand elle s'en écarte — plus de teinte bleue parasite sur votre voiture au passage de la ligne.

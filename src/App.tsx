@@ -49,6 +49,7 @@ export default function App() {
   const linesRef = useRef<HTMLDivElement | null>(null);
   const mapDotsRef = useRef<(SVGCircleElement | null)[]>([]);
   const cdTimerRef = useRef<number | null>(null);
+  const radarTimerRef = useRef<number | null>(null);
   const loadedKeyRef = useRef("");
 
   const [phase, setPhase] = useState<Phase>("loading");
@@ -261,7 +262,11 @@ export default function App() {
         }
       },
       onWrongWay: (v) => setWrongWay(v),
-      onRadar: (d) => { setRadar({ speed: d.speed, limit: d.limit }); window.setTimeout(() => setRadar(null), 2600); },
+      onRadar: (d) => {
+        setRadar({ speed: d.speed, limit: d.limit });
+        if (radarTimerRef.current !== null) window.clearTimeout(radarTimerRef.current);
+        radarTimerRef.current = window.setTimeout(() => { setRadar(null); radarTimerRef.current = null; }, 2600);
+      },
       onResults: (r) => { setResults(r); setPhase("finished"); if (!saveRef.current.tutorialDone) setTut("finish"); },
       onPauseChange: (p) => {
         if (tutPauseRef.current) return;

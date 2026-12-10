@@ -532,6 +532,7 @@ interface CarState {
   progress: number;
   linePasses: number;
   lapStart: number;
+  lapValid: boolean;
   raceStart: number | null;
   lapTimes: number[];
   bestLap: number;
@@ -719,6 +720,18 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   const padList: { x: number; z: number; big: boolean; group: THREE.Group; cool: number; t: number; can: THREE.Group }[] = [];
   const headMats: THREE.MeshStandardMaterial[] = [];
   const glbMats: THREE.MeshStandardMaterial[] = [];
+
+  function detachGlbMats(group: THREE.Object3D): void {
+    const mats = new Set<THREE.MeshStandardMaterial>();
+    group.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mm = mesh.material;
+      if (Array.isArray(mm)) mm.forEach((x) => { if (x instanceof THREE.MeshStandardMaterial) mats.add(x); });
+      else if (mm instanceof THREE.MeshStandardMaterial) mats.add(mm);
+    });
+    for (let i = glbMats.length - 1; i >= 0; i--) if (mats.has(glbMats[i])) glbMats.splice(i, 1);
+  }
   function updateHeadlights(): void {
     headMats.forEach((m) => { m.emissiveIntensity = isNight ? 2.6 : 0.08; });
     glbMats.forEach((m) => { m.emissiveIntensity = isNight ? 0.3 : 0; });
@@ -788,7 +801,16 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   }
 
   function buildGhostMesh(): void {
-    if (ghostMesh) { scene.remove(ghostMesh); ghostMesh = null; }
+    if (ghostMesh) {
+      scene.remove(ghostMesh);
+      ghostMesh.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (mesh.geometry) mesh.geometry.dispose();
+      });
+      ghostMat?.dispose();
+      ghostMat = null;
+      ghostMesh = null;
+    }
     if (!ghostPts.length) return;
     const g = new THREE.Group();
     const mat = new THREE.MeshBasicMaterial({ color: 0x4fc3ff, transparent: true, opacity: 0.28, depthWrite: false });
@@ -3216,6 +3238,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
   function disposeCars(): void {
     headMats.length = 0;
+    glbMats.length = 0;
     for (const c of cars) {
       scene.remove(c.group);
       c.group.traverse((o) => {
@@ -3285,7 +3308,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         accel: d.isPlayer ? playerDef.accel : refCar.accel * lerp(AI_TUNING.paceStart, AI_TUNING.paceEnd, t),
         route: 0, wantBranch: !d.isPlayer && Math.random() < 0.3 + 0.5 * d.skill,
         idx: 0, progress: 0, linePasses: 0, lapStart: 0, raceStart: null,
-        lapTimes: [], bestLap: Infinity, finished: false, finishTotal: 0,
+        lapTimes: [], bestLap: Infinity, finished: false, finishTotal: 0, lapValid: true,
         offTrack: false, onCurb: false, lateral: 0, wrongWayT: 0, stuckT: 0, mapX: 0, mapY: 0,
         flames: built.flames, overtakeSide: 0, overtakeT: 0, nitroRes: 100,
         damage: d.isPlayer ? playerDamage : 0,
@@ -3317,6 +3340,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       car.linePasses = 0;
       car.lapTimes = [];
       car.bestLap = Infinity;
+      car.lapValid = true;
       car.finished = false;
       car.finishTotal = 0;
       car.raceStart = null;
@@ -3820,13 +3844,17 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         ghostAcc = 0;
       } else {
         const lapTime = raceT - car.lapStart;
-        car.lapTimes.push(lapTime);
-        car.bestLap = Math.min(car.bestLap, lapTime);
+        const wasValid = car.lapValid;
+        car.lapValid = true;
         car.lapStart = raceT;
+        if (wasValid) {
+          car.lapTimes.push(lapTime);
+          car.bestLap = Math.min(car.bestLap, lapTime);
+        }
         if (car.isPlayer) {
-          cb.onLap(car.linePasses, lapTime * 1000, car.bestLap * 1000, lapsTotal);
+          cb.onLap(car.linePasses, wasValid ? lapTime * 1000 : null, car.bestLap * 1000, lapsTotal);
           const ms = lapTime * 1000;
-          if (ghostRec.length > 8 && (!ghostTime || ms < ghostTime)) {
+          if (wasValid && ghostRec.length > 8 && (!ghostTime || ms < ghostTime)) {
             ghostTime = ms;
             ghostPts = ghostRec.slice();
             saveGhost(ms, ghostPts);
@@ -3846,6 +3874,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         car.linePasses--;
         car.lapTimes.pop();
         car.bestLap = car.lapTimes.length ? Math.min(...car.lapTimes) : Infinity;
+        car.lapValid = false;
+        if (car.isPlayer) { ghostRec = []; ghostAcc = 0; }
       }
     }
 
@@ -4410,7 +4440,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
           }
         }
         if (ghostMesh) {
-          const show = mode === "race" && !!player && !player.finished && player.linePasses >= 1 && ghostPts.length > 8;
+          const show = mode === "race" && !!player && !player.finished && player.linePasses >= 1
+            && ghostPts.length > 8 && raceT - player.lapStart < (ghostPts.length / 3) * GHOST_STEP;
           if (show && player) {
             const fi = (raceT - player.lapStart) / GHOST_STEP;
             const i0 = Math.floor(fi) * 3;
@@ -4785,6 +4816,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       if (!player || !T) return;
       audio.ensure();
       if (showroomDef?.id !== def.id || showroomPainted !== !!def.painted || showroomPaintHex !== def.paint || !player.group.visible) {
+        detachGlbMats(player.group);
         scene.remove(player.group);
         player.group.traverse((ob) => {
           const mesh = ob as THREE.Mesh;
