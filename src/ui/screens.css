@@ -376,6 +376,9 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .sw { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #3d4d68; cursor: pointer; display: grid; place-items: center; color: #fff; }
 .sw small { font-size: 14px; text-shadow: 0 1px 2px #000; }
 .sw.on { border-color: #fff; box-shadow: 0 0 0 3px #ffd23c; }
+.sw.preview { border-color: #7ee2ff; box-shadow: 0 0 0 3px rgba(126, 226, 255, 0.55); }
+.paint-preview-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.preview-note { font: 500 13px "Barlow Condensed", sans-serif; text-transform: none; color: #9fb6d6; letter-spacing: 0.04em; }
 
 /* accessibilité */
 :focus-visible { outline: 3px solid #ffd23c; outline-offset: 2px; }
