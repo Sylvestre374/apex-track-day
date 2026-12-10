@@ -103,6 +103,7 @@ Audit comparatif avec Asphalt 9 / Real Racing 3 / CSR 2, 8 points corrigés :
 - **Fin de course** : gains crédités avec compteur animé, bouton REJOUER promo au rang de bouton principal.
 - **Hiérarchie typographique** : titres de fenêtres plus larges, libellés de réglages en romain (plus lisible), vitesse en chiffres tabulaires.
 - **Accessibilité** : réglages « GAUCHER » (commandes tactiles inversées) et « DALTONIEN » (verts → bleus) en 4 langues.
+- **Icône de l'app refondue** (analyse comparative nº2) : l'ancien « A » rouge, trop proche du logo d'Apex Legends, est remplacé par une vraie voiture du jeu (rendu 3D officiel mint.gg de la voiture noire) sur dégradé bleu clair, zéro texte, ombre de contact, contraste voiture/fond mesuré 2,03:1 à 48 px, maskable régénéré dans la zone sûre Android. Deux variantes alternatives (bleu électrique + voiture or, fond carbone + halo cyan) sont proposées dans `public/icons/alternatives/` pour un futur A/B test Play Store.
 
 ## v1.18.4 — correction majeure : les vitres étaient repeintes à cause d'un signe inversé
 
