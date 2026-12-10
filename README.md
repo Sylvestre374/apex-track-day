@@ -91,6 +91,14 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.18.4 — correction majeure : les vitres étaient repeintes à cause d'un signe inversé
+
+Le test complet des nouvelles voitures (rendu logiciel des 4 vues + simulation de repeinture sur les vraies textures) a révélé que le masque de vitres géométrique v1.18.2 était **vide à l'exécution** : la rastérisation utilisait une formule d'arête aux facteurs transposés (signe opposé), donc aucun pixel n'était jamais classé « vitre » — c'est ce qui expliquait les vitres teintées par la peinture malgré les corrections précédentes.
+
+- **Correctif** : formule d'arête standard `(bx-ax)*(fy-ay) - (by-ay)*(fx-ax)` dans `rasterGlassTri` — le masque est désormais peuplé et la repeinture saute systématiquement les vitres.
+- **Validé sur les 12 voitures** : simulation sur les textures 2048² réelles → **0 pixel de vitre modifié** par la repeinture sur chaque modèle, corps repeint de 34 à 83 % selon la voiture (bas de caisse, pneus et feux préservés).
+- **Arrières vérifiés** : netteté mesurée (variance du Laplacien) arrière/avant entre 0,64 et 1,64 — l'arrière n'est pas plus flou que l'avant ; rendus officiels des 4 vues (face, profil, arrière, dessus) conformes pour les 12 modèles.
+
 ## v1.18.3 — 12 nouvelles voitures de sport CC0, mieux structurées
 
 Le parc complet est remplacé par 12 modèles réalistes de mint.gg (CC0 1.0), même format que les précédents (1 mesh, 1 matériau, textures diffuse/orm/normal intégrées, ~19 000 triangles, axe long Z) — aucun changement de code, mêmes noms de fichiers :

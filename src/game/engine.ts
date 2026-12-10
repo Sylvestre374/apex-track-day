@@ -218,9 +218,9 @@ function rasterGlassTri(mask: Uint8Array, uvs: number[][]): void {
   const sgn = area > 0 ? 1 : -1;
   for (let py = minY; py <= maxY; py++) for (let px = minX; px <= maxX; px++) {
     const fx = px + 0.5, fy = py + 0.5;
-    const e0 = (fx - ax) * (by - ay) - (fy - ay) * (bx - ax);
-    const e1 = (fx - bx) * (cy - by) - (fy - by) * (cx - bx);
-    const e2 = (fx - cx) * (ay - cy) - (fy - cy) * (ax - cx);
+    const e0 = (bx - ax) * (fy - ay) - (by - ay) * (fx - ax);
+    const e1 = (cx - bx) * (fy - by) - (cy - by) * (fx - bx);
+    const e2 = (ax - cx) * (fy - cy) - (ay - cy) * (fx - cx);
     if (e0 * sgn >= 0 && e1 * sgn >= 0 && e2 * sgn >= 0) mask[py * GLASS_RES + px] = 1;
   }
 }
