@@ -91,6 +91,18 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.17.0 — gameplay et sensations (écarts, drift→nitro, fantôme, pluie, auto-qualité)
+
+- **Écarts en direct** : le HUD affiche en permanence l'écart en secondes avec la voiture juste devant (▲) et celle juste derrière (▼), calculés sur la progression réelle de chaque pilote.
+- **Drift → nitro** : glisser (frein à main ou grande dérive) recharge la jauge de nitro du joueur (14 %/s) — la glisse devient une technique, pas qu'un style.
+- **Fantôme du meilleur tour** : votre meilleur tour de chaque circuit est enregistré (mémoire locale) et rejoué en voiture translucide bleue ; il se met à jour dès que vous battez votre record.
+- **Pluie jouable** : sur les tracés « variante 1 », la piste est mouillée — freinage et adhérence réduits, asphalte assombri et brillant, 460 gouttes animées qui suivent la caméra.
+- **Auto-qualité** : si les premières secondes de course tombent sous 34 fps, le moteur passe seul en qualité moyenne (plus de pixel ratio, ombres réduites, bloom coupé) et l'annonce ; réglable ensuite dans les paramètres.
+- **Moteur rival audible** : un bourdonnement grave monte quand un adversaire colle (synergie avec le slipstream déjà en place).
+- **Retours haptiques** : vibration légère aux contacts et aux murs, double pulse au flash radar, vibration franche au feu vert (mobiles compatibles).
+- **Résultats enrichis** : bannière « RECORD BATTU ! » (traduite en 4 langues) quand le chrono total améliore le meilleur temps ; le compteur 💎 de l'accueil ouvre directement le garage.
+- Cache hors ligne passé à `apex-v1.7.0`.
+
 ## v1.16.7 — arrières 100 % modèles, raccourcis camouflés, bannière ARRIVÉE
 
 - **Arrières entièrement nettoyés** : la barre de feux plaquée, les échappements ajoutés et les projecteurs qui projetaient un cône de lumière au sol sont supprimés — plus rien n'est collé sur les modèles : l'arrière est celui du modèle 3D, feux cuits dans sa texture (incandescents la nuit).

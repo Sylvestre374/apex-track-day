@@ -39,6 +39,8 @@ export interface FrameData {
   damage: number; // 0..100
   turn: { dir: number; dist: number; sharp: boolean }; // prochain virage : dir -1 gauche / 1 droite / 0 aucun
   ahead: number[]; // route devant (x,y alternés, repère de la voiture, en mètres)
+  gapAhead: number | null; // écart en secondes avec la voiture devant, null si aucune
+  gapBehind: number | null; // écart en secondes avec la voiture derrière, null si aucune
 }
 
 export interface Standing {
@@ -752,6 +754,99 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   let world: THREE.Group | null = null;
   let T: TrackData | null = null;
 
+  const GHOST_STEP = 0.12;
+  const GHOST_MAX = 900;
+  let rainK = 1;
+  let rainPts: THREE.Points | null = null;
+  let ghostMesh: THREE.Group | null = null;
+  let ghostKey = "";
+  let ghostTime = 0;
+  let ghostPts: number[] = [];
+  let ghostRec: number[] = [];
+  let ghostAcc = 0;
+  let autoQualityDone = false;
+  let qFrames = 0;
+  let qAccum = 0;
+
+  function vibe(pattern: number | number[]): void {
+    try { if ("vibrate" in navigator) navigator.vibrate(pattern); } catch { /* silencieux */ }
+  }
+
+  function loadGhost(trackId: string): void {
+    ghostKey = `apex-ghost-${trackId}`;
+    ghostPts = [];
+    ghostTime = 0;
+    try {
+      const raw = localStorage.getItem(ghostKey);
+      if (raw) {
+        const g = JSON.parse(raw) as { t: number; pts: number[] };
+        if (typeof g.t === "number" && Array.isArray(g.pts)) { ghostTime = g.t; ghostPts = g.pts; }
+      }
+    } catch { ghostPts = []; }
+  }
+
+  function buildGhostMesh(): void {
+    if (ghostMesh) { scene.remove(ghostMesh); ghostMesh = null; }
+    if (!ghostPts.length) return;
+    const g = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0x4fc3ff, transparent: true, opacity: 0.28, depthWrite: false });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 4.4), mat);
+    body.position.y = 0.5;
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 2), mat);
+    cab.position.set(0, 0.95, -0.3);
+    g.add(body, cab);
+    g.visible = false;
+    scene.add(g);
+    ghostMesh = g;
+  }
+
+  function saveGhost(ms: number, pts: number[]): void {
+    try { localStorage.setItem(ghostKey, JSON.stringify({ t: Math.round(ms), pts })); } catch { /* stockage plein */ }
+  }
+
+  function buildRain(): void {
+    if (rainPts) { scene.remove(rainPts); rainPts.geometry.dispose(); (rainPts.material as THREE.Material).dispose(); rainPts = null; }
+    if (rainK >= 1) return;
+    const n = 460;
+    const pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 70;
+      pos[i * 3 + 1] = Math.random() * 24;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 70;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const cv = document.createElement("canvas");
+    cv.width = 4; cv.height = 32;
+    const cx = cv.getContext("2d");
+    if (cx) {
+      const grad = cx.createLinearGradient(0, 0, 0, 32);
+      grad.addColorStop(0, "rgba(190,210,235,0)");
+      grad.addColorStop(0.5, "rgba(190,210,235,0.9)");
+      grad.addColorStop(1, "rgba(190,210,235,0)");
+      cx.fillStyle = grad;
+      cx.fillRect(1, 0, 2, 32);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    const mat = new THREE.PointsMaterial({ map: tex, size: 1.15, transparent: true, opacity: 0.5, depthWrite: false, sizeAttenuation: true });
+    rainPts = new THREE.Points(geo, mat);
+    rainPts.frustumCulled = false;
+    scene.add(rainPts);
+  }
+
+  function updateRain(dt: number): void {
+    if (!rainPts || !rainPts.visible) return;
+    const attr = rainPts.geometry.getAttribute("position") as THREE.BufferAttribute;
+    const n = attr.count;
+    for (let i = 0; i < n; i++) {
+      let y = attr.getY(i) - (26 + (i % 7) * 2.5) * dt;
+      if (y < 0) y += 24;
+      attr.setY(i, y);
+    }
+    attr.needsUpdate = true;
+    rainPts.position.set(camera.position.x, 0, camera.position.z);
+  }
+
   function disposeWorld(): void {
     if (!world) return;
     scene.remove(world);
@@ -993,9 +1088,11 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
     const steel = new THREE.MeshStandardMaterial({ color: 0x2c313a, roughness: 0.5, metalness: 0.6 });
 
+    const asphaltMat = new THREE.MeshStandardMaterial({ map: canvasTex(asphaltCanvas()), roughness: rainK < 1 ? 0.55 : 0.94, metalness: 0.02, side: THREE.DoubleSide });
+    if (rainK < 1) asphaltMat.color.multiplyScalar(0.8);
     const asphalt = new THREE.Mesh(
       ribbon(HALF_W, -HALF_W, 0, 9),
-      new THREE.MeshStandardMaterial({ map: canvasTex(asphaltCanvas()), roughness: 0.94, metalness: 0.02, side: THREE.DoubleSide })
+      asphaltMat
     );
     asphalt.receiveShadow = true;
     g.add(asphalt);
@@ -3585,6 +3682,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         vmax *= carTurbo ? car.nitroMult : 1 + (car.nitroMult - 1) * 0.5;
         car.speed += (carTurbo ? 30 : 15) * dt;
       } else if (car.nitroRes <= 0) burstLeft = 0;
+      const drifting = (inp.handbrake && Math.abs(car.speed) > 8) || (Math.abs(car.drift) > 0.18 && Math.abs(car.speed) > 15);
+      if (!carNitro && drifting) car.nitroRes = Math.min(100, car.nitroRes + 14 * dt);
     } else if (inp.nitro && car.nitroRes > 1) {
       carNitro = true;
       carTurbo = true;
@@ -3606,7 +3705,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       car.speed += inp.throttle * 26 * car.accel * dmgAccel * Math.max(0.12, 1 - car.speed / vmax) * dt;
     }
     if (inp.brake > 0 && car.speed > 0.5) {
-      car.speed -= inp.brake * 42 * dt;
+      car.speed -= inp.brake * 42 * rainK * dt;
     }
     if (inp.reverse && car.speed <= 0.5) {
       car.speed = Math.max(car.speed - 14 * dt, -13);
@@ -3689,6 +3788,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         if (car.isPlayer) {
           audio.thud(clamp(impactN / 40, 0.35, 1));
           shake = Math.min(1.4, shake + impactN * 0.025);
+          vibe(30);
         }
       } else if (sp > 2) {
         // frottement continu (par seconde) : ralentit et abîme doucement
@@ -3708,12 +3808,25 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       if (car.linePasses === 1) {
         car.raceStart = raceT;
         car.lapStart = raceT;
+        ghostRec = [];
+        ghostAcc = 0;
       } else {
         const lapTime = raceT - car.lapStart;
         car.lapTimes.push(lapTime);
         car.bestLap = Math.min(car.bestLap, lapTime);
         car.lapStart = raceT;
-        if (car.isPlayer) cb.onLap(car.linePasses, lapTime * 1000, car.bestLap * 1000, lapsTotal);
+        if (car.isPlayer) {
+          cb.onLap(car.linePasses, lapTime * 1000, car.bestLap * 1000, lapsTotal);
+          const ms = lapTime * 1000;
+          if (ghostRec.length > 8 && (!ghostTime || ms < ghostTime)) {
+            ghostTime = ms;
+            ghostPts = ghostRec.slice();
+            saveGhost(ms, ghostPts);
+            buildGhostMesh();
+          }
+          ghostRec = [];
+          ghostAcc = 0;
+        }
       }
       if (car.linePasses === lapsTotal + 1 && !car.finished) {
         car.finished = true;
@@ -3773,7 +3886,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       const j = rix(AR, car.idx + o);
       const k = Math.abs(AR.kappa[j]);
       if (k > 0.0004) {
-        const v = Math.sqrt(car.latAccel / k);
+        const v = Math.sqrt((car.latAccel * rainK) / k);
         if (v < minV) minV = v;
       }
     }
@@ -3931,6 +4044,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
                 if (A.isPlayer || B.isPlayer) {
                   audio.thud(clamp(rel / 18, 0.3, 0.8));
                   shake = Math.min(1, shake + clamp(rel * 0.04, 0.1, 0.5));
+                  vibe(30);
                 }
               }
             } else {
@@ -4203,6 +4317,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       for (const f of trackFlags) f.mesh.rotation.y = f.baseRot + Math.sin(t * 5 + f.seed) * 0.45;
       cloudGroup.rotation.y += dt * 0.004;
       updateParticles(dt);
+      updateRain(dt);
 
       if (mode === "flyover" && flyoverT >= FLYOVER_CD) {
         cdT += dt;
@@ -4278,6 +4393,45 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         }
         collideCars(dt);
 
+        if (mode === "race" && player && !player.finished && player.linePasses >= 1) {
+          ghostAcc += dt;
+          while (ghostAcc >= GHOST_STEP && ghostRec.length < GHOST_MAX * 3) {
+            ghostAcc -= GHOST_STEP;
+            ghostRec.push(player.pos.x, player.pos.z, player.heading);
+          }
+        }
+        if (ghostMesh) {
+          const show = mode === "race" && !!player && !player.finished && player.linePasses >= 1 && ghostPts.length > 8;
+          if (show && player) {
+            const fi = (raceT - player.lapStart) / GHOST_STEP;
+            const i0 = Math.floor(fi) * 3;
+            const i1 = Math.min(i0 + 3, ghostPts.length - 3);
+            const k = clamp(fi - Math.floor(fi), 0, 1);
+            if (i0 >= 0 && i0 + 2 < ghostPts.length && i1 >= 0 && i1 + 2 < ghostPts.length) {
+              ghostMesh.position.set(ghostPts[i0] + (ghostPts[i1] - ghostPts[i0]) * k, 0, ghostPts[i0 + 1] + (ghostPts[i1 + 1] - ghostPts[i0 + 1]) * k);
+              ghostMesh.rotation.y = ghostPts[i0 + 2] + (ghostPts[i1 + 2] - ghostPts[i0 + 2]) * k;
+            }
+          }
+          ghostMesh.visible = show;
+        }
+
+        if (mode === "race" && !autoQualityDone && raceT > 3 && raceT < 12) {
+          qFrames++;
+          qAccum += dt;
+          if (qAccum >= 3) {
+            const fps = qFrames / qAccum;
+            qFrames = 0;
+            qAccum = 0;
+            if (fps < 34) {
+              autoQualityDone = true;
+              if (quality === "high") {
+                applyQuality(true);
+                cb.onSession("QUALITÉ AJUSTÉE");
+              }
+            }
+          }
+        }
+
         if (mode === "race" && player) {
           const tan = rt(player).tangents[player.idx];
           const dot = Math.sin(player.heading) * tan.x + Math.cos(player.heading) * tan.z;
@@ -4300,6 +4454,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
                 audio.beep(1600, 0.3, 0.3);
                 window.setTimeout(() => audio.beep(1200, 0.25, 0.25), 140);
                 shake = Math.min(1, shake + 0.4);
+                vibe([50, 40, 50]);
               }
             }
           }
@@ -4341,6 +4496,13 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
           audio.setSkid(clamp(skidAmt, 0, 1));
           audio.setRumble(player.offTrack && Math.abs(player.speed) > 4 ? 1 : player.onCurb && Math.abs(player.speed) > 8 ? 0.5 : 0);
           audio.setNitro(nitroActive);
+          let rivalProx = 0;
+          for (const c of cars) {
+            if (c.isPlayer) continue;
+            const d = Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z);
+            rivalProx = Math.max(rivalProx, 1 - d / 30);
+          }
+          audio.setRival(rivalProx);
           if (nitroActive) shake = Math.max(shake, 0.16);
           if (player.offTrack && Math.abs(player.speed) > 8) shake = Math.max(shake, 0.22);
         }
@@ -4391,6 +4553,18 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
           ahead.push(rz * fx - rx * fz, rx * fx + rz * fz);
         }
       }
+      const myProg = totalProg(player);
+      let progAhead = Infinity;
+      let progBehind = -Infinity;
+      for (const c of cars) {
+        if (c === player) continue;
+        const p = totalProg(c);
+        if (p > myProg) progAhead = Math.min(progAhead, p);
+        else progBehind = Math.max(progBehind, p);
+      }
+      const gapSpd = Math.max(Math.abs(player.speed), 8);
+      const gapAhead = progAhead === Infinity || !T ? null : ((progAhead - myProg) * T.trackLen) / gapSpd;
+      const gapBehind = progBehind === -Infinity || !T ? null : ((myProg - progBehind) * T.trackLen) / gapSpd;
       cb.onFrame({
         turn: { dir: turnDir, dist: turnDist, sharp: turnSharp },
         ahead,
@@ -4410,6 +4584,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         nitroActive,
         nitroTurbo,
         damage: player.damage,
+        gapAhead,
+        gapBehind,
       });
     }
 
@@ -4451,6 +4627,17 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     trackCenter = new THREE.Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
   }
 
+  function applyQuality(med: boolean): void {
+    quality = med ? "medium" : "high";
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, med ? 1.25 : 2.6));
+    bloom.enabled = !med;
+    const sz = med ? 1024 : 3072;
+    sun.shadow.mapSize.set(sz, sz);
+    sun.shadow.map?.dispose();
+    (sun.shadow as unknown as { map: unknown }).map = null;
+    resize();
+  }
+
   raf = requestAnimationFrame(frame);
 
   /* l'app passe en arrière-plan : on coupe tout de suite (pause + audio suspendu) ; au retour, l'écran pause permet de reprendre */
@@ -4475,8 +4662,14 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       wrecked = false;
       showroomDef = null;
       audio.setPattern(level.index);
+      rainK = LV_VARIANT === 1 ? 0.9 : 1;
       T = buildWorld(level.track);
       setupMapSpan();
+      loadGhost(level.track.id);
+      buildGhostMesh();
+      ghostRec = [];
+      ghostAcc = 0;
+      buildRain();
       wrecked = false;
       buildCars(car, level.aiSkill, level.aiSpeed, damage, level.boss ? level.index : -1, levelRefCar(level.index));
       resetToGrid();
@@ -4571,15 +4764,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       if (o.camera) camMode = o.camera;
       if (typeof o.autoSteer === "boolean") autoSteer = o.autoSteer;
       if (o.quality && o.quality !== quality) {
-        quality = o.quality;
-        const med = quality === "medium";
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, med ? 1.25 : 2.6));
-        bloom.enabled = !med;
-        const sz = med ? 1024 : 3072;
-        sun.shadow.mapSize.set(sz, sz);
-        sun.shadow.map?.dispose();
-        (sun.shadow as unknown as { map: unknown }).map = null;
-        resize();
+        applyQuality(o.quality === "medium");
       }
     },
     showroom(def: CarDef): void {

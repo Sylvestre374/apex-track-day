@@ -43,6 +43,8 @@ export default function App() {
   const dmgBarRef = useRef<HTMLElement | null>(null);
   const lapRef = useRef<HTMLElement | null>(null);
   const posRef = useRef<HTMLElement | null>(null);
+  const gapAheadRef = useRef<HTMLElement | null>(null);
+  const gapBehindRef = useRef<HTMLElement | null>(null);
   const vignetteRef = useRef<HTMLDivElement | null>(null);
   const linesRef = useRef<HTMLDivElement | null>(null);
   const mapDotsRef = useRef<(SVGCircleElement | null)[]>([]);
@@ -66,6 +68,7 @@ export default function App() {
   const [toast, setToast] = useState<{ label: string; time: string } | null>(null);
   const [radar, setRadar] = useState<{ speed: number; limit: number } | null>(null);
   const [inRadar, setInRadar] = useState<number | null>(null);
+  const [recordFlash, setRecordFlash] = useState(false);
   const [mapPath, setMapPath] = useState("");
   const [installEvt, setInstallEvt] = useState<InstallPromptEvent | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -203,7 +206,11 @@ export default function App() {
         if (cdTimerRef.current !== null) window.clearTimeout(cdTimerRef.current);
         if (n === 0) cdTimerRef.current = window.setTimeout(() => { setCountdown(null); cdTimerRef.current = null; }, 950);
       },
-      onGo: () => { setPhase("race"); setGoFlash((k) => k + 1); },
+      onGo: () => {
+        setPhase("race");
+        setGoFlash((k) => k + 1);
+        try { if ("vibrate" in navigator) navigator.vibrate(80); } catch { /* silencieux */ }
+      },
       onFlyover: (active) => { setFlyover(active); if (active) setCountdown(null); },
       onLap: (lap, last, _best, total) => {
         if (lap <= total && last !== null) setToast({ label: lap === total ? "DERNIER TOUR" : `TOUR ${String(lap).padStart(2, "0")}`, time: fmt(last) });
@@ -214,6 +221,8 @@ export default function App() {
         if (bestRef.current) bestRef.current.textContent = fmt(f.bestMs);
         if (lapRef.current) lapRef.current.textContent = String(f.lap);
         if (posRef.current) posRef.current.textContent = String(f.position);
+        if (gapAheadRef.current) gapAheadRef.current.textContent = f.gapAhead === null ? "—" : `▲ ${f.gapAhead.toFixed(1)}s`;
+        if (gapBehindRef.current) gapBehindRef.current.textContent = f.gapBehind === null ? "—" : `▼ ${f.gapBehind.toFixed(1)}s`;
         if (nitroBarRef.current) {
           nitroBarRef.current.style.strokeDashoffset = String(Math.round((1 - f.nitro) * 1000) / 10);
           nitroBarRef.current.classList.toggle("active", f.nitroActive);
@@ -412,6 +421,8 @@ export default function App() {
   useEffect(() => {
     if (phase === "finished" && results && !resultsAppliedRef.current) {
       resultsAppliedRef.current = true;
+      const prevBest = saveRef.current.bestMs[level] ?? 0;
+      setRecordFlash(!results.wrecked && !!results.totalMs && (prevBest === 0 || results.totalMs < prevBest));
       update((s) => {
         const stars = [...s.stars];
         const bestPos = [...s.bestPos];
@@ -426,7 +437,10 @@ export default function App() {
         return { ...s, credits: s.credits + net, gems: s.gems + (bossWin ? 1 : 0) + (firstThree ? 1 : 0), stars, bestPos, bestMs, unlocked, damage };
       });
     }
-    if (phase !== "finished") resultsAppliedRef.current = false;
+    if (phase !== "finished") {
+      resultsAppliedRef.current = false;
+      setRecordFlash(false);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, results]);
 
@@ -620,7 +634,7 @@ export default function App() {
               <div className="tb-left">
                 <span className="chip-cur"><b>₵</b>{save.credits.toLocaleString("fr-FR")}</span>
                 <span className="chip-cur"><Star on />{totalStars}</span>
-                <span className="chip-cur">💎 {save.gems}</span>
+                <button className="chip-cur clickable" onClick={() => setHomeMode("garage")} aria-label={t("garage")}>💎 {save.gems}</button>
               </div>
               <div className="tb-right">
                 {(installEvt || (isIOS && !isStandalone)) && <button className="round" aria-label={t("install")} onClick={() => { if (installEvt) { const e = installEvt; setInstallEvt(null); void e.prompt(); } else setHint(t("installIos")); }}>⤓</button>}
@@ -865,6 +879,7 @@ export default function App() {
             <div className="h2-tr">
               <div className="h2-speed"><strong ref={speedRef}>0</strong><span>km/h</span></div>
               <div className="h2-time"><small>{t("time")}</small><b ref={timerRef}>00:00.000</b><small>{t("best")}</small><b ref={bestRef}>--:--.---</b></div>
+              <div className="h2-gap"><span ref={gapAheadRef}>—</span><span ref={gapBehindRef}>—</span></div>
             </div>
             <div className="h2-bl">
               <div className="h2-car">
@@ -1008,6 +1023,7 @@ export default function App() {
                   ))}
                 </div>
                 <div className="rank-side">
+                  {recordFlash && <div className="record-flash">🏆 {t("recordBeaten")}</div>}
                   <div><small>{t("totalTime")}</small><strong>{fmt(results.totalMs)}</strong></div>
                   <div><small>{t("bestLap")}</small><strong className="amber">{fmt(results.bestMs)}</strong></div>
                   <div><small>{t("gains")}</small><strong className="green">+{gross.toLocaleString("fr-FR")} ₵</strong></div>

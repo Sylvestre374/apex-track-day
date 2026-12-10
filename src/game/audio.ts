@@ -12,6 +12,8 @@ export class RaceAudio {
   private skidGain: GainNode | null = null;
   private windGain: GainNode | null = null;
   private rumbleGain: GainNode | null = null;
+  private rivalOsc: OscillatorNode | null = null;
+  private rivalGain: GainNode | null = null;
   private lastGear = "N";
   private gearDip = 0;
   enabled = true;
@@ -108,6 +110,20 @@ export class RaceAudio {
       rumLp.connect(this.rumbleGain);
       this.rumbleGain.connect(this.master);
       rum.start();
+
+      // moteur d'un rival proche (grave, suit la distance)
+      const rivalLp = ctx.createBiquadFilter();
+      rivalLp.type = "lowpass";
+      rivalLp.frequency.value = 480;
+      this.rivalGain = ctx.createGain();
+      this.rivalGain.gain.value = 0;
+      this.rivalOsc = ctx.createOscillator();
+      this.rivalOsc.type = "sawtooth";
+      this.rivalOsc.frequency.value = 110;
+      this.rivalOsc.connect(rivalLp);
+      rivalLp.connect(this.rivalGain);
+      this.rivalGain.connect(this.master);
+      this.rivalOsc.start();
     }
     if (this.ctx.state === "suspended") void this.ctx.resume();
     this.suspended = false;
@@ -139,6 +155,7 @@ export class RaceAudio {
     this.skidGain?.gain.setTargetAtTime(0, t, 0.02);
     this.windGain?.gain.setTargetAtTime(0, t, 0.02);
     this.rumbleGain?.gain.setTargetAtTime(0, t, 0.02);
+    this.rivalGain?.gain.setTargetAtTime(0, t, 0.02);
   }
 
   setSkid(v: number): void {
@@ -154,6 +171,15 @@ export class RaceAudio {
   setRumble(v: number): void {
     if (!this.ctx || !this.rumbleGain) return;
     this.rumbleGain.gain.setTargetAtTime(Math.min(0.3, v * 0.3), this.ctx.currentTime, 0.07);
+  }
+
+  /** prox 0..1 : moteur de l'adversaire le plus proche, plus grave et plus fort quand il colle. */
+  setRival(prox: number): void {
+    if (!this.ctx || !this.rivalOsc || !this.rivalGain) return;
+    const t = this.ctx.currentTime;
+    const p = Math.max(0, Math.min(1, prox));
+    this.rivalOsc.frequency.setTargetAtTime(90 + p * 70, t, 0.08);
+    this.rivalGain.gain.setTargetAtTime(p * 0.13, t, 0.1);
   }
 
   beep(freq: number, dur = 0.16, gain = 0.22): void {
