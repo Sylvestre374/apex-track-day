@@ -197,12 +197,98 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   return [hueToRgb(p, q, h + 1 / 3), hueToRgb(p, q, h), hueToRgb(p, q, h - 1 / 3)];
 }
 
-/* peinture sélective : remplace la teinte de la carrosserie dans la texture du modèle en
- * préservant la luminance (ombrages, décos) — les zones très sombres (vitres teintées,
- * pneus) restent d'origine : changer la couleur de la voiture ne teinte plus les vitres. */
+/* peinture sélective : remplace la teinte de la carrosserie dans la texture du modèle.
+ * Les vitres sont protégées par un masque GÉOMÉTRIQUE calculé au chargement du modèle :
+ * triangles situés dans la moitié haute, inclinés (pas le toit) et texels sombres —
+ * pare-brise, vitres latérales et lunette arrière ne sont jamais teintés, quoi qu'il arrive. */
 let carTemplateSource: Map<string, THREE.Group> | null = null;
 const paintTexCache = new Map<string, THREE.Texture>();
 const paintTexWaiters = new Map<string, ((tex: THREE.Texture) => void)[]>();
+const GLASS_RES = 512;
+const glassMasks = new Map<string, Uint8Array>();
+function rasterGlassTri(mask: Uint8Array, uvs: number[][]): void {
+  const P = uvs.map(([u, v]) => [u * GLASS_RES, v * GLASS_RES]);
+  let minX = GLASS_RES, maxX = 0, minY = GLASS_RES, maxY = 0;
+  for (const [x, y] of P) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  minX = Math.max(0, Math.floor(minX)); maxX = Math.min(GLASS_RES - 1, Math.ceil(maxX));
+  minY = Math.max(0, Math.floor(minY)); maxY = Math.min(GLASS_RES - 1, Math.ceil(maxY));
+  const [ax, ay] = P[0], [bx, by] = P[1], [cx, cy] = P[2];
+  const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  if (Math.abs(area) < 1e-9) return;
+  const sgn = area > 0 ? 1 : -1;
+  for (let py = minY; py <= maxY; py++) for (let px = minX; px <= maxX; px++) {
+    const fx = px + 0.5, fy = py + 0.5;
+    const e0 = (fx - ax) * (by - ay) - (fy - ay) * (bx - ax);
+    const e1 = (fx - bx) * (cy - by) - (fy - by) * (cx - bx);
+    const e2 = (fx - cx) * (ay - cy) - (fy - cy) * (ax - cx);
+    if (e0 * sgn >= 0 && e1 * sgn >= 0 && e2 * sgn >= 0) mask[py * GLASS_RES + px] = 1;
+  }
+}
+function buildGlassMask(modelKey: string, root: THREE.Object3D): void {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const h = Math.max(0.01, size.y);
+  const mask = new Uint8Array(GLASS_RES * GLASS_RES);
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const mat = m.material as THREE.MeshStandardMaterial;
+    const img = mat?.map?.image as (HTMLImageElement & { width: number }) | undefined;
+    if (!img || !img.width) return;
+    const cv = document.createElement("canvas");
+    cv.width = img.width; cv.height = img.height;
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.drawImage(img, 0, 0);
+    const px = ctx.getImageData(0, 0, cv.width, cv.height).data;
+    const geo = m.geometry as THREE.BufferGeometry;
+    const pos = geo.getAttribute("position") as THREE.BufferAttribute | undefined;
+    const nor = geo.getAttribute("normal") as THREE.BufferAttribute | undefined;
+    const uv = geo.getAttribute("uv") as THREE.BufferAttribute | undefined;
+    if (!pos || !uv) return;
+    const idx = geo.index;
+    const triCount = (idx ? idx.count : pos.count) / 3;
+    const nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld);
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+    for (let t = 0; t < triCount; t++) {
+      const i0 = idx ? idx.getX(t * 3) : t * 3;
+      const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+      const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+      a.fromBufferAttribute(pos, i0).applyMatrix4(m.matrixWorld);
+      b.fromBufferAttribute(pos, i1).applyMatrix4(m.matrixWorld);
+      c.fromBufferAttribute(pos, i2).applyMatrix4(m.matrixWorld);
+      const yNorm = ((a.y + b.y + c.y) / 3 - box.min.y) / h;
+      if (yNorm < 0.45) continue; // la vitre est toujours dans la moitié haute
+      if (nor) n.fromBufferAttribute(nor, i0).applyMatrix3(nm).normalize();
+      else n.copy(b).sub(a).cross(c.clone().sub(a)).normalize();
+      if (Math.abs(n.y) > 0.72) continue; // toit et capot (presque plats) : jamais de la vitre
+      let sl = 0, ss = 0;
+      const flip = mat.map!.flipY;
+      for (const [u, v] of [[uv.getX(i0), uv.getY(i0)], [uv.getX(i1), uv.getY(i1)], [uv.getX(i2), uv.getY(i2)]]) {
+        const vi = flip ? 1 - v : v;
+        const sx = Math.min(cv.width - 1, Math.max(0, Math.round(u * (cv.width - 1))));
+        const sy = Math.min(cv.height - 1, Math.max(0, Math.round(vi * (cv.height - 1))));
+        const p0 = (sy * cv.width + sx) * 4;
+        const [, s, l] = rgbToHsl(px[p0] / 255, px[p0 + 1] / 255, px[p0 + 2] / 255);
+        sl += l; ss += s;
+      }
+      if (sl / 3 > 0.5 || ss / 3 > 0.5) continue; // capot, phares, décos claires : pas la vitre
+      rasterGlassTri(mask, [[uv.getX(i0), uv.getY(i0)], [uv.getX(i1), uv.getY(i1)], [uv.getX(i2), uv.getY(i2)]]);
+    }
+  });
+  const dil = new Uint8Array(mask);
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i]) continue;
+    const x = i % GLASS_RES, y = (i / GLASS_RES) | 0;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const nx = x + dx, ny2 = y + dy;
+      if (nx >= 0 && nx < GLASS_RES && ny2 >= 0 && ny2 < GLASS_RES) dil[ny2 * GLASS_RES + nx] = 1;
+    }
+  }
+  glassMasks.set(modelKey, dil);
+}
 function requestPaintTexture(modelKey: string, paint: number, apply: (tex: THREE.Texture) => void): void {
   const key = `${modelKey}:${paint}`;
   const hit = paintTexCache.get(key);
@@ -231,33 +317,48 @@ function requestPaintTexture(modelKey: string, paint: number, apply: (tex: THREE
        Ça permet de ne repeindre QUE la famille de teinte du corps — vitres, pneus,
        décos neutres et phares gardent leur couleur d'origine quoi qu'il arrive. */
     const hueHist = new Float64Array(36);
-    let satCount = 0, totCount = 0;
+    const lHist = new Float64Array(256);
+    let satCount = 0, totCount = 0, lCnt = 0;
     for (let i = 0; i < d.length; i += 4) {
       const [h0, s0, l0] = rgbToHsl(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
       totCount++;
       if (s0 >= 0.3 && l0 > 0.12 && l0 < 0.95) { hueHist[Math.min(35, Math.floor(h0 * 36))] += s0; satCount++; }
+      if (s0 >= 0.3 || l0 >= 0.3) { lHist[Math.min(255, Math.floor(l0 * 255))]++; lCnt++; }
     }
     let domH = 0, bestH = -1;
     for (let b2 = 0; b2 < 36; b2++) if (hueHist[b2] > bestH) { bestH = hueHist[b2]; domH = (b2 + 0.5) / 36; }
     const coloredBody = satCount / Math.max(1, totCount) > 0.06;
+    /* luminance médiane du corps : la peinture épouse la teinte du coloris acheté, les
+       ombrages restent proportionnels (une voiture grise devient un vrai jaune, pas terne) */
+    let lMed = 0.5;
+    { let acc = 0; for (let b2 = 0; b2 < 256; b2++) { acc += lHist[b2]; if (acc >= lCnt / 2) { lMed = Math.max(0.12, (b2 + 0.5) / 255); break; } } }
+    const lPaint = rgbToHsl(pr, pg, pb)[2];
+    const mask = glassMasks.get(modelKey);
+    const W = cv.width, H = cv.height;
     for (let i = 0; i < d.length; i += 4) {
+      const p = i >> 2;
+      if (mask) {
+        const mx = Math.min(GLASS_RES - 1, (((p % W) + 0.5) * GLASS_RES / W) | 0);
+        const my = Math.min(GLASS_RES - 1, ((((p / W) | 0) + 0.5) * GLASS_RES / H) | 0);
+        if (mask[my * GLASS_RES + mx]) continue; // vitre détectée par la géométrie : jamais teintée
+      }
       const r0 = d[i] / 255, g0 = d[i + 1] / 255, b0 = d[i + 2] / 255;
       const [h, s, l] = rgbToHsl(r0, g0, b0);
       if (l < 0.1) continue; // pneus / ombres profondes : inchangés
-      if (b0 > r0 * 1.22 && b0 > g0 * 1.12 && l < 0.52) continue; // vitres bleutées : jamais teintées
-      if (l < 0.45 && s < 0.35) continue; // vitres teintées sombres (toutes teintes), joints, calandres : préservés
+      const dh = Math.min(Math.abs(h - domH), 1 - Math.abs(h - domH));
+      if (b0 > r0 * 1.22 && b0 > g0 * 1.12 && l < 0.3 && !(coloredBody && dh < 0.15)) continue; // vitre bleutée très sombre : filet
       const redLight = (h < 0.035 || h > 0.965) && s >= 0.5 && l >= 0.2 && l <= 0.62;
       if (redLight && !(ph < 0.035 || ph > 0.965)) continue; // feux arrière rouges cuits dans la texture : préservés
       let paintable: boolean;
       if (coloredBody) {
-        const dh = Math.abs(h - domH);
-        paintable = s >= 0.3 || (s >= 0.2 && Math.min(dh, 1 - dh) < 0.15 && l > 0.3); // même famille de teinte, zones franchement colorées
+        paintable = s >= 0.3 || (s >= 0.15 && dh < 0.15 && l > 0.15); // carrosserie colorée : ombres comprises (même famille de teinte)
       } else {
-        paintable = l >= 0.45; // carrosserie blanche/grise : zones claires uniquement
+        paintable = l >= 0.2; // carrosserie blanche/grise : ombres peintes aussi, détails très sombres préservés
       }
       if (!paintable) continue;
       const ns = s < 0.15 ? ps * 0.85 : ps;
-      const [r, g, b] = hslToRgb(ph, ns, l);
+      const lOut = Math.min(0.95, Math.max(0.08, lPaint * l / lMed));
+      const [r, g, b] = hslToRgb(ph, ns, lOut);
       d[i] = Math.round(r * 255); d[i + 1] = Math.round(g * 255); d[i + 2] = Math.round(b * 255);
     }
     ctx.putImageData(im, 0, 0);
@@ -2850,7 +2951,9 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       if (!res || !res.ok) throw new Error(url);
       const buf = await res.arrayBuffer();
       const gltf = await gltfLoader.parseAsync(buf, "");
-      carTemplates.set(key, normalizeCarModel(gltf.scene));
+      const g = normalizeCarModel(gltf.scene);
+      buildGlassMask(key, g); // masque vitres par géométrie : repeinture sans jamais teinter les vitres
+      carTemplates.set(key, g);
     } catch {
       /* réessaie plus tard : au pire la carrosserie procédurale est utilisée */
     }
