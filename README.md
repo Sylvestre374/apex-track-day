@@ -91,6 +91,25 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.18.3 — 12 nouvelles voitures de sport CC0, mieux structurées
+
+Le parc complet est remplacé par 12 modèles réalistes de mint.gg (CC0 1.0), même format que les précédents (1 mesh, 1 matériau, textures diffuse/orm/normal intégrées, ~19 000 triangles, axe long Z) — aucun changement de code, mêmes noms de fichiers :
+
+- **black** : Cyberpunk Sports Car (noir mat, profil coin du couteau)
+- **blue** : Blue Sports Car (bleu brillant, large et basse)
+- **cartoon** : 1980s Wedge Sports Car (blanc, coin rétro)
+- **gray** : Modern Muscle Car (gris gunmetal métallisé)
+- **gtrace** : Track-Only Hypercar (hypercar circuit, aéro agressive)
+- **rally** : Grand Tourer Coupe (GT bordeaux, 5 îles détaillées)
+- **orange** : Supercar With Scissor Doors (orange, portes ciseaux)
+- **purple** : JDM Tuner Sports Car (violet, carbone)
+- **red** : Red Sports Car (rouge brillant)
+- **supercar** : Electric Hypercar (blanc, profil électrique bas)
+- **white** : Gullwing Door Supercar (blanc perle, portes papillon)
+- **yellow** : Gold Sports Car (or pâle)
+
+Le masque de vitres géométrique v1.18.2 et l'aperçu avant achat se calculent automatiquement au chargement de chaque nouveau modèle.
+
 ## v1.18.2 — repeinture reconstruite : masque de vitres par la géométrie, couleur fidèle au coloris
 
 La peinture sélective a été entièrement repensée et validée sur les vraies textures des 12 voitures :
