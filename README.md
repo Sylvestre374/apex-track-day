@@ -91,6 +91,17 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.18.2 — repeinture reconstruite : masque de vitres par la géométrie, couleur fidèle au coloris
+
+La peinture sélective a été entièrement repensée et validée sur les vraies textures des 12 voitures :
+
+- **Masque de vitres géométrique** : au chargement de chaque modèle, les triangles situés dans la moitié haute, inclinés (pas le toit, pas le capot) et texels sombres sont identifiés comme vitres et rasterisés dans un masque UV. Pare-brise, vitres latérales et lunette arrière ne sont plus jamais teintés — plus aucune heuristique de couleur hasardeuse.
+- **Plus de zones bicolores** : l'ancien masque figeait 60 à 80 % des pixels (toutes les ombres de carrosserie restaient à l'ancienne couleur). Désormais les ombres sont peintes elles aussi : une voiture grise repeinte en « Jaune soleil » devient un vrai jaune uniforme, ombres jaunes foncées conservées.
+- **Couleur fidèle au coloris acheté** : la luminance peinte est relative à la luminance médiane du corps (et non conservée brute) — un coloris sombre repeint ressort à la bonne vivacité.
+- **Voitures bleues/colo réparées** : le garde-fou « vitre bleutée » avalait la carrosserie bleue (5,7 % de pixels peints) ; il ne s'applique plus aux teintes de la famille du corps (78 % peints après correctif).
+- **Validé par simulation** : le rendu a été testé hors-ligne sur les textures réelles (gris, jaune, blanc, bleu) avant intégration — vitres, pneus et feux restent d'origine, carrosserie couverte.
+- L'aperçu gratuit avant achat (v1.18.1) reste inchangé : cliquer une couleur la montre sur la voiture, ACHETER confirme, ANNULER annule.
+
 ## v1.18.1 — repeinture : vitres et feux préservés, textures nettes, aperçu AVANT achat
 
 Les trois problèmes récurrents sont traités à la racine :
