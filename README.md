@@ -98,6 +98,9 @@ Le test complet des nouvelles voitures (rendu logiciel des 4 vues + simulation d
 - **Correctif** : formule d'arête standard `(bx-ax)*(fy-ay) - (by-ay)*(fx-ax)` dans `rasterGlassTri` — le masque est désormais peuplé et la repeinture saute systématiquement les vitres.
 - **Validé sur les 12 voitures** : simulation sur les textures 2048² réelles → **0 pixel de vitre modifié** par la repeinture sur chaque modèle, corps repeint de 34 à 83 % selon la voiture (bas de caisse, pneus et feux préservés).
 - **Arrières vérifiés** : netteté mesurée (variance du Laplacien) arrière/avant entre 0,64 et 1,64 — l'arrière n'est pas plus flou que l'avant ; rendus officiels des 4 vues (face, profil, arrière, dessus) conformes pour les 12 modèles.
+- **Version affichée corrigée** : le menu affichait une version codée en dur (« 1.10.0 ») depuis des mois ; elle est désormais lue automatiquement depuis `package.json` (affichera 1.18.4).
+- **Fini les vieux modèles restés en cache** : le chargement des voitures fouillait TOUS les caches du navigateur (y compris les caches des anciennes versions, supprimés seulement après activation du nouveau service worker) et pouvait resservir les anciens GLB sous les mêmes URLs. Désormais : cache courant uniquement + URL versionnée (`?v=apex-v1.8.x`) — chaque mise à jour recharge forcément les nouveaux fichiers.
+- **Vérifié en ligne** : les GLB servis par le déploiement Vercel sont identiques octet par octet aux nouveaux modèles (hachage SHA-256).
 
 ## v1.18.3 — 12 nouvelles voitures de sport CC0, mieux structurées
 
