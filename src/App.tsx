@@ -91,6 +91,7 @@ export default function App() {
   const [classTab, setClassTab] = useState(() => carClass(carById(loadSave().selected)));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [upgOpen, setUpgOpen] = useState(false);
+  const [previewPaint, setPreviewPaint] = useState<{ carId: string; idx: number } | null>(null); // aperçu gratuit avant achat
   const [dailyOpen, setDailyOpen] = useState(false);
   const [tut, setTutState] = useState<Tut>(null);
   const tutRef = useRef<Tut>(null);
@@ -367,10 +368,11 @@ export default function App() {
 
   /* showroom : la voiture sélectionnée tourne derrière l'accueil */
   const viewCar = carById(viewId);
+  const viewPaintShown = previewPaint && previewPaint.carId === viewId ? previewPaint.idx : (save.paints[viewId] ?? 0);
   useEffect(() => {
-    if (ready && (phase === "home" || phase === "career" || phase === "detail")) game().showroom(paintedCar(viewCar, save.paints[viewId]));
+    if (ready && (phase === "home" || phase === "career" || phase === "detail")) game().showroom(paintedCar(viewCar, viewPaintShown));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, phase, viewId, save.paints[viewId]]);
+  }, [ready, phase, viewId, viewPaintShown]);
 
   const ensureLoaded = (lv: number, force = false) => {
     const dmg = save.damage[save.selected] ?? 0;
@@ -501,12 +503,13 @@ export default function App() {
   const nav = (d: number) => {
     const list = classCars.length ? classCars : CARS;
     const i = Math.max(0, list.findIndex((c) => c.id === viewId));
+    setPreviewPaint(null);
     setViewId(list[(i + d + list.length) % list.length].id);
   };
   const pickClass = (k: number) => {
     setClassTab(k);
     const first = CARS.find((c) => carClass(c) === k);
-    if (first) setViewId(first.id);
+    if (first) { setPreviewPaint(null); setViewId(first.id); }
   };
   const buyOrSelect = () => {
     if (owned) update((s) => ({ ...s, selected: viewCar.id }));
@@ -695,34 +698,46 @@ export default function App() {
             </aside>
 
             {upgOpen && (
-              <div className="modal-back" onPointerDown={(e) => { if (e.target === e.currentTarget) setUpgOpen(false); }}>
+              <div className="modal-back" onPointerDown={(e) => { if (e.target === e.currentTarget) { setPreviewPaint(null); setUpgOpen(false); } }}>
                 <section className="win upg-win" role="dialog" aria-modal="true">
                   <header className="win-head">
                     <h2>{viewCar.name}</h2>
                     <span className="chip-cur"><b>₵</b>{save.credits.toLocaleString("fr-FR")}</span>
                     <span className="chip-cur">💎 {save.gems}</span>
-                    <button className="win-back" onClick={() => setUpgOpen(false)} aria-label={t("back")}>✕</button>
+                    <button className="win-back" onClick={() => { setPreviewPaint(null); setUpgOpen(false); }} aria-label={t("back")}>✕</button>
                   </header>
                   <div className="upg-body">
                     <div className="paint-row" role="radiogroup" aria-label={t("paint")}>
                       <strong>{t("paint")}</strong>
                       <div className="swatches">
-                        <button role="radio" aria-checked={!(save.paints[viewCar.id] ?? 0)} className={`sw sw-default ${!(save.paints[viewCar.id] ?? 0) ? "on" : ""}`} title={t("paintDefault")} aria-label={t("paintDefault")} style={{ background: viewCar.paintCss }}
-                          onClick={() => update((s) => ({ ...s, paints: { ...s.paints, [viewCar.id]: 0 } }))}><small>★</small></button>
+                        <button role="radio" aria-checked={!(save.paints[viewCar.id] ?? 0) && !previewPaint} className={`sw sw-default ${!(save.paints[viewCar.id] ?? 0) && !previewPaint ? "on" : ""}`} title={t("paintDefault")} aria-label={t("paintDefault")} style={{ background: viewCar.paintCss }}
+                          onClick={() => { setPreviewPaint(null); update((s) => ({ ...s, paints: { ...s.paints, [viewCar.id]: 0 } })); }}><small>★</small></button>
                         {PAINTS.map((pt, pi) => {
                           const ownedPaint = save.paintsOwned.includes(pi + 1);
-                          const canBuy = ownedPaint || save.gems >= PAINT_COST_GEMS;
+                          const curPaint = (save.paints[viewCar.id] ?? 0) === pi + 1;
+                          const previewing = previewPaint?.carId === viewCar.id && previewPaint.idx === pi + 1;
                           return (
-                            <button key={pt.css} role="radio" aria-checked={(save.paints[viewCar.id] ?? 0) === pi + 1} aria-label={pt.name} title={ownedPaint ? pt.name : `${pt.name} · 💎${PAINT_COST_GEMS}`} className={`sw ${(save.paints[viewCar.id] ?? 0) === pi + 1 ? "on" : ""}`} style={{ background: pt.css }}
-                              disabled={!canBuy}
+                            <button key={pt.css} role="radio" aria-checked={curPaint || previewing} aria-label={pt.name} title={ownedPaint ? pt.name : `${pt.name} · 💎${PAINT_COST_GEMS}`} className={`sw ${previewing ? "preview" : curPaint ? "on" : ""}`} style={{ background: pt.css }}
                               onClick={() => {
-                                if (ownedPaint) { update((s) => ({ ...s, paints: { ...s.paints, [viewCar.id]: pi + 1 } })); return; }
-                                if (save.gems < PAINT_COST_GEMS) { setHint(tr(save.settings.lang, "needGem")); return; }
-                                update((s) => ({ ...s, gems: s.gems - PAINT_COST_GEMS, paintsOwned: [...s.paintsOwned, pi + 1], paints: { ...s.paints, [viewCar.id]: pi + 1 } }));
+                                if (ownedPaint) { setPreviewPaint(null); update((s) => ({ ...s, paints: { ...s.paints, [viewCar.id]: pi + 1 } })); return; }
+                                if (previewing) { setPreviewPaint(null); return; }
+                                setPreviewPaint({ carId: viewCar.id, idx: pi + 1 });
                               }} />
                           );
                         })}
                       </div>
+                      {previewPaint && previewPaint.carId === viewCar.id && !save.paintsOwned.includes(previewPaint.idx) && (
+                        <div className="paint-preview-bar">
+                          <span className="preview-note">{t("paintPreview")}</span>
+                          <button className="cta-s buy" disabled={save.gems < PAINT_COST_GEMS} onClick={() => {
+                            if (save.gems < PAINT_COST_GEMS) { setHint(tr(save.settings.lang, "needGem")); return; }
+                            const idx = previewPaint.idx;
+                            setPreviewPaint(null);
+                            update((s) => ({ ...s, gems: s.gems - PAINT_COST_GEMS, paintsOwned: [...s.paintsOwned, idx], paints: { ...s.paints, [viewCar.id]: idx } }));
+                          }}>{t("paintBuy")} 💎{PAINT_COST_GEMS}</button>
+                          <button className="cta-s" onClick={() => setPreviewPaint(null)}>{t("paintCancel")}</button>
+                        </div>
+                      )}
                     </div>
                     {UPG_KEYS.map((k, ki) => {
                       const lvl = (save.upgrades[viewCar.id] ?? [0, 0, 0])[ki] ?? 0;

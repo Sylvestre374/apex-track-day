@@ -162,6 +162,8 @@ function mergeParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return g;
 }
 
+let MAX_ANISO = 4; // filtrage anisotrope maximal (fixé à l'init du renderer) : textures de voitures nettes à l'arrière
+
 function canvasTex(cv: HTMLCanvasElement, rx = 1, ry = 1): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(cv);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -243,10 +245,13 @@ function requestPaintTexture(modelKey: string, paint: number, apply: (tex: THREE
       const [h, s, l] = rgbToHsl(r0, g0, b0);
       if (l < 0.1) continue; // pneus / ombres profondes : inchangés
       if (b0 > r0 * 1.22 && b0 > g0 * 1.12 && l < 0.52) continue; // vitres bleutées : jamais teintées
+      if (l < 0.45 && s < 0.35) continue; // vitres teintées sombres (toutes teintes), joints, calandres : préservés
+      const redLight = (h < 0.035 || h > 0.965) && s >= 0.5 && l >= 0.2 && l <= 0.62;
+      if (redLight && !(ph < 0.035 || ph > 0.965)) continue; // feux arrière rouges cuits dans la texture : préservés
       let paintable: boolean;
       if (coloredBody) {
         const dh = Math.abs(h - domH);
-        paintable = s >= 0.3 || (s >= 0.12 && Math.min(dh, 1 - dh) < 0.15); // même famille de teinte que le corps
+        paintable = s >= 0.3 || (s >= 0.2 && Math.min(dh, 1 - dh) < 0.15 && l > 0.3); // même famille de teinte, zones franchement colorées
       } else {
         paintable = l >= 0.45; // carrosserie blanche/grise : zones claires uniquement
       }
@@ -261,7 +266,7 @@ function requestPaintTexture(modelKey: string, paint: number, apply: (tex: THREE
     tex.flipY = srcMap.flipY;
     tex.wrapS = srcMap.wrapS;
     tex.wrapT = srcMap.wrapT;
-    tex.anisotropy = srcMap.anisotropy;
+    tex.anisotropy = Math.max(MAX_ANISO, srcMap.anisotropy);
     paintTexCache.set(key, tex);
     for (const fn of paintTexWaiters.get(key) ?? []) fn(tex);
     paintTexWaiters.delete(key);
@@ -610,6 +615,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   const audio = new RaceAudio();
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  MAX_ANISO = Math.min(16, renderer.capabilities.getMaxAnisotropy());
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.6));
   renderer.setSize(container.clientWidth || window.innerWidth || 1, container.clientHeight || window.innerHeight || 1);
   renderer.setClearColor(0x0a0e14, 1);
@@ -2830,6 +2836,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       if (m.isMesh) {
         m.castShadow = true;
         m.userData.shared = true; // géométrie partagée : ne jamais la disposer par voiture
+        const mat = m.material as THREE.MeshStandardMaterial;
+        if (mat?.map) { mat.map.anisotropy = Math.max(MAX_ANISO, mat.map.anisotropy); mat.map.needsUpdate = true; }
       }
     });
     return g;

@@ -91,6 +91,14 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.18.1 — repeinture : vitres et feux préservés, textures nettes, aperçu AVANT achat
+
+Les trois problèmes récurrents sont traités à la racine :
+
+- **Vitres qui changeaient de couleur au repeint** : le masque de peinture est durci — toute zone sombre et peu saturée (vitres teintées, joints, calandres, bas de caisse) est désormais préservée quelle que soit sa teinte, et les feux arrière rouges cuits dans la texture ne sont plus teintés (sauf si la peinture choisie est elle-même rouge). La clause « même famille de teinte » exige maintenant des zones franchement colorées avec un seuil de luminance — fini les vitres gris-bleu rattrapées par la couleur de carrosserie.
+- **Arrière des voitures flou** : les textures GLB étaient filtrées sans anisotropie (valeur 1 du GLTFLoader). Le filtrage anisotrope maximal du GPU (jusqu'à ×16) est désormais appliqué à toutes les textures des modèles de voitures, y compris les textures repeintes — les contours arrière, feux et vitres restent nets vus de biais et de loin.
+- **Aperçu AVANT achat** : cliquer une peinture non possédée l'affiche gratuitement sur la voiture du showroom (anneau bleu sur le nuancier, rien n'est débité). Un bouton **ACHETER 💎1** confirme l'achat, un bouton **ANNULER** revient à la peinture actuelle. Fermer le hublot ou changer de voiture annule l'aperçu — plus aucun 💎 gaspillé.
+
 ## v1.18.0 — audit sécurité « anti-pirate » : sauvegarde signée, données fantôme blindées
 
 Passé du jeu au peigne fin du point de vue d'un attaquant, chaque faille trouvée est corrigée puis re-testée :
