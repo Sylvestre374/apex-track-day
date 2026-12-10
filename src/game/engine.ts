@@ -795,7 +795,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       const raw = localStorage.getItem(ghostKey);
       if (raw) {
         const g = JSON.parse(raw) as { t: number; pts: number[] };
-        if (typeof g.t === "number" && Array.isArray(g.pts)) { ghostTime = g.t; ghostPts = g.pts; }
+        const okT = typeof g.t === "number" && Number.isFinite(g.t) && g.t > 500 && g.t < 600_000;
+        const okPts = Array.isArray(g.pts) && g.pts.length > 8 && g.pts.length <= GHOST_MAX * 3 && g.pts.length % 3 === 0
+          && g.pts.every((v) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 100_000);
+        if (okT && okPts) { ghostTime = g.t; ghostPts = g.pts; }
       }
     } catch { ghostPts = []; }
   }
@@ -826,6 +829,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   }
 
   function saveGhost(ms: number, pts: number[]): void {
+    if (!Number.isFinite(ms) || ms < 500 || pts.length < 9 || pts.length > GHOST_MAX * 3) return;
     try { localStorage.setItem(ghostKey, JSON.stringify({ t: Math.round(ms), pts })); } catch { /* stockage plein */ }
   }
 

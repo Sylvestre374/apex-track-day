@@ -708,6 +708,7 @@ export interface SaveData {
   paints: Record<string, number>; // peinture choisie par voiture (0 = d'origine)
   gems: number; // diamants : monnaie rare, sert à acheter les peintures
   paintsOwned: number[]; // index de peintures déjà achetées (payables une seule fois)
+  sig?: string; // empreinte anti-triche des champs d'économie (recalculée à chaque sauvegarde)
 }
 
 export function repairCost(damage: number): number {
@@ -737,6 +738,29 @@ export function defaultSave(): SaveData {
     gems: 2,
     paintsOwned: [],
   };
+}
+
+/* Anti-triche : les champs d'économie sont signés (cyrb53 + sel) à chaque sauvegarde.
+   Une sauvegarde éditée à la main dans le localStorage est détectée au chargement
+   et son économie est remise à zéro (réglages et préférences conservés). */
+const SIG_SALT = "apx.v3!eco#";
+
+function canonical(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(canonical);
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    return Object.keys(o).sort().map((k) => [k, canonical(o[k])]);
+  }
+  return v;
+}
+
+function economySignature(s: SaveData): string {
+  const payload = JSON.stringify([
+    s.credits, s.gems, s.stars, s.bestPos, s.bestMs, s.unlocked,
+    [...s.owned].sort(), s.selected, s.chapters, s.redeemed,
+    canonical(s.paints), [...new Set(s.paintsOwned)].sort((a, b) => a - b), canonical(s.upgrades), canonical(s.damage),
+  ]);
+  return cyrb53(payload + SIG_SALT).toString(36);
 }
 
 const clampN = (v: unknown, lo: number, hi: number, dflt: number): number =>
@@ -786,7 +810,7 @@ export function loadSave(): SaveData {
     const daily = dl && typeof dl.last === "string" && (dl.last === "" || DAY_RE.test(dl.last))
       ? { last: dl.last, streak: Math.round(clampN(dl.streak, 0, 100000, 0)) }
       : base.daily;
-    return {
+    const clean: SaveData = {
       credits: Math.round(clampN(d.credits, 0, MAX_CREDITS, 0)),
       stars: clampArr(d.stars, base.stars, 0, 3),
       bestPos: clampArr(d.bestPos, base.bestPos, 0, 8),
@@ -816,6 +840,12 @@ export function loadSave(): SaveData {
             .filter((x): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0 && x < PAINTS.length))]
         : [],
     };
+    const storedSig = typeof d.sig === "string" ? d.sig : null;
+    if (storedSig !== null && storedSig !== economySignature(clean)) {
+      const fresh = defaultSave();
+      return { ...fresh, settings: clean.settings, touchMode: clean.touchMode, tutorialDone: clean.tutorialDone };
+    }
+    return clean;
   } catch {
     return defaultSave();
   }
@@ -832,7 +862,9 @@ export function eraseSave(): void {
 
 export function persistSave(s: SaveData): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...s, credits: Math.min(Math.max(0, Math.round(s.credits)), MAX_CREDITS), tutorialV2: s.tutorialDone }));
+    const out = { ...s, credits: Math.min(Math.max(0, Math.round(s.credits)), MAX_CREDITS), tutorialV2: s.tutorialDone } as SaveData;
+    out.sig = economySignature(out);
+    localStorage.setItem(KEY, JSON.stringify(out));
   } catch {
     /* stockage indisponible : on continue en mémoire */
   }

@@ -91,6 +91,17 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.18.0 — audit sécurité « anti-pirate » : sauvegarde signée, données fantôme blindées
+
+Passé du jeu au peigne fin du point de vue d'un attaquant, chaque faille trouvée est corrigée puis re-testée :
+
+- **Sauvegarde signée (anti-triche)** : les champs d'économie (crédits, gemmes, étoiles, records, voitures, peintures, améliorations) sont désormais signés (empreinte cyrb53 + sel) à chaque sauvegarde. Une sauvegarde éditée à la main dans le localStorage (argent/gemmes infinis, étoiles, déblocages) est détectée au chargement et remise à zéro — réglages, langue et commandes conservés. Les anciennes sauvegardes légitimes (sans empreinte) sont acceptées une fois puis signées.
+- **Signature insensible à l'ordre des clés** : les objets sont canonicalisés (clés triées) avant empreinte — une reconstruction légitime de la sauvegarde ne peut jamais être prise à tort pour une triche (vérifié par test aller-retour).
+- **Données fantôme validées** : le fichier `apex-ghost-<circuit>` du localStorage est strictement validé au chargement (types finis, durée 0,5-600 s, ≤ 2 700 points, multiples de 3, amplitudes bornées) et à l'écriture — impossible d'y injecter du NaN, un tableau géant ou un temps bidon.
+- **Vérifié non-exploitable** : pas d'`eval`/`innerHTML`/`Function` (aucune injection possible), codes cadeaux déjà hachés + limite de 5 essais/minute, double achat de peinture déjà bloqué, quai quotidien protégé contre l'horloge reculée, aucun code distant (build mono-fichier, service worker same-origin uniquement).
+- **Limite assumée** : un jeu 100 % local ne peut pas empêcher un pirate déterminé de recompiler l'empreinte (le sel est dans le client) — mais toute édition naïve du localStorage coûte maintenant la progression, ce qui arrête les triches occasionnelles.
+- Cache hors ligne passé à `apex-v1.8.0`.
+
 ## v1.17.2 — analyse profonde du code : 5 bugs corrigés
 
 - **Faux records de tour** : repasser en marche arrière sur la ligne puis la refranchir comptait un « tour » de quelques secondes — record du tour et fantôme étaient alors écrasés par une boucle bidon près de la ligne. Le tour n'est plus chronométré s'il a été invalidé par un demi-tour sur la ligne.
