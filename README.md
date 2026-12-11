@@ -91,6 +91,12 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.22.0 — tutoriel : coach féminine animée à postures, scénario anti-blocage, scène de course au chargement
+
+- **Nouvelle coach** : l'ancien mentor masculin est remplacé par une **ingénieure de course** (queue de cheval, casque-micro, blouson d'écurie) qui **change de posture selon l'étape** — elle parle (bouche animée) à l'accueil, montre du doigt les écrans et les boutons, et acclame avec un drapeau à damier à la fin. Corps qui se balance, queue de cheval, clignement des yeux : tout est animé.
+- **Scénario du tutoriel anti-blocage** : les trois pauses pédagogiques en course (virage, drift, nitro) avaient des déclencheurs géométriques sans secours — si le virage « attendu » n'arrivait jamais, le scénario restait bloqué. Chaque étape a désormais un **déclencheur de secours dans le temps** (12–14 s), les pauses sont **coupées dès le franchissement de la ligne d'arrivée** (le moteur signale maintenant la fin au frame), et les états de tutoriel sont nettoyés au lancement d'une course.
+- **Écran de chargement : vraie scène de course** : les 8 voitures identiques qui défilaient une seule fois sont remplacées par **4 voitures distinctes** (monoplace, GT, rallye, prototype) qui **roulent en continu à des vitesses différentes** dans des voies séparées — elles se dépassent naturellement au fil du chargement.
+
 ## v1.21.0 — portique : bannière ARRIVÉE réservée au dernier tour ; fin des voitures à portières relevées ; modèles uniques en course (lot 2 points)
 
 - **Bannière « ARRIVÉE » au dernier tour uniquement** : l'affiche rouge posée sur le portique de la ligne de départ/arrivée n'est plus visible pendant toute la course — elle se dresse au moment où vous engagez le dernier tour (invisible au tour 1 d'une course à 2 tours, dressée au tour 2 ; fonctionne pour n'importe quel nombre de tours, 1 tour compris).

@@ -398,14 +398,20 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .i2-road i { position: absolute; height: 3px; width: 14vw; background: rgba(255,255,255,0.55); left: 110vw; animation: i2-dash 0.7s linear infinite; }
 .i2-road i:nth-child(1) { bottom: 12%; animation-delay: 0s; } .i2-road i:nth-child(2) { bottom: 22%; animation-delay: 0.15s; } .i2-road i:nth-child(3) { bottom: 34%; animation-delay: 0.3s; } .i2-road i:nth-child(4) { bottom: 8%; animation-delay: 0.45s; } .i2-road i:nth-child(5) { bottom: 28%; animation-delay: 0.6s; }
 @keyframes i2-dash { from { transform: translateX(0); } to { transform: translateX(-240vw); } }
-.i2-car.x { width: clamp(80px, 12vw, 150px); opacity: 0.95; transform: translateX(-30vw); animation-timing-function: cubic-bezier(.5,0,.3,1); animation-fill-mode: both; }
+/* scène de course : chaque voiture roule dans sa voie ; vitesses différentes = dépassements */
+.i2-lane { position: absolute; left: 0; width: 100%; transform: translateX(-30vw); animation: i2-car 5s linear both; }
+.i2-racer { display: block; height: auto; opacity: 0.95; }
+.i2-f1 .i2-racer { width: clamp(104px, 16vw, 210px); }
+.i2-gt .i2-racer { width: clamp(86px, 13vw, 170px); }
+.i2-rally .i2-racer { width: clamp(78px, 12vw, 156px); }
+.i2-proto .i2-racer { width: clamp(96px, 14.5vw, 190px); }
 
 /* l'ouverture ne démarre qu'une fois la scène prête ; elle reste jouée même si le système réduit les animations (courte, ignorable d'un toucher) */
 .intro2:not(.go), .intro2:not(.go) * { animation-play-state: paused !important; }
 .set-val { min-width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; }
 
 .i2-scene { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.i2-scene.loop .i2-car.x { animation-iteration-count: infinite; }
+.i2-scene.loop .i2-lane { animation-iteration-count: infinite; animation-timing-function: linear; }
 
 /* v1.14 : cinématique d'ouverture en 3D — la caméra orbite autour de la voiture sur la grille ; overlay translucide */
 .i2-stats { position: absolute; left: 50%; top: 66%; transform: translateX(-50%); padding: 10px 24px; border: 1px solid rgba(255,255,255,0.16); border-radius: 10px; background: rgba(8,12,20,0.6); backdrop-filter: blur(4px); font: italic 800 clamp(15px, 2.8vw, 27px) "Barlow Condensed", sans-serif; letter-spacing: 0.1em; color: #f4f1e8; white-space: nowrap; opacity: 0; animation: i2-stats 0.7s ease 5.6s both; }
@@ -501,13 +507,25 @@ h1, h2, h3 { text-wrap: balance; }
 .mode-pill { background: linear-gradient(105deg, var(--accent), var(--accent2)); }
 .pvp { background: var(--glass); border-color: rgba(255, 122, 47, 0.3); }
 
-/* coach animé : clignement des yeux et micro qui bouge */
+/* coach animé : clignement, micro, balancement du corps, postures (parle / montre / acclame) */
 .coach { filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45)); }
 .coach-eyes { animation: coach-blink 4.2s infinite; transform-origin: 48px 40px; }
 @keyframes coach-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.12); } }
 .coach-mic { animation: coach-mic 3.4s ease-in-out infinite; transform-origin: 31px 47px; }
 @keyframes coach-mic { 50% { transform: rotate(2.5deg); } }
-@media (prefers-reduced-motion: reduce) { .coach-eyes, .coach-mic { animation: none; } }
+.coach-body { animation: coach-sway 3.8s ease-in-out infinite; transform-origin: 48px 88px; }
+@keyframes coach-sway { 50% { transform: rotate(-2.4deg); } }
+.coach-tail { animation: coach-tail 3.8s ease-in-out infinite; transform-origin: 62px 32px; }
+@keyframes coach-tail { 50% { transform: rotate(-4deg); } }
+.coach-talk .coach-mouth { animation: coach-talk 0.44s steps(2, end) infinite; transform-origin: 48px 49.5px; }
+@keyframes coach-talk { 0%, 100% { transform: scaleY(0.45); } 50% { transform: scaleY(1.15); } }
+.coach-point .coach-arm { animation: coach-point 1.5s ease-in-out infinite; transform-origin: 22px 66px; }
+@keyframes coach-point { 50% { transform: translate(-2.5px, -2px); } }
+.coach-cheer .coach-arm { animation: coach-cheer 0.8s ease-in-out infinite; transform-origin: 24px 66px; }
+@keyframes coach-cheer { 50% { transform: rotate(-5deg); } }
+.coach-cheer .coach-flag { animation: coach-flag 0.7s ease-in-out infinite; transform-origin: 22px 30px; }
+@keyframes coach-flag { 50% { transform: skewY(7deg) scaleX(0.94); } }
+@media (prefers-reduced-motion: reduce) { .coach-eyes, .coach-mic, .coach-body, .coach-tail, .coach-mouth, .coach-arm, .coach-flag { animation: none; } }
 
 /* ===== APEX v1.15.1 — écran de charge redessiné + logo ===== */
 .cine-mark { width: clamp(60px, 12vh, 104px); height: auto; display: block; margin: 0 auto 16px; filter: drop-shadow(0 10px 30px rgba(255, 59, 47, 0.4)); animation: logo-in 2.2s cubic-bezier(.2, .8, .2, 1) both 0.5s; }
@@ -559,7 +577,7 @@ h1, h2, h3 { text-wrap: balance; }
 .cine-brand { display: flex; align-items: baseline; justify-content: center; gap: 12px; padding-top: 26px; font-family: "Barlow Condensed", sans-serif; font-style: italic; }
 .cine-brand b { font-family: "Orbitron", "Barlow Condensed", sans-serif; font-style: normal; font-size: clamp(32px, 7.5vw, 60px); font-weight: 900; letter-spacing: 0.06em; color: #f4f1e8; text-shadow: 0 6px 34px rgba(225, 6, 0, 0.45); }
 .cine-brand span { font-family: "DM Mono", monospace; font-size: clamp(12px, 2.2vw, 19px); letter-spacing: 0.5em; color: var(--accent2); }
-.i2-car.x { width: clamp(104px, 16vw, 208px); }
+.i2-f1 .i2-racer { width: clamp(120px, 19vw, 250px); }
 .rl-brand { text-align: center; padding: 14px 0 4px; font-family: "Barlow Condensed", sans-serif; font-style: italic; font-size: 22px; letter-spacing: 0.06em; color: #f4f1e8; }
 .rl-brand b { font-family: "Orbitron", "Barlow Condensed", sans-serif; font-style: normal; font-weight: 800; letter-spacing: 0.08em; }
 .rl-brand b { color: #fff; } .rl-brand span { font-family: "DM Mono", monospace; font-size: 11px; letter-spacing: 0.45em; color: var(--accent2); }

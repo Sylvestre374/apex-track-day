@@ -9,7 +9,7 @@ import {
 } from "./game/data";
 import { tr } from "./i18n";
 import { Gyro } from "./gyro";
-import { Coach, CountUp, DailyWindow, Hand, LogoMark, PassingCars, RoadGlyph, SettingsWindow, Star, TurnSign, fmt } from "./ui/parts";
+import { Coach, CountUp, DailyWindow, Hand, LogoMark, PassingCars, RoadGlyph, SettingsWindow, Star, TurnSign, fmt, type CoachPose } from "./ui/parts";
 import "./ui/screens.css";
 
 interface InstallPromptEvent extends Event {
@@ -266,13 +266,15 @@ export default function App() {
           setAhead(f.ahead);
           setTurn(f.turn.dir !== 0 && f.turn.dist < 150 ? f.turn : null);
         }
-        /* tutoriel en course : trois pauses pédagogiques */
+        /* tutoriel en course : trois pauses pédagogiques — avec secours temporels pour
+           ne jamais rester bloqué si la condition géométrique n'arrive pas, et coupure
+           dès que la ligne d'arrivée est franchie */
         const tr0 = tutRaceRef.current;
-        if (!saveRef.current.tutorialDone && phaseRef.current === "race" && !tutPauseRef.current && f.speedKmh > 25) {
-          if (tr0.step === 0 && f.turn.dir !== 0 && f.turn.dist < 75) { tr0.step = 1; tr0.last = f.timerMs; pauseForTut("curve"); }
+        if (!saveRef.current.tutorialDone && phaseRef.current === "race" && !tutPauseRef.current && !f.finished && f.speedKmh > 25) {
+          if (tr0.step === 0 && ((f.turn.dir !== 0 && f.turn.dist < 75) || f.timerMs > tr0.last + 12000)) { tr0.step = 1; tr0.last = f.timerMs; pauseForTut("curve"); }
           else if (tr0.step === 1 && f.timerMs > tr0.last + 3000 && f.turn.sharp && f.turn.dist < 65) { tr0.step = 2; tr0.last = f.timerMs; pauseForTut("drift"); }
           else if (tr0.step === 1 && f.timerMs > tr0.last + 14000) { tr0.step = 2; tr0.last = f.timerMs; pauseForTut("drift"); }
-          else if (tr0.step === 2 && f.timerMs > tr0.last + 4000 && (f.turn.dir === 0 || f.turn.dist > 130)) { tr0.step = 3; pauseForTut("nitro"); }
+          else if (tr0.step === 2 && ((f.timerMs > tr0.last + 4000 && (f.turn.dir === 0 || f.turn.dist > 130)) || f.timerMs > tr0.last + 14000)) { tr0.step = 3; pauseForTut("nitro"); }
         }
       },
       onWrongWay: (v) => setWrongWay(v),
@@ -281,7 +283,7 @@ export default function App() {
         if (radarTimerRef.current !== null) window.clearTimeout(radarTimerRef.current);
         radarTimerRef.current = window.setTimeout(() => { setRadar(null); radarTimerRef.current = null; }, 2600);
       },
-      onResults: (r) => { setResults(r); setPhase("finished"); if (!saveRef.current.tutorialDone) setTut("finish"); },
+      onResults: (r) => { tutPauseRef.current = false; setResults(r); setPhase("finished"); if (!saveRef.current.tutorialDone) setTut("finish"); },
       onPauseChange: (p) => {
         if (tutPauseRef.current) return;
         if (p) setPhase((prev) => { if (prev === "race" || prev === "countdown") prePauseRef.current = prev; return "paused"; });
@@ -409,7 +411,7 @@ export default function App() {
     setLevel(lv);
     setPhase("raceload");
     ensureLoaded(lv, true);
-    if (tutRef.current === "race") setTut(null);
+    if (tutRef.current === "race" || tutRef.current === "curve" || tutRef.current === "drift" || tutRef.current === "nitro") setTut(null);
     runLoader(levelDef(lv).track.name, () => { setPhase("countdown"); game().startRaceFlyover(); });
   };
 
@@ -571,8 +573,8 @@ export default function App() {
   const lastRivalScore = (i: number) => 280 + level * 22 + i * 31;
   const hl = (name: Tut) => (tut === name ? " tut-hl" : "");
 
-  const Bubble = ({ text, extra, children }: { text: string; extra?: string; children?: ReactNode }) => (
-    <div className="tut-bubble"><Coach /><div><p>{text}</p>{extra && <small>{extra}</small>}{children}</div></div>
+  const Bubble = ({ text, extra, pose, children }: { text: string; extra?: string; pose?: CoachPose; children?: ReactNode }) => (
+    <div className="tut-bubble"><Coach pose={pose} /><div><p>{text}</p>{extra && <small>{extra}</small>}{children}</div></div>
   );
 
   return (
@@ -1019,7 +1021,7 @@ export default function App() {
         {/* ---------- tutoriel ---------- */}
         {tut === "hello" && phase === "home" && (
           <div className="tut-layer">
-            <Bubble text={t("tHello")} extra={!isTouch ? t("tKeys") : undefined}>
+            <Bubble text={t("tHello")} extra={!isTouch ? t("tKeys") : undefined} pose="talk">
               <button className="cta-s" onClick={() => setTut(isTouch ? "choose" : "career")}>{t("next")}</button>
             </Bubble>
           </div>
@@ -1039,14 +1041,14 @@ export default function App() {
           </div>
         )}
         {(tut === "career" || tut === "tile" || tut === "race") && (phase === "home" || phase === "career" || phase === "detail") && (
-          <div className="tut-top"><Bubble text={t(tut === "career" ? "tCareer" : tut === "tile" ? "tTile" : "tRace")} /></div>
+          <div className="tut-top"><Bubble text={t(tut === "career" ? "tCareer" : tut === "tile" ? "tTile" : "tRace")} pose={tut === "tile" ? "point" : "talk"} /></div>
         )}
         {(tut === "curve" || tut === "drift" || tut === "nitro") && (
           <div className="tut-dim" onPointerDown={dismissTutPause}>
-            <Bubble text={t(tut === "curve" ? "tCurve" : tut === "drift" ? "tDrift" : "tNitro")} extra={t("tapStart")} />
+            <Bubble text={t(tut === "curve" ? "tCurve" : tut === "drift" ? "tDrift" : "tNitro")} extra={t("tapStart")} pose="point" />
           </div>
         )}
-        {tut === "other" && <div className="tut-top"><Bubble text={t("tOther")} /></div>}
+        {tut === "other" && <div className="tut-top"><Bubble text={t("tOther")} pose="cheer" /></div>}
         {tut && tut !== "other" && tut !== "finish" && <button className="skip-btn" onClick={skipTutorial}>{t("skip")} ›</button>}
 
         {/* ---------- pause ---------- */}
@@ -1091,7 +1093,7 @@ export default function App() {
                   <p className="rank-note">{results.wrecked ? t("wreckedNote") : isBoss(level) ? (results.position === 1 ? t("bossWin") : t("bossReq")) : results.position <= 3 ? t("unlockedNext") : t("top3Req")}</p>
                 </div>
               </div>
-              {tut === "finish" && <Bubble text={t("tFinish")} />}
+              {tut === "finish" && <Bubble text={t("tFinish")} pose="cheer" />}
               <footer className="rank-foot">
                 {tut !== "finish" && <button className="cta" onClick={() => launch(level)}>↻ {t("replay")}</button>}
                 {tut !== "finish" && <button className="cta-s" onClick={goHome}>⌂ {t("home")}</button>}
