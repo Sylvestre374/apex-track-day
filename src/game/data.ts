@@ -14,12 +14,14 @@ export const CAR_MODELS: Record<string, string> = {
   orange: "./models/cars/orange-drift-car.glb",
   purple: "./models/cars/purple-sports-car.glb",
   red: "./models/cars/red-sports-car.glb",
+  silver: "./models/cars/silver-sports-car.glb",
+  concept: "./models/cars/concept-car.glb",
   supercar: "./models/cars/supercar.glb",
   white: "./models/cars/white-sports-car.glb",
   yellow: "./models/cars/yellow-sports-car.glb",
 };
 
-export const RIVAL_MODELS = ["black", "red", "cartoon", "white", "yellow", "gray", "purple", "supercar", "blue", "gtrace", "orange", "rally"] as const;
+export const RIVAL_MODELS = ["black", "red", "cartoon", "white", "yellow", "gray", "purple", "supercar", "blue", "gtrace", "orange", "rally", "silver", "concept"] as const;
 
 export interface CarDef {
   id: string;
@@ -101,7 +103,7 @@ export const CARS: CarDef[] = [
     desc: "Hypercar futuriste blanche et bleue, bandeaux LED. Appui et vitesse de pointe.",
   },
   {
-    id: "v10", name: "HYPER V10", style: "gt", model: "black", price: 22500, unlockLevel: 70,
+    id: "v10", name: "HYPER V10", style: "gt", model: "silver", price: 22500, unlockLevel: 70,
     topSpeed: 90, accel: 1.3, grip: 1.2,
     paint: 0x101418, paintCss: "#101418", stripe: 0x2fae76, number: "10",
     desc: "Supercar hurlante. Le haut du panier, presque.",
@@ -113,7 +115,7 @@ export const CARS: CarDef[] = [
     desc: "Supercar en coin, prises d'air, énorme aileron. Brutale et précise.",
   },
   {
-    id: "or65", name: "LÉGENDE 65 OR", style: "coupe65", model: "black", price: 32500, unlockLevel: 86,
+    id: "or65", name: "LÉGENDE 65 OR", style: "coupe65", model: "concept", price: 32500, unlockLevel: 86,
     topSpeed: 95, accel: 1.4, grip: 1.3,
     paint: 0x141416, paintCss: "#141416", stripe: 0xffc02e, number: "65",
     desc: "La GT-65 ultime. Carbone, or, et rien d'autre.",
@@ -147,7 +149,7 @@ export interface TrackDef {
   env: Env;
   radars: { at: number; limit: number }[]; // at = fraction du tour
   width?: number; // demi-largeur de piste (m)
-  shortcut?: boolean; // un raccourci en terre fait gagner 5-6 s
+  shortcut?: boolean; // des embranchements latéraux discrets existent (gains ou pertes de temps, non signalés)
   autoStart?: boolean; // le départ est placé sur la plus longue ligne droite
   tunnels?: { a: number; b: number }[]; // portions couvertes (fractions du tour)
   cliffs?: { a: number; b: number; side: 1 | -1 | 0 }[]; // parois rocheuses le long de la piste
@@ -442,32 +444,6 @@ function roundPolygon(v: Pt[], round: number[], rnd: () => number, bow: number):
   return out;
 }
 
-/** Ajoute à la plus longue ligne droite un grand détour en créneau : la piste principale fait le tour,
- *  le raccourci (tracé automatiquement par le moteur) coupe tout droit et fait gagner 5-6 s. */
-function addBump(poly: { v: Pt[]; round: number[] }, D: number, rnd: () => number): void {
-  const v = poly.v;
-  const n = v.length;
-  let cx = 0, cz = 0;
-  for (const p of v) { cx += p[0]; cz += p[1]; }
-  cx /= n; cz /= n;
-  let bi = 0, bl = 0;
-  for (let i = 0; i < n; i++) {
-    const l = Math.hypot(v[(i + 1) % n][0] - v[i][0], v[(i + 1) % n][1] - v[i][1]);
-    if (l > bl) { bl = l; bi = i; }
-  }
-  const c = v[bi], q = v[(bi + 1) % n];
-  const ux = (q[0] - c[0]) / bl, uz = (q[1] - c[1]) / bl;
-  let nx = -uz, nz = ux;
-  if (((c[0] + q[0]) / 2 - cx) * nx + ((c[1] + q[1]) / 2 - cz) * nz < 0) { nx = -nx; nz = -nz; }
-  const f1 = 0.24 + rnd() * 0.06, f2 = 0.7 + rnd() * 0.06;
-  const p1: Pt = [c[0] + ux * bl * f1, c[1] + uz * bl * f1];
-  const p2: Pt = [c[0] + ux * bl * f2, c[1] + uz * bl * f2];
-  const b1: Pt = [p1[0] + nx * D, p1[1] + nz * D];
-  const b2: Pt = [p2[0] + nx * D, p2[1] + nz * D];
-  v.splice(bi + 1, 0, p1, b1, b2, p2);
-  poly.round.splice(bi + 1, 0, 0.2, 0.17, 0.17, 0.2);
-}
-
 function genTrack(i: number): TrackDef {
   const cached = genCache.get(i);
   if (cached) return cached;
@@ -491,7 +467,7 @@ function genTrack(i: number): TrackDef {
   const arche = perm[(i - 8) % ARCHES.length];
   const nHair = t < 0.1 ? 0 : t < 0.35 ? 1 : t < 0.65 ? 2 : 3;
   const target = 3300 + rnd() * 800 + t * 1500; // longueur de tour visée (m)
-  const shortcut = rnd() < 0.62;
+  const shortcut = rnd() < 0.75;
 
   let pts: Pt[] = [];
   let ok = false;
@@ -500,12 +476,6 @@ function genTrack(i: number): TrackDef {
     if (arche === "BLOB") cand = blobPoints(rnd, t, nHair, attempt % 12);
     else {
       const poly = polygonFor(arche, rnd);
-      if (shortcut) {
-        let per = 0;
-        for (let k = 0; k < poly.v.length; k++) per += Math.hypot(poly.v[(k + 1) % poly.v.length][0] - poly.v[k][0], poly.v[(k + 1) % poly.v.length][1] - poly.v[k][1]);
-        addBump(poly, 64 / (target / per), rnd);
-        poly.round = poly.round.slice();
-      }
       const tight = 1 - Math.min(0.5, t * 0.6 + attempt * 0.0); // + le niveau monte, + les coins se resserrent
       const rr = poly.round.map((k) => Math.max(0.06, k * (0.7 + 0.5 * tight)));
       cand = roundPolygon(poly.v, rr, rnd, 14 + t * 14);
@@ -575,7 +545,7 @@ function genTrack(i: number): TrackDef {
   const tr: TrackDef = {
     id: `gen${i}`,
     name: names[nth % names.length] + ROMAN[Math.floor(nth / names.length) % ROMAN.length],
-    style: ARCHE_LABEL[arche] + (tunnels.length ? " · TUNNEL" : "") + (shortcut ? " · RACCOURCI" : ""),
+    style: ARCHE_LABEL[arche] + (tunnels.length ? " · TUNNEL" : ""),
     difficulty, theme, env, scale: 1, width, pts, radars, autoStart: true, tunnels, cliffs, shortcut,
   };
   genCache.set(i, tr);

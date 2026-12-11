@@ -11,7 +11,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RaceAudio } from "./audio";
 import { CACHE_NAME } from "../offline";
-import type { CarDef, LevelDef, TrackDef } from "./data";
+import type { CarDef, Env, LevelDef, TrackDef } from "./data";
 import { AI_TUNING, CAR_MODELS, RADAR_FINE, RIVALS, RIVAL_MODELS, bossOf, levelRefCar } from "./data";
 
 const N = 900;
@@ -546,13 +546,25 @@ function limitCurvature(xs: number[], zs: number[]): void {
 
 /* ---------------- textures ---------------- */
 
-function asphaltCanvas(): HTMLCanvasElement {
+/* teinte du bitume selon l'ambiance : chaque circuit a son asphalte (gris froid en ville,
+ * délavé chaud sur la côte, acier en montagne, ocre au désert, vert sombre en forêt) */
+const ASPHALT_TINT: Record<Env, string> = {
+  city: "#3e434c",
+  coast: "#56504a",
+  mountain: "#494e54",
+  desert: "#5c5244",
+  forest: "#3f463e",
+};
+
+function asphaltCanvas(env: Env, night = false): HTMLCanvasElement {
+  const base = ASPHALT_TINT[env] ?? "#484b52";
   return makeCanvas(256, 256, (c) => {
-    c.fillStyle = "#484b52";
+    c.fillStyle = base;
     c.fillRect(0, 0, 256, 256);
+    if (night) { c.fillStyle = "rgba(8,10,16,0.26)"; c.fillRect(0, 0, 256, 256); }
     for (let i = 0; i < 2600; i++) {
       const g = 62 + Math.random() * 40;
-      c.fillStyle = `rgba(${g},${g},${g + 4},${0.25 + Math.random() * 0.3})`;
+      c.fillStyle = `rgba(${g},${g},${g + 4},${0.18 + Math.random() * 0.28})`;
       c.fillRect(Math.random() * 256, Math.random() * 256, 1.6, 1.6);
     }
     c.fillStyle = "rgba(10,10,12,0.12)";
@@ -717,7 +729,7 @@ function radarSignCanvas(limit: number): HTMLCanvasElement {
 /* ---------------- état voiture ---------------- */
 
 interface CarState {
-  route: number; // 0 = piste principale, 1 = raccourci
+  route: number; // 0 = piste principale, 1..n = embranchement branches[n-1]
   wantBranch: boolean;
   group: THREE.Group;
   body: THREE.Group;
@@ -798,7 +810,7 @@ interface BranchInfo {
 
 interface TrackData {
   main: Route;
-  branch: BranchInfo | null;
+  branches: BranchInfo[];
   curve: THREE.CatmullRomCurve3;
   samples: THREE.Vector3[];
   tangents: THREE.Vector3[];
@@ -947,7 +959,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   }
   function updateHeadlights(): void {
     headMats.forEach((m) => { m.emissiveIntensity = isNight ? 2.6 : 0.08; });
-    glbMats.forEach((m) => { m.emissiveIntensity = m.userData.lights ? (isNight ? 1.5 : 0.55) : (isNight ? 0.3 : 0); });
+    glbMats.forEach((m) => { m.emissiveIntensity = m.userData.lights ? (isNight ? 1.5 : 0.55) : 0; });
   }
   function applyTheme(t: TrackDef["theme"]): void {
     isNight = t.sunIntensity < 1.6;
@@ -1178,12 +1190,20 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       }
     }
 
-    /* ---------- raccourci : tronçon alternatif qui rejoint la piste plus loin ---------- */
-    let branch: BranchInfo | null = null;
+    /* ---------- embranchements : deux types (gain ~4 s ou piège plus long), rendu identique, jamais signalés ---------- */
+    const branches: BranchInfo[] = [];
     if (track.shortcut) {
       const ds0 = trackLen / N;
       const SEP = BARRIER_AT * 2 + 8;
       const cyc = (i: number) => ((i % N) + N) % N;
+      let ccx = 0, ccz = 0;
+      for (const s of samples) { ccx += s.x; ccz += s.z; }
+      ccx /= N; ccz /= N;
+      const BRANCH_TYPES = [
+        { gMin: 3.0, gMax: 5.5, target: 4.2, latMin: 5, latMax: 12 },
+        { gMin: -6.5, gMax: -1.5, target: -4.0, latMin: 24, latMax: 44 },
+      ];
+      for (const ty of BRANCH_TYPES) {
       let best: { a: number; b: number; span: number; pts: THREE.Vector3[]; L: number; score: number } | null = null;
       const bez = (p0: THREE.Vector3, p1: THREE.Vector3, p2: THREE.Vector3, p3: THREE.Vector3, t: number) => {
         const u = 1 - t;
@@ -1209,16 +1229,20 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
           if (c < 40) continue;
           u.multiplyScalar(1 / c);
           if (tangents[a].dot(u) < 0.5 || tangents[b].dot(u) < 0.5) continue;
-          if ((mainLen - 1.064 * c * 1.07) / 24 < 3.0) continue;
+          if (ty.gMin > 0 && (mainLen - 1.064 * c * 1.07) / 24 < 3.0) continue;
           const dh = c * 0.4;
-          const p1 = samples[a].clone().addScaledVector(tangents[a], dh);
-          const p2 = samples[b].clone().addScaledVector(tangents[b], -dh);
+          const hh = (Math.imul(a, 2654435761) ^ Math.imul(span, 40503)) >>> 0;
+          const latAbs = ty.latMin + ((hh % 1000) / 1000) * (ty.latMax - ty.latMin);
+          const outA = Math.sign(normals[a].x * (samples[a].x - ccx) + normals[a].z * (samples[a].z - ccz)) || 1;
+          const outB = Math.sign(normals[b].x * (samples[b].x - ccx) + normals[b].z * (samples[b].z - ccz)) || outA;
+          const p1 = samples[a].clone().addScaledVector(tangents[a], dh).addScaledVector(normals[a], outA * latAbs);
+          const p2 = samples[b].clone().addScaledVector(tangents[b], -dh).addScaledVector(normals[b], outB * latAbs);
           const dense: THREE.Vector3[] = [];
           for (let q = 0; q <= 80; q++) dense.push(bez(samples[a], p1, p2, samples[b], q / 80));
           let L = 0;
           for (let q = 1; q < dense.length; q++) L += dense[q].distanceTo(dense[q - 1]);
           const G = (mainLen - 1.064 * L) / 24;
-          if (G < 4.0 || G > 7.6) continue;
+          if (G < ty.gMin || G > ty.gMax) continue;
           let rOk = true;
           for (let q = 2; q < dense.length - 2 && rOk; q += 2) {
             const A = dense[q - 2], B = dense[q], C = dense[q + 2];
@@ -1244,7 +1268,12 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
             }
           }
           if (!sOk) continue;
-          const score = Math.abs(G - 5.7);
+          let clash = false;
+          for (const e of branches) {
+            if (cyc(a - e.a) < e.span + 40 || cyc(e.a - a) < span + 40) { clash = true; break; }
+          }
+          if (clash) continue;
+          const score = Math.abs(G - ty.target);
           if (!best || score < best.score) best = { a, b, span, pts: dense, L, score };
         }
       }
@@ -1284,7 +1313,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
           const b2 = bt[Math.min(bs.length - 1, k + 9)];
           bk.push(Math.atan2(a2.x * b2.z - a2.z * b2.x, a2.x * b2.x + a2.z * b2.z) / (9 * dsB));
         }
-        branch = { r: { samples: bs, tangents: bt, normals: bn, kappa: bk, n: bs.length, cyc: false }, a: best.a, b: best.b, span: best.span, m: M, len: best.L };
+        branches.push({ r: { samples: bs, tangents: bt, normals: bn, kappa: bk, n: bs.length, cyc: false }, a: best.a, b: best.b, span: best.span, m: M, len: best.L });
+      }
       }
     }
 
@@ -1335,7 +1365,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
     const steel = new THREE.MeshStandardMaterial({ color: 0x2c313a, roughness: 0.5, metalness: 0.6 });
 
-    const asphaltMat = new THREE.MeshStandardMaterial({ map: canvasTex(asphaltCanvas()), roughness: rainK < 1 ? 0.55 : 0.94, metalness: 0.02, side: THREE.DoubleSide });
+    const asphaltMat = new THREE.MeshStandardMaterial({ map: canvasTex(asphaltCanvas(track.env, track.theme.sunIntensity < 1.6)), roughness: rainK < 1 ? 0.55 : 0.94, metalness: 0.02, side: THREE.DoubleSide });
     if (rainK < 1) asphaltMat.color.multiplyScalar(0.8);
     const asphalt = new THREE.Mesh(
       ribbon(HALF_W, -HALF_W, 0, 9),
@@ -1473,9 +1503,9 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
           mid.addVectors(pa, pb).multiplyScalar(0.5);
           mid.y = 0.62;
           let hid = false;
-          if (branch) {
-            for (let k = 0; k < branch.m && !hid; k++) {
-              const dx = branch.r.samples[k].x - mid.x, dz = branch.r.samples[k].z - mid.z;
+          for (const br of branches) {
+            for (let k = 0; k < br.m && !hid; k++) {
+              const dx = br.r.samples[k].x - mid.x, dz = br.r.samples[k].z - mid.z;
               if (dx * dx + dz * dz < (HALF_W + 3.5) * (HALF_W + 3.5)) hid = true;
             }
           }
@@ -1498,9 +1528,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     posts.frustumCulled = false;
     g.add(barriers, posts);
 
-    /* ---------- rendu du raccourci : piste de terre + glissières + panneau ---------- */
-    if (branch) {
-      const B = branch;
+    /* ---------- rendu des embranchements : piste de terre + glissières, aspect identique pour tous ---------- */
+    for (const B of branches) {
       const R2 = B.r;
       const Mb = B.m;
       const cumB: number[] = [0];
@@ -1532,7 +1561,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       };
       const dirt = new THREE.Mesh(
         ribbonB(HALF_B, -HALF_B, 0.012, 9),
-        new THREE.MeshStandardMaterial({ map: canvasTex(asphaltCanvas()), roughness: 0.94, metalness: 0.02, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+        new THREE.MeshStandardMaterial({ map: canvasTex(asphaltCanvas(track.env, track.theme.sunIntensity < 1.6)), roughness: 0.94, metalness: 0.02, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
       );
       dirt.receiveShadow = true;
       g.add(dirt);
@@ -1622,12 +1651,13 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x191b1e, roughness: 0.95 });
     const tires = new THREE.InstancedMesh(tireGeo, tireMat, cornerIdx.length * 12);
     const nearBranch = (p: THREE.Vector3, d: number): boolean => {
-      if (!branch) return false;
       const dd = d * d;
-      for (let k = 0; k < branch.m; k += 2) {
-        const dx = branch.r.samples[k].x - p.x;
-        const dz = branch.r.samples[k].z - p.z;
-        if (dx * dx + dz * dz < dd) return true;
+      for (const br of branches) {
+        for (let k = 0; k < br.m; k += 2) {
+          const dx = br.r.samples[k].x - p.x;
+          const dz = br.r.samples[k].z - p.z;
+          if (dx * dx + dz * dz < dd) return true;
+        }
       }
       return false;
     };
@@ -2000,8 +2030,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         const dz = s.z - pz;
         if (dx * dx + dz * dz < md) return false;
       }
-      if (branch) {
-        const bm = branch;
+      for (const bm of branches) {
         const md2 = (minD + 4) * (minD + 4);
         for (let k = 0; k < bm.m; k += 2) {
           const dx = bm.r.samples[k].x - px;
@@ -2673,10 +2702,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       const sr = () => { st = (Math.imul(st, 1664525) + 1013904223) >>> 0; return st / 4294967296; };
       const clearAll = (px: number, pz: number, d: number): boolean => {
         if (!clearOfTrack(px, pz, d)) return false;
-        if (branch) {
+        for (const br of branches) {
           const dd = d * d;
-          for (let k = 0; k < branch.m; k += 2) {
-            const dx = branch.r.samples[k].x - px, dz = branch.r.samples[k].z - pz;
+          for (let k = 0; k < br.m; k += 2) {
+            const dx = br.r.samples[k].x - px, dz = br.r.samples[k].z - pz;
             if (dx * dx + dz * dz < dd) return false;
           }
         }
@@ -2759,10 +2788,12 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
             const si = Math.floor(sr() * N);
             const rel = (si - startIdx + N) % N;
             if (inTunnel[si] || nearTunnel(si, 30) || rel > N - 120 || rel < 60) continue;
-            if (branch) {
-              const rb = (si - branch.a + N) % N;
-              if (rb < branch.span + 40 || rb > N - 40) continue;
+            let brSkip = false;
+            for (const br of branches) {
+              const rb = (si - br.a + N) % N;
+              if (rb < br.span + 40 || rb > N - 40) { brSkip = true; break; }
             }
+            if (brSkip) continue;
             const nr = normals[si];
             const W = (BARRIER_AT + 4) * 2;
             const deck = new THREE.Mesh(new THREE.BoxGeometry(W, 1.1, 7), deckMat);
@@ -2860,7 +2891,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     scene.add(g);
     world = g;
 
-    const data: TrackData = { main: { samples, tangents, normals, kappa, n: N, cyc: true }, branch, curve, samples, tangents, normals, kappa, startIdx, trackLen, mapPath, radars, inTunnel };
+    const data: TrackData = { main: { samples, tangents, normals, kappa, n: N, cyc: true }, branches, curve, samples, tangents, normals, kappa, startIdx, trackLen, mapPath, radars, inTunnel };
     trackFlags = flags;
     return data;
   }
@@ -3128,13 +3159,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         // peinture sélective dans la texture : la vitre gardera sa teinte d'origine
         mat.color.setHex(0xffffff);
         requestPaintTexture(def.model, def.paint, (tex) => {
-          if (m.material === mat) { mat.map = tex; if (!lightTex) mat.emissiveMap = tex; mat.needsUpdate = true; }
+          if (m.material === mat) { mat.map = tex; mat.needsUpdate = true; }
         });
-      }
-      if (!lightTex) {
-        // les feux sont déjà cuits dans la texture du modèle : on les fait briller de nuit via l'emissive
-        mat.emissiveMap = mat.map;
-        mat.emissive.setHex(0xffffff);
       }
       glbMats.push(mat);
       m.material = mat;
@@ -3857,13 +3883,14 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   window.addEventListener("blur", onBlurClear);
 
   function rt(c: { route: number }): Route {
-    return c.route && T!.branch ? T!.branch.r : T!.main;
+    const b = c.route ? T!.branches[c.route - 1] : undefined;
+    return b ? b.r : T!.main;
   }
 
   /** Indice équivalent sur la piste principale (sert à la progression et aux classements). */
   function eqIdx(c: CarState): number {
-    const B = T!.branch;
-    if (!c.route || !B) return c.idx;
+    const B = c.route ? T!.branches[c.route - 1] : undefined;
+    if (!B) return c.idx;
     return (B.a + (Math.min(c.idx, B.m - 1) / (B.m - 1)) * B.span) % N;
   }
 
@@ -3882,25 +3909,33 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     car.idx = best;
   }
 
-  /** Passage piste principale <-> raccourci : géométrique pour tous, volontaire pour les IA. */
+  /** Passage piste principale <-> embranchement : géométrique pour tous, volontaire pour les IA. */
   function switchRoute(car: CarState): void {
-    const B = T!.branch;
-    if (!B) return;
+    const BL = T!.branches;
+    if (!BL.length) return;
     const Mn = T!.main;
-    const br = B.r;
     if (!car.route) {
-      const rel = (car.idx - B.a + N) % N;
-      if (rel > 90 || rel > B.span - 3) return;
-      if (!car.isPlayer && car.wantBranch && rel <= 3) { car.route = 1; car.idx = 0; return; }
-      let bd = Infinity, bk = 0;
-      const kmax = Math.min(B.m - 1, 85);
-      for (let k = 0; k <= kmax; k++) {
-        const d = br.samples[k].distanceToSquared(car.pos);
-        if (d < bd) { bd = d; bk = k; }
+      let cand = -1, bk = 0, bd = Infinity;
+      for (let bi = 0; bi < BL.length; bi++) {
+        const B = BL[bi];
+        const rel = (car.idx - B.a + N) % N;
+        if (rel > 90 || rel > B.span - 3) continue;
+        if (!car.isPlayer && car.wantBranch && rel <= 3) { car.route = bi + 1; car.idx = 0; return; }
+        const br = B.r;
+        const kmax = Math.min(B.m - 1, 85);
+        let d0 = Infinity, k0 = 0;
+        for (let k = 0; k <= kmax; k++) {
+          const d = br.samples[k].distanceToSquared(car.pos);
+          if (d < d0) { d0 = d; k0 = k; }
+        }
+        const dm = Mn.samples[car.idx].distanceToSquared(car.pos);
+        if (k0 > 1 && Math.sqrt(d0) + 1 < Math.sqrt(dm) && d0 < bd) { bd = d0; bk = k0; cand = bi; }
       }
-      const dm = Mn.samples[car.idx].distanceToSquared(car.pos);
-      if (bk > 1 && Math.sqrt(bd) + 1 < Math.sqrt(dm)) { car.route = 1; car.idx = bk; }
+      if (cand >= 0) { car.route = cand + 1; car.idx = bk; }
     } else {
+      const B = BL[car.route - 1];
+      if (!B) { car.route = 0; return; }
+      const br = B.r;
       const k = car.idx;
       if (k >= B.m - 1) {
         car.route = 0;

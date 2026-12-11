@@ -1,6 +1,6 @@
 # APEX OVERDRIVE
 
-Jeu de course 3D (Three.js + React + Vite) : 100 niveaux en 10 séries, 13 voitures.
+Jeu de course 3D (Three.js + React + Vite) : 100 niveaux en 10 séries, 14 voitures.
 Fonctionne en site web, en **application installable (PWA)**, en **application Windows (.exe)** et en **application Android (.apk)**. Tout est embarqué (polices comprises) : aucun accès réseau n'est nécessaire pour jouer.
 
 ## Démarrer
@@ -90,6 +90,15 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **HUD mobile épuré** : cartes translucides et compactes, vitesse centrée, radar réduit, boutons plus petits et transparents pour garder l'écran dégagé.
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
+
+## v1.19.0 — circuits : raccourcis secrets à deux visages, bitumes par ambiance, flotte complétée (lot 4 points)
+
+- **Raccourcis réécrits de fond en comble** : fini le créneau visible qui criait « coupe ici ». Désormais chaque circuit éligible peut posséder **deux embranchements latéraux** qui longent le côté de la piste : l'un fait **gagner ~4 s**, l'autre est un **piège qui fait perdre du temps** (son tracé est volontairement plus long que la piste qu'il évite). Les deux ont **exactement le même rendu** — même bitume usé, même camouflage, aucun panneau, aucune signalisation — et l'IA ne sait pas non plus lequel est lequel : personne ne peut deviner avant de l'avoir essayé.
+- **Plus aucun indice** : le créneau artificiel dans le polygone des pistes a été supprimé, et l'étiquette « · RACCOURCI » a disparu des titres de circuits.
+- **Bitume par ambiance** : chaque environnement a désormais sa teinte d'asphalte réaliste (gris bleuté froid en ville, délavé chaud sur la côte, acier en montagne, ocre au désert, vert sombre en forêt), assombri de nuit — les pistes ne se ressemblent plus toutes.
+- **Doublon de modèle éliminé** : la Cyberpunk (néon magenta) n'apparaît plus dans deux catégories — la V10 roule sur la Silver Sports Car et l'OR-65 sur la Futuristic Concept Car (2 nouveaux modèles CC0 mint.gg).
+- **Décapotables et portières papillon remplacées** : la Gullwing devient la 1990s Supercar, la Scissor Doors devient l'Orange Sports Car (modèles CC0 mint.gg, mêmes slots, mêmes performances).
+- **Luminescence supprimée** : correction du bug v1.18.6 qui rendait toute la carrosserie émissive la nuit ; seuls les feux (masque géométrique) émettent désormais.
 
 ## v1.18.7 — polices : signature typographique Orbitron, chiffres tabulaires, nettoyage (analyse comparative n°4)
 
