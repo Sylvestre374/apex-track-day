@@ -91,6 +91,16 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.18.7 — polices : signature typographique Orbitron, chiffres tabulaires, nettoyage (analyse comparative n°4)
+
+Quatrième volet de l'audit comparatif (polices & différenciation), volet typographique :
+
+- **Police signature** : Orbitron (techno racing, style compteur de bord) embarquée en sous-ensemble latin — désormais tous les « APEX » du jeu (titre d'accueil animé, cinématique, écran de charge, bannière de course) et les grands chiffres (vitesse, compte à rebours) portent la même identité, distincte du style F1-broadcast générique.
+- **Chiffres tabulaires** : vitesse et compte à rebours en `tabular-nums` — les chiffres ne « dansent » plus quand la valeur change.
+- **Vitesse lisible** : le compteur km/h passe en Orbitron 800 avec chiffres à chasse fixe.
+- **Poids mort supprimé** : Playfair Display était importée (3 graisses italiques) mais jamais utilisée — dépendance retirée.
+- **Hiérarchie conservée** : Barlow Condensed italique pour les titres de course, DM Mono pour les données, Manrope pour le texte.
+
 ## v1.18.6 — voitures : matière clearcoat, feux intégrés au modèle, finitions par classe (analyse comparative n°3)
 
 Troisième volet de l'audit comparatif (design des voitures), volet moteur/rendu :
