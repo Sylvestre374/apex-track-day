@@ -91,6 +91,12 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.21.0 — portique : bannière ARRIVÉE réservée au dernier tour ; fin des voitures à portières relevées ; modèles uniques en course (lot 2 points)
+
+- **Bannière « ARRIVÉE » au dernier tour uniquement** : l'affiche rouge posée sur le portique de la ligne de départ/arrivée n'est plus visible pendant toute la course — elle se dresse au moment où vous engagez le dernier tour (invisible au tour 1 d'une course à 2 tours, dressée au tour 2 ; fonctionne pour n'importe quel nombre de tours, 1 tour compris).
+- **Fin de la voiture à portières relevées** : la « Futuristic Concept Car » (portes papillon ouvertes en permanence) est retirée du jeu et remplacée par la **« Futuristic Track Car »** (Kenney Car Kit, CC0) — un prototype de circuit fermé, portes normales, roues bien posées (~2 000 triangles, très léger).
+- **Modèles uniques en course** : il ne peut plus y avoir deux voitures de la même carrosserie dans une course — les 7 rivaux sont tirés d'un pool qui exclut toujours le modèle du joueur, et le boss change de carrosserie si vous roulez avec la sienne.
+
 ## v1.20.0 — voitures : fin des reflets lumineux, peinture qui prend tout le corps ; arrivée en direct ; décor photo (lot 3 points)
 
 - **Luminescence des voitures corrigée à la racine** : l'environnement de studio (PMREM) réfléchi par la carrosserie était 2× trop fort et la finition métallique trop élevée — les voitures semblaient s'illuminer et la couleur disparaissait. Reflets d'environnement réduits (0,8 → 0,35 le jour, 0,12 la nuit), métal et vernis ramenés à des valeurs de vraie peinture automobile, feux diurnes presque éteints (0,55 → 0,12) : les couleurs des carrosseries réapparaissent.

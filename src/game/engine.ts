@@ -793,6 +793,7 @@ interface TrackData {
   mapPath: string;
   radars: RadarState[];
   inTunnel: boolean[];
+  arrivalBanners: THREE.Mesh[];
 }
 
 const rix = (r: Route, i: number): number => (r.cyc ? ((i % r.n) + r.n) % r.n : Math.max(0, Math.min(r.n - 1, i)));
@@ -1162,6 +1163,9 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       }
     }
 
+    /* bannières ARRIVÉE du portique (visibles seulement au dernier tour) */
+    const arrivalBanners: THREE.Mesh[] = [];
+
     /* ---------- embranchements : deux types (gain ~4 s ou piège plus long), rendu identique, jamais signalés ---------- */
     const branches: BranchInfo[] = [];
     if (track.shortcut) {
@@ -1414,7 +1418,11 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       const arrBack = new THREE.Mesh(arrGeo, new THREE.MeshBasicMaterial({ map: arrTex }));
       arrBack.position.set(0, 9.6, -0.34);
       arrBack.rotation.y = Math.PI;
+      /* la bannière n'apparaît qu'au dernier tour (bascule dans la boucle de rendu) */
+      arrFront.visible = false;
+      arrBack.visible = false;
       gantry.add(arrFront, arrBack);
+      arrivalBanners.push(arrFront, arrBack);
     }
     gantry.rotation.order = "YXZ";
     gantry.rotation.y = Math.atan2(tangents[startIdx].x, tangents[startIdx].z);
@@ -2870,7 +2878,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     scene.add(g);
     world = g;
 
-    const data: TrackData = { main: { samples, tangents, normals, kappa, n: N, cyc: true }, branches, curve, samples, tangents, normals, kappa, startIdx, trackLen, mapPath, radars, inTunnel };
+    const data: TrackData = { main: { samples, tangents, normals, kappa, n: N, cyc: true }, branches, curve, samples, tangents, normals, kappa, startIdx, trackLen, mapPath, radars, inTunnel, arrivalBanners };
     trackFlags = flags;
     return data;
   }
@@ -3539,13 +3547,16 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       defs = [{ name: b.name, css: b.css, skill: 0.997, top: refTop * (1.0 + 0.03 * t), color: b.color, isPlayer: false }]; // duel : le boss seul
     }
     defs.push({ name: "VOUS", css: playerDef.paintCss, skill: 1, top: playerTop, color: playerDef.paint, isPlayer: true });
+    /* unicité : un même modèle de carrosserie ne peut pas apparaître deux fois dans une course */
+    const rivalPool = RIVAL_MODELS.filter((m) => m !== playerDef.model);
+    const bossModel = playerDef.model === "purple" ? "black" : "purple";
     defs.forEach((d) => {
       const ri = cars.length;
       const carDef = d.isPlayer
         ? { style: playerDef.style, model: playerDef.model, painted: playerDef.painted, paint: d.color, stripe: playerDef.stripe, number: playerDef.number, css: d.css }
         : {
             style: bossLevel >= 0 ? "hyper" : "gt",
-            model: bossLevel >= 0 ? "purple" : RIVAL_MODELS[ri % RIVAL_MODELS.length],
+            model: bossLevel >= 0 ? bossModel : rivalPool[ri % rivalPool.length],
             paint: d.color,
             stripe: ri % 2 === 0 ? 0x111318 : 0xf2f0e6,
             number: String(ri + 1).padStart(2, "0"),
@@ -4702,6 +4713,12 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
           }
         }
         collideCars(dt);
+
+        /* bannière ARRIVÉE : visible dès le dernier tour entamé */
+        if (T) {
+          const lastLap = !!player && player.linePasses >= lapsTotal;
+          for (const b of T.arrivalBanners) b.visible = lastLap;
+        }
 
         if (mode === "race" && player && !player.finished && player.linePasses >= 1) {
           ghostAcc += dt;

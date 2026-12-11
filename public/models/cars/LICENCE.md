@@ -14,7 +14,7 @@ Correspondance des fichiers (décembre 2026) :
 | black-sports-car.glb     | Cyberpunk Sports Car          |
 | blue-sports-car.glb      | Blue Sports Car               |
 | cartoon-sports-car.glb   | 1980s Wedge Sports Car        |
-| concept-car.glb          | Futuristic Concept Car        |
+| futuristic-track-car.glb | Futuristic Track Car (Kenney Car Kit, via mint.gg) |
 | gray-sports-car.glb      | Modern Muscle Car             |
 | gt-race-car.glb          | Track-Only Hypercar           |
 | low-poly-rally-car.glb   | Grand Tourer Coupe            |
