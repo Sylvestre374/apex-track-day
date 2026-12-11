@@ -58,66 +58,92 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
-/** Coach du tutoriel : pilote-mentor avec casque ouvert, casque-micro et combinaison d'écurie */
-export function Coach() {
+export type CoachPose = "idle" | "talk" | "point" | "cheer";
+
+/** Coach du tutoriel : ingénieure de course (queue de cheval, casque-micro, blouson d'écurie).
+ *  Posture pilotée par `pose` : idle (écoute), talk (parle), point (montre), cheer (acclame avec le drapeau). */
+export function Coach({ pose = "idle" }: { pose?: CoachPose }) {
   return (
-    <svg viewBox="0 0 96 96" className="coach" aria-hidden="true">
+    <svg viewBox="0 0 96 96" className={`coach coach-${pose}`} aria-hidden="true">
       <defs>
         <linearGradient id="coach-suit" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#2a3547" />
+          <stop offset="0" stopColor="#31405a" />
           <stop offset="1" stopColor="#161d29" />
         </linearGradient>
-        <linearGradient id="coach-helm" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#f6f4ee" />
-          <stop offset="1" stopColor="#c9c5ba" />
+        <linearGradient id="coach-hair" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#5a3a28" />
+          <stop offset="1" stopColor="#38231a" />
         </linearGradient>
       </defs>
       <circle cx="48" cy="48" r="46" fill="#131a26" stroke="#ff2b33" strokeWidth="2.5" />
       <circle cx="48" cy="48" r="40" fill="#1a2331" opacity="0.7" />
-      {/* épaules : combinaison d'écurie */}
-      <path d="M14 92 C16 72 30 62 48 62 C66 62 80 72 82 92 Z" fill="url(#coach-suit)" />
-      <path d="M40 62 L48 74 L56 62 Z" fill="#0d131d" />
-      <rect x="30" y="78" width="36" height="3.5" rx="1.7" fill="#ff2b33" />
-      <rect x="36" y="85" width="24" height="3" rx="1.5" fill="#4fc3ff" opacity="0.8" />
-      <circle cx="69" cy="80" r="4.5" fill="#f2f0e6" opacity="0.9" />
-      <path d="M66.5 80 L71.5 80 M69 77.5 L69 82.5" stroke="#ff2b33" strokeWidth="1.6" />
-      {/* cou */}
-      <rect x="42" y="52" width="12" height="12" rx="4" fill="#d9a678" />
-      {/* tête */}
-      <path d="M34 38 C34 27 40 21 48 21 C56 21 62 27 62 38 C62 47 57 54 48 54 C39 54 34 47 34 38 Z" fill="#f2c6a0" />
-      {/* oreille + casque audio */}
-      <rect x="27" y="37" width="10" height="14" rx="5" fill="#141a24" />
-      <rect x="29" y="39" width="6" height="10" rx="3" fill="#ff2b33" opacity="0.85" />
-      {/* arc du casque-micro par-dessus la tête */}
-      <path d="M28 38 C30 20 66 20 68 38" stroke="#141a24" strokeWidth="4" fill="none" strokeLinecap="round" />
-      {/* perche du micro */}
-      <g className="coach-mic">
-        <path d="M31 47 C33 57 40 61 47 60" stroke="#141a24" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <circle cx="48.5" cy="60" r="4" fill="#141a24" />
-        <circle cx="48.5" cy="60" r="1.6" fill="#4fc3ff" />
-      </g>
-      {/* casque intégral relevé : coque + visière ouverte */}
-      <path d="M32 34 C33 20 41 14 48 14 C55 14 63 20 64 34 L64 38 L32 38 Z" fill="url(#coach-helm)" stroke="#9a958a" strokeWidth="1.2" />
-      <path d="M32 30 L64 30 L64 26 L32 26 Z" fill="#ff2b33" />
-      <path d="M30 36 C30 44 34 48 40 48 L58 44 C62 43 64 40 64 36 Z" fill="#10151f" opacity="0.35" />
-      {/* yeux sous la visière relevée */}
-      <g className="coach-eyes">
-        <ellipse cx="42" cy="40" rx="2.6" ry="3" fill="#20242c" />
-        <ellipse cx="54" cy="40" rx="2.6" ry="3" fill="#20242c" />
-        <circle cx="42.8" cy="39" r="0.9" fill="#f2f0e6" />
-        <circle cx="54.8" cy="39" r="0.9" fill="#f2f0e6" />
-      </g>
-      <path d="M38 34.5 C40 33 44 33 46 34.5 M50 34.5 C52 33 56 33 58 34.5" stroke="#3a2c20" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-      {/* sourire de mentor */}
-      <path d="M43 49 C46 51.5 51 51.5 53.5 49" stroke="#b5714a" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-      {/* reflet du drapeau à damier sur la coque */}
-      <g transform="translate(50 17)" opacity="0.9">
-        <rect x="0" y="0" width="4" height="4" fill="#14161a" />
-        <rect x="4" y="0" width="4" height="4" fill="#f2f0e6" />
-        <rect x="8" y="0" width="4" height="4" fill="#14161a" />
-        <rect x="4" y="4" width="4" height="4" fill="#14161a" />
-        <rect x="0" y="4" width="4" height="4" fill="#f2f0e6" />
-        <rect x="8" y="4" width="4" height="4" fill="#f2f0e6" />
+      <g className="coach-body">
+        {/* queue de cheval derrière l'épaule */}
+        <path className="coach-tail" d="M64 30 C74 34 76 50 70 62 C67 67 62 66 63 60 C65 50 64 40 60 34 Z" fill="url(#coach-hair)" />
+        {/* bras gauche (à l'écran : à droite du buste) */}
+        <path d="M76 70 C80 76 82 84 81 92 L72 92 C72 84 71 78 68 74 Z" fill="url(#coach-suit)" />
+        <circle cx="76.5" cy="91" r="4.2" fill="#e8b48c" />
+        {/* bras droit : posture « montre » tendue vers le texte, sinon le long du corps */}
+        {pose === "point" ? (
+          <g className="coach-arm">
+            <path d="M20 68 L4 56 L8 50 L24 62 Z" fill="url(#coach-suit)" />
+            <circle cx="6" cy="53" r="4.2" fill="#e8b48c" />
+          </g>
+        ) : pose === "cheer" ? (
+          <g className="coach-arm">
+            {/* drapeau à damier brandi */}
+            <rect x="6" y="18" width="3" height="34" rx="1.5" fill="#c9c5ba" />
+            <g className="coach-flag">
+              {[0, 1, 2, 3].map((r) => [0, 1, 2].map((c) => (
+                <rect key={`${r}-${c}`} x={9 + c * 7} y={12 + r * 7} width="7" height="7" fill={(r + c) % 2 === 0 ? "#14161a" : "#f2f0e6"} />
+              )))}
+            </g>
+            <path d="M22 66 L12 44 L18 41 L28 62 Z" fill="url(#coach-suit)" />
+            <circle cx="15" cy="42.5" r="4.2" fill="#e8b48c" />
+          </g>
+        ) : (
+          <path d="M20 70 C16 76 14 84 15 92 L24 92 C24 84 25 78 28 74 Z" fill="url(#coach-suit)" />
+        )}
+        {/* épaules : blouson d'écurie */}
+        <path d="M14 92 C16 72 30 62 48 62 C66 62 80 72 82 92 Z" fill="url(#coach-suit)" />
+        <path d="M40 62 L48 74 L56 62 Z" fill="#0d131d" />
+        <rect x="30" y="78" width="36" height="3.5" rx="1.7" fill="#ff2b33" />
+        <rect x="36" y="85" width="24" height="3" rx="1.5" fill="#4fc3ff" opacity="0.8" />
+        <circle cx="69" cy="80" r="4.5" fill="#f2f0e6" opacity="0.9" />
+        <path d="M66.5 80 L71.5 80 M69 77.5 L69 82.5" stroke="#ff2b33" strokeWidth="1.6" />
+        {/* cou */}
+        <rect x="42" y="52" width="12" height="12" rx="4" fill="#e8b48c" />
+        {/* tête */}
+        <path d="M34 38 C34 27 40 21 48 21 C56 21 62 27 62 38 C62 47 57 54 48 54 C39 54 34 47 34 38 Z" fill="#eec39a" />
+        {/* frange + cheveux */}
+        <path d="M33 36 C32 22 41 15 48 15 C56 15 64 22 63 36 C60 28 54 24 48 25 C41 26 36 29 33 36 Z" fill="url(#coach-hair)" />
+        {/* boucle d'oreille */}
+        <circle cx="34" cy="46" r="1.8" fill="#ffd23c" />
+        {/* oreille + casque audio */}
+        <rect x="27" y="37" width="10" height="14" rx="5" fill="#141a24" />
+        <rect x="29" y="39" width="6" height="10" rx="3" fill="#ff2b33" opacity="0.85" />
+        {/* arc du casque-micro */}
+        <path d="M28 38 C30 18 66 18 68 38" stroke="#141a24" strokeWidth="4" fill="none" strokeLinecap="round" />
+        {/* perche du micro */}
+        <g className="coach-mic">
+          <path d="M31 47 C33 57 40 61 47 60" stroke="#141a24" strokeWidth="3" fill="none" strokeLinecap="round" />
+          <circle cx="48.5" cy="60" r="4" fill="#141a24" />
+          <circle cx="48.5" cy="60" r="1.6" fill="#4fc3ff" />
+        </g>
+        {/* yeux avec cils */}
+        <g className="coach-eyes">
+          <ellipse cx="42" cy="40" rx="2.6" ry="3" fill="#20242c" />
+          <ellipse cx="54" cy="40" rx="2.6" ry="3" fill="#20242c" />
+          <circle cx="42.8" cy="39" r="0.9" fill="#f2f0e6" />
+          <circle cx="54.8" cy="39" r="0.9" fill="#f2f0e6" />
+          <path d="M39 36.5 C41 35 43 35 45 36.5 M51 36.5 C53 35 55 35 57 36.5" stroke="#38231a" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+        </g>
+        {/* bouche : animée quand elle parle */}
+        {pose === "talk" ? (
+          <ellipse className="coach-mouth" cx="48" cy="49.5" rx="4" ry="2.4" fill="#a5483d" />
+        ) : (
+          <path d="M43 49 C46 51.5 51 51.5 53.5 49" stroke="#b5714a" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+        )}
       </g>
     </svg>
   );
@@ -150,20 +176,71 @@ export function RoadGlyph({ pts }: { pts: number[] }) {
   );
 }
 
-const PASSING: [string, number, string, number][] = [
-  ["#2f8cff", 0.15, "24%", 0.8], ["#f5b301", 0.5, "17%", 0.7], ["#2fae76", 0.85, "30%", 0.75], ["#d84bd8", 1.3, "21%", 0.65],
-  ["#e10600", 1.7, "27%", 0.7], ["#f2f0e6", 2.15, "14%", 0.6], ["#ff7a1f", 2.6, "33%", 0.85], ["#25c4d4", 3.05, "20%", 0.65],
+type Racer = { c: string; d: number; b: string; du: number; w: string; kind: "f1" | "gt" | "rally" | "proto" };
+
+/* scène de course : 4 voitures distinctes qui roulent en continu à des vitesses différentes —
+   les écarts de durée créent des dépassements naturels au fil du chargement */
+const RACE_CARS: Racer[] = [
+  { c: "#e10600", d: 0, b: "16%", du: 5.6, w: "i2-f1", kind: "f1" },
+  { c: "#2f8cff", d: 1.4, b: "30%", du: 4.4, w: "i2-gt", kind: "gt" },
+  { c: "#f5b301", d: 2.9, b: "9%", du: 6.8, w: "i2-rally", kind: "rally" },
+  { c: "#f2f0e6", d: 4.3, b: "23%", du: 5.0, w: "i2-proto", kind: "proto" },
 ];
-/** route animée + voitures de couleurs qui passent (ouverture et écran de chargement) */
+
+function RacerSvg({ kind, c }: { kind: Racer["kind"]; c: string }) {
+  if (kind === "f1") {
+    return (
+      <svg className="i2-racer" viewBox="0 0 220 56">
+        <path d="M8 36 L60 34 L90 30 L130 30 L170 34 L206 36 L206 42 L8 42 Z" fill={c} />
+        <path d="M96 30 L124 30 L134 18 L104 18 Z" fill={c} />
+        <path d="M108 14 L118 14 L122 19 L106 19 Z" fill="#0b0f16" />
+        <path d="M196 26 L214 26 L214 38 L196 38 Z" fill={c} />
+        <path d="M4 32 L26 32 L26 40 L4 40 Z" fill={c} />
+        <circle cx="52" cy="40" r="12" fill="#0b0f16" /><circle cx="52" cy="40" r="5" fill="#3a4150" />
+        <circle cx="164" cy="40" r="12" fill="#0b0f16" /><circle cx="164" cy="40" r="5" fill="#3a4150" />
+      </svg>
+    );
+  }
+  if (kind === "gt") {
+    return (
+      <svg className="i2-racer" viewBox="0 0 220 56">
+        <path d="M4 40 L28 26 L70 22 L104 6 L152 8 L188 28 L214 34 L214 42 L4 42 Z" fill={c} />
+        <path d="M106 9 L148 10 L172 27 L92 26 Z" fill="#0b0f16" />
+        <path d="M176 20 L214 20 L214 26 L182 26 Z" fill={c} />
+        <circle cx="56" cy="43" r="11" fill="#0b0f16" /><circle cx="168" cy="43" r="11" fill="#0b0f16" />
+      </svg>
+    );
+  }
+  if (kind === "rally") {
+    return (
+      <svg className="i2-racer" viewBox="0 0 220 56">
+        <path d="M4 42 L8 24 L34 22 L58 8 L128 8 L150 24 L212 28 L214 42 L4 42 Z" fill={c} />
+        <path d="M62 11 L104 11 L112 23 L54 23 Z" fill="#0b0f16" />
+        <path d="M40 20 L60 20 L60 26 L40 26 Z" fill="#f5efd8" opacity="0.9" />
+        <rect x="184" y="14" width="26" height="6" rx="2" fill="#0b0f16" />
+        <circle cx="52" cy="43" r="12" fill="#0b0f16" /><circle cx="170" cy="43" r="12" fill="#0b0f16" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="i2-racer" viewBox="0 0 220 56">
+      <path d="M2 40 L20 30 L58 26 L92 10 L148 10 L182 28 L216 34 L216 42 L2 42 Z" fill={c} />
+      <path d="M96 12 L142 12 L166 27 L86 26 Z" fill="#10151f" />
+      <path d="M2 36 L2 30 L14 30 L14 36 Z" fill={c} />
+      <circle cx="54" cy="43" r="11" fill="#0b0f16" /><circle cx="172" cy="43" r="11" fill="#0b0f16" />
+    </svg>
+  );
+}
+
+/** scène de course animée (ouverture et écran de chargement) : voitures qui se dépassent */
 export function PassingCars({ loop }: { loop?: boolean }) {
   return (
     <div className={`i2-scene${loop ? " loop" : ""}`} aria-hidden="true">
       <div className="i2-road"><i /><i /><i /><i /><i /></div>
-      {PASSING.map(([c, d, b, du], k) => (
-        <svg key={k} className="i2-car x" viewBox="0 0 220 56" style={{ bottom: b, animationDelay: `${d}s`, animationDuration: `${du}s`, filter: `drop-shadow(0 0 12px ${c})` }}>
-          <path d="M4 40 L24 28 L60 24 L88 8 L150 8 L186 26 L214 32 L214 42 L4 42 Z" fill={c} /><path d="M92 11 L146 11 L170 26 L84 26 Z" fill="#0b0f16" />
-          <circle cx="56" cy="43" r="11" fill="#0b0f16" /><circle cx="168" cy="43" r="11" fill="#0b0f16" />
-        </svg>
+      {RACE_CARS.map((r, k) => (
+        <div key={k} className={`i2-lane ${r.w}`} style={{ bottom: r.b, animationDelay: `${r.d}s`, animationDuration: `${r.du}s`, filter: `drop-shadow(0 0 12px ${r.c})` }}>
+          <RacerSvg kind={r.kind} c={r.c} />
+        </div>
       ))}
     </div>
   );

@@ -40,6 +40,7 @@ export interface FrameData {
   nitroTurbo: boolean;
   damage: number; // 0..100
   turn: { dir: number; dist: number; sharp: boolean }; // prochain virage : dir -1 gauche / 1 droite / 0 aucun
+  finished: boolean; // le joueur a franchi la ligne d'arrivée (bloque les pauses du tutoriel)
   ahead: number[]; // route devant (x,y alternés, repère de la voiture, en mètres)
   gapAhead: number | null; // écart en secondes avec la voiture devant, null si aucune
   gapBehind: number | null; // écart en secondes avec la voiture derrière, null si aucune
@@ -4896,6 +4897,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       const gapBehind = progBehind === -Infinity || !T ? null : ((myProg - progBehind) * T.trackLen) / gapSpd;
       cb.onFrame({
         turn: { dir: turnDir, dist: turnDist, sharp: turnSharp },
+        finished: player.finished,
         ahead,
         speedKmh: kmh,
         gear: gr.g,
