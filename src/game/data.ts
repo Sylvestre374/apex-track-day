@@ -15,7 +15,7 @@ export const CAR_MODELS: Record<string, string> = {
   purple: "./models/cars/purple-sports-car.glb",
   red: "./models/cars/red-sports-car.glb",
   silver: "./models/cars/silver-sports-car.glb",
-  concept: "./models/cars/concept-car.glb",
+  concept: "./models/cars/futuristic-track-car.glb",
   supercar: "./models/cars/supercar.glb",
   white: "./models/cars/white-sports-car.glb",
   yellow: "./models/cars/yellow-sports-car.glb",
