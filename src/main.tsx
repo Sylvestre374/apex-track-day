@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-// Polices embarquées (sous-ensemble latin) : le jeu fonctionne entièrement hors ligne
+// Polices embarquées (sous-ensemble latin) : le jeu fonctionne entièrement hors ligne.
+// Orbitron = chiffres signature (vitesse, compte à rebours) — ADN techno racing.
 import "@fontsource/barlow-condensed/latin-500.css";
 import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/barlow-condensed/latin-700.css";
@@ -10,9 +11,9 @@ import "@fontsource/barlow-condensed/latin-600-italic.css";
 import "@fontsource/barlow-condensed/latin-700-italic.css";
 import "@fontsource/barlow-condensed/latin-800-italic.css";
 import "@fontsource/barlow-condensed/latin-900-italic.css";
-import "@fontsource/playfair-display/latin-700-italic.css";
-import "@fontsource/playfair-display/latin-800-italic.css";
-import "@fontsource/playfair-display/latin-900-italic.css";
+import "@fontsource/orbitron/latin-700.css";
+import "@fontsource/orbitron/latin-800.css";
+import "@fontsource/orbitron/latin-900.css";
 import "@fontsource/dm-mono/latin-400.css";
 import "@fontsource/dm-mono/latin-500.css";
 import "@fontsource/manrope/latin-400.css";

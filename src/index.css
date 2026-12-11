@@ -102,11 +102,11 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-family: "Barlow Condensed", sans-serif;
-  font-style: italic;
-  font-weight: 800;
-  font-size: 24px;
-  letter-spacing: 0.04em;
+  font-family: "Orbitron", "Barlow Condensed", sans-serif;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: 0.1em;
   color: var(--paper);
   text-decoration: none;
 }
@@ -928,12 +928,12 @@ kbd {
 }
 
 .countdown strong {
-  font-family: "Barlow Condensed", sans-serif;
-  font-style: italic;
+  font-family: "Orbitron", "Barlow Condensed", sans-serif;
   font-weight: 900;
-  font-size: clamp(140px, 24vw, 230px);
+  font-size: clamp(120px, 20vw, 200px);
   line-height: 1;
   color: var(--paper);
+  letter-spacing: 0.04em;
   text-shadow: 0 10px 60px rgba(0, 0, 0, 0.7);
   animation: cpop 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
 }
