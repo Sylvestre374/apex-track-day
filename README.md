@@ -91,6 +91,17 @@ Nécessite un Mac, Xcode et un compte développeur Apple : `npx cap add ios && n
 - **Mode hors ligne complet** : au premier lancement, l'application télécharge toutes les données (liste `public/assets.json`, générée au build) avec une vraie progression, puis tourne sans réseau. Le service worker ne met plus jamais en cache une page d'erreur.
 - **Musiques** : 4 pistes locales (`public/audio`) lues en boucle, avec repli sur la musique générée si les fichiers sont absents. Ne diffusez publiquement que des morceaux dont vous détenez les droits.
 
+## v1.18.6 — voitures : matière clearcoat, feux intégrés au modèle, finitions par classe (analyse comparative n°3)
+
+Troisième volet de l'audit comparatif (design des voitures), volet moteur/rendu :
+
+- **Peinture clearcoat** : les carrosseries passent en `MeshPhysicalMaterial` avec vernis (clearcoat) et environnement PMREM (RoomEnvironment) — reflets profonds type showroom au lieu du plastique mat.
+- **Feux intégrés au modèle 3D** : fini les rectangles plaqués par-dessus. Les feux sont désormais détectés dans la texture de chaque voiture (masque géométrique : zone arrière/avant + teinte rouge/blanche) et s'allument par `emissiveMap` directement sur la carrosserie. Détectés à l'arrière sur 6 voitures (black, blue, gt-race, purple, supercar, yellow) et à l'avant sur la jaune.
+- **Repli honnête** : les voitures dont la livrée est déjà rouge/orange (red, orange, rallye) ou sans teinte de feu détectable (gray, white, cartoon) n'ont pas de masque fiable — elles gardent leur éclairage d'ambiance nocturne, sans feux artificiels plaqués.
+- **Freinage** : les feux arrière des voitures à masque s'intensifient au freinage (réutilisent la chaîne `brakeMats`).
+- **Finitions par classe** : présélections matière par modèle (métal/roughness/clearcoat) — la blanche laquée brillante, la grise métallisée, la GTR Race plus mate.
+- **Anti-fausses lueurs** : masques filtrés par composantes connexes (îlots < 24 px supprimés) et garde-fou de couverture (< 1 % de la texture) — pas de points lumineux aléatoires sur la carrosserie.
+
 ## v1.18.5 — interface : transitions, feedback et accessibilité (analyse comparative nº1)
 
 Audit comparatif avec Asphalt 9 / Real Racing 3 / CSR 2, 8 points corrigés :
