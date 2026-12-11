@@ -14,14 +14,16 @@ Correspondance des fichiers (décembre 2026) :
 | black-sports-car.glb     | Cyberpunk Sports Car          |
 | blue-sports-car.glb      | Blue Sports Car               |
 | cartoon-sports-car.glb   | 1980s Wedge Sports Car        |
+| concept-car.glb          | Futuristic Concept Car        |
 | gray-sports-car.glb      | Modern Muscle Car             |
 | gt-race-car.glb          | Track-Only Hypercar           |
 | low-poly-rally-car.glb   | Grand Tourer Coupe            |
-| orange-drift-car.glb     | Supercar With Scissor Doors   |
+| orange-drift-car.glb     | Orange Sports Car             |
 | purple-sports-car.glb    | JDM Tuner Sports Car          |
 | red-sports-car.glb       | Red Sports Car                |
+| silver-sports-car.glb    | Silver Sports Car             |
 | supercar.glb             | Electric Hypercar             |
-| white-sports-car.glb     | Gullwing Door Supercar        |
+| white-sports-car.glb     | 1990s Supercar                |
 | yellow-sports-car.glb    | Gold Sports Car               |
 
 Ils peuvent être remplacés par n'importe quel modèle CC0 équivalent
