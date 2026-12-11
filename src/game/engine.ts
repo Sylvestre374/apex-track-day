@@ -84,6 +84,7 @@ export interface GameAPI {
   loadLevel(level: LevelDef, car: CarDef, damage?: number): void;
   startRace(): void;
   startRaceFlyover(): void;
+  getResults(): ResultsData;
   skipFlyover(): void;
   openGuide(): void;
   closeGuide(): void;
@@ -175,6 +176,23 @@ function canvasTex(cv: HTMLCanvasElement, rx = 1, ry = 1): THREE.CanvasTexture {
   return t;
 }
 
+/* textures photographiques réelles (CC0, Poly Haven — voir public/textures/LICENCE.md) :
+   sols et façades des ambiances ; repli silencieux sur la couleur du matériau si absente */
+const photoTexCache = new Map<string, THREE.Texture>();
+const photoTexLoader = new THREE.TextureLoader();
+function photoTex(url: string, repeat: number): THREE.Texture {
+  const key = `${url}:${repeat}`;
+  const hit = photoTexCache.get(key);
+  if (hit) return hit;
+  const tex = photoTexLoader.load(url);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  tex.anisotropy = MAX_ANISO;
+  photoTexCache.set(key, tex);
+  return tex;
+}
+
 function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
   if (mx === mn) return [0, 0, l];
@@ -211,11 +229,11 @@ const glassMasks = new Map<string, Uint8Array>();
 const lightMasks = new Map<string, { tail: Uint8Array | null; head: Uint8Array | null }>();
 const lightEmissiveCache = new Map<string, THREE.Texture>();
 const CAR_FINISH: Record<string, { metal: number; rough: number; coat: number }> = {
-  gtrace: { metal: 0.3, rough: 0.5, coat: 0.25 },
-  white: { metal: 0.55, rough: 0.16, coat: 1 },
-  gray: { metal: 0.75, rough: 0.32, coat: 0.55 },
+  gtrace: { metal: 0.15, rough: 0.48, coat: 0.25 },
+  white: { metal: 0.2, rough: 0.32, coat: 0.5 },
+  gray: { metal: 0.25, rough: 0.42, coat: 0.4 },
 };
-const CAR_FINISH_DEFAULT = { metal: 0.5, rough: 0.24, coat: 0.8 };
+const CAR_FINISH_DEFAULT = { metal: 0.16, rough: 0.36, coat: 0.4 };
 
 function lightEmissive(key: string): THREE.Texture | undefined {
   const hit = lightEmissiveCache.get(key);
@@ -454,7 +472,10 @@ function requestPaintTexture(modelKey: string, paint: number, apply: (tex: THREE
       if (redLight && !(ph < 0.035 || ph > 0.965)) continue; // feux arrière rouges cuits dans la texture : préservés
       let paintable: boolean;
       if (coloredBody) {
-        paintable = s >= 0.3 || (s >= 0.15 && dh < 0.15 && l > 0.15); // carrosserie colorée : ombres comprises (même famille de teinte)
+        /* la peinture achetée doit prendre TOUT le corps : toutes les zones saturées sont
+           repeintes (peu importe leur teinte d'origine — fini les liveries bicolores qui
+           restaient), les parties claires suivent ; pneus, vitres et feux restent protégés */
+        paintable = s >= 0.22 || (l >= 0.3 && l <= 0.92);
       } else {
         paintable = l >= 0.2; // carrosserie blanche/grise : ombres peintes aussi, détails très sombres préservés
       }
@@ -597,58 +618,9 @@ function checkerCanvas(sq = 8): HTMLCanvasElement {
   });
 }
 
-function grassCanvas(): HTMLCanvasElement {
-  return makeCanvas(256, 256, (c) => {
-    c.fillStyle = "#26331e";
-    c.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 3400; i++) {
-      const r = Math.random();
-      c.fillStyle = r < 0.5 ? "rgba(34,48,26,0.5)" : r < 0.85 ? "rgba(26,36,20,0.5)" : "rgba(64,84,40,0.4)";
-      c.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-    }
-    for (let i = 0; i < 120; i++) {
-      c.fillStyle = Math.random() < 0.6 ? "rgba(238,236,214,0.85)" : "rgba(240,198,88,0.8)";
-      c.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-    }
-  });
-}
 
-function concreteCanvas(): HTMLCanvasElement {
-  return makeCanvas(256, 256, (c) => {
-    c.fillStyle = "#3b4048";
-    c.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 3000; i++) {
-      c.fillStyle = Math.random() < 0.5 ? "rgba(70,76,86,0.5)" : "rgba(28,31,37,0.5)";
-      c.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-    }
-    c.strokeStyle = "rgba(200,205,215,0.18)";
-    c.lineWidth = 1;
-    for (let k = 0; k <= 256; k += 64) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k, 256); c.moveTo(0, k); c.lineTo(256, k); c.stroke(); }
-  });
-}
 
-function snowCanvas(): HTMLCanvasElement {
-  return makeCanvas(256, 256, (c) => {
-    c.fillStyle = "#c9d4de";
-    c.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 2600; i++) {
-      c.fillStyle = Math.random() < 0.5 ? "rgba(240,246,252,0.6)" : "rgba(150,166,184,0.4)";
-      c.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-    }
-  });
-}
 
-function sandCanvas(): HTMLCanvasElement {
-  return makeCanvas(256, 256, (c) => {
-    c.fillStyle = "#b09060";
-    c.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 3000; i++) {
-      const r = Math.random();
-      c.fillStyle = r < 0.5 ? "rgba(150,120,80,0.4)" : r < 0.85 ? "rgba(190,160,110,0.4)" : "rgba(120,95,60,0.35)";
-      c.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-    }
-  });
-}
 
 function windowsCanvas(): HTMLCanvasElement {
   return makeCanvas(64, 128, (c) => {
@@ -959,7 +931,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   }
   function updateHeadlights(): void {
     headMats.forEach((m) => { m.emissiveIntensity = isNight ? 2.6 : 0.08; });
-    glbMats.forEach((m) => { m.emissiveIntensity = m.userData.lights ? (isNight ? 1.5 : 0.55) : 0; });
+    glbMats.forEach((m) => { m.emissiveIntensity = m.userData.lights ? (isNight ? 1.1 : 0.15) : 0; });
   }
   function applyTheme(t: TrackDef["theme"]): void {
     isNight = t.sunIntensity < 1.6;
@@ -2107,7 +2079,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       g.add(water);
       const island = new THREE.Mesh(
         new THREE.CircleGeometry(maxR + 70, 48),
-        new THREE.MeshStandardMaterial({ map: canvasTex(grassCanvas(), 60, 60), roughness: 1 })
+        new THREE.MeshStandardMaterial({ map: photoTex("./textures/ground-coast.jpg", 560), roughness: 1 })
       );
       island.rotation.x = -Math.PI / 2;
       island.position.set(cx, -0.05, cz);
@@ -2116,7 +2088,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     } else if (track.env === "desert") {
       const sand = new THREE.Mesh(
         new THREE.CircleGeometry(1700, 48),
-        new THREE.MeshStandardMaterial({ map: canvasTex(sandCanvas(), 120, 120), roughness: 1 })
+        new THREE.MeshStandardMaterial({ map: photoTex("./textures/ground-desert.jpg", 220), roughness: 1 })
       );
       sand.rotation.x = -Math.PI / 2;
       sand.position.y = -0.05;
@@ -2156,9 +2128,16 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     } else {
       const hardGround = track.env === "city" && (LV_VARIANT === 1 || LV_VARIANT === 2);
       const snowy = (track.env === "mountain" || track.env === "forest") && LV_VARIANT === 2;
+      const groundUrl = hardGround
+        ? "./textures/ground-city.jpg"
+        : snowy
+          ? "./textures/ground-snow.jpg"
+          : track.env === "mountain"
+            ? "./textures/ground-mountain.jpg"
+            : "./textures/ground-forest.jpg";
       const grass = new THREE.Mesh(
         new THREE.CircleGeometry(1700, 48),
-        new THREE.MeshStandardMaterial({ map: canvasTex(hardGround ? concreteCanvas() : snowy ? snowCanvas() : grassCanvas(), 120, 120), roughness: hardGround ? 0.9 : 1 })
+        new THREE.MeshStandardMaterial({ map: photoTex(groundUrl, hardGround ? 680 : snowy ? 560 : 226), roughness: hardGround ? 0.9 : 1 })
       );
       grass.rotation.x = -Math.PI / 2;
       grass.position.y = -0.05;
@@ -2172,12 +2151,12 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       const CITY_TINT = [0xffffff, 0xe0a890, 0xa8c8ea, 0xc9a8ea];
       const street = LV_VARIANT === 1, port = LV_VARIANT === 2;
       const bMat = new THREE.MeshStandardMaterial({
-        map: winTex,
+        map: photoTex("./textures/facade-city.jpg", 2),
         color: CITY_TINT[LV_VARIANT % 4],
         emissive: 0xffc46a,
         emissiveMap: winTex,
-        emissiveIntensity: night ? 1.1 : 0.22,
-        roughness: 0.85,
+        emissiveIntensity: night ? 1.1 : 0.05,
+        roughness: 0.9,
       });
       const bGeo = new THREE.BoxGeometry(1, 1, 1);
       const BN = street ? 420 : port ? 70 : 160;
@@ -3142,7 +3121,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       mat.vertexColors = src.vertexColors;
       mat.color.copy(src.color);
       mat.envMap = envTex;
-      mat.envMapIntensity = 0.8;
+      mat.envMapIntensity = isNight ? 0.12 : 0.35;
       mat.metalness = fin.metal;
       mat.roughness = fin.rough;
       mat.clearcoat = fin.coat;
@@ -3151,7 +3130,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       if (lightTex) {
         mat.emissiveMap = lightTex;
         mat.emissive.setHex(0xffffff);
-        mat.emissiveIntensity = isNight ? 1.5 : 0.55;
+        mat.emissiveIntensity = isNight ? 1.1 : 0.12;
         mat.userData.lights = true;
         brakes.push(mat);
       }
@@ -5031,6 +5010,11 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       raceT = 0;
       cb.onPauseChange(false);
       cb.onSession("DÉPART IMMINENT");
+    },
+    /* classement vivant : les IA continuent de courir après l'arrivée du joueur, leurs temps
+       s'affichent au fur et à mesure qu'elles franchissent la ligne */
+    getResults(): ResultsData {
+      return buildResults();
     },
     startRaceFlyover(): void {
       this.startRace();

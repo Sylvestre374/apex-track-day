@@ -70,6 +70,7 @@ export default function App() {
   const [radar, setRadar] = useState<{ speed: number; limit: number } | null>(null);
   const [inRadar, setInRadar] = useState<number | null>(null);
   const [recordFlash, setRecordFlash] = useState(false);
+  const [recordPrev, setRecordPrev] = useState(0);
   const [mapPath, setMapPath] = useState("");
   const [installEvt, setInstallEvt] = useState<InstallPromptEvent | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -441,7 +442,11 @@ export default function App() {
     if (phase === "finished" && results && !resultsAppliedRef.current) {
       resultsAppliedRef.current = true;
       const prevBest = saveRef.current.bestMs[level] ?? 0;
-      setRecordFlash(!results.wrecked && !!results.totalMs && (prevBest === 0 || results.totalMs < prevBest));
+      /* le banner ne s'allume que si un record existait déjà ET a été battu :
+         le temps affiché est le temps TOTAL (même métrique que le record du circuit) */
+      const beaten = !results.wrecked && !!results.totalMs && prevBest > 0 && results.totalMs < prevBest;
+      setRecordFlash(beaten);
+      setRecordPrev(beaten ? prevBest : 0);
       update((s) => {
         const stars = [...s.stars];
         const bestPos = [...s.bestPos];
@@ -462,6 +467,16 @@ export default function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, results]);
+
+  /* classement vivant : après l'arrivée, les IA continuent et leurs temps s'affichent
+     dès qu'elles franchissent la ligne (le panneau se met à jour tout seul) */
+  useEffect(() => {
+    if (phase !== "finished") return;
+    const iv = window.setInterval(() => {
+      try { setResults(game().getResults()); } catch { /* moteur démonté : ignore */ }
+    }, 700);
+    return () => window.clearInterval(iv);
+  }, [phase]);
 
   const totalStars = save.stars.reduce((a, b) => a + b, 0);
   const trackNow = levelDef(level).track;
@@ -1066,7 +1081,7 @@ export default function App() {
                   ))}
                 </div>
                 <div className="rank-side">
-                  {recordFlash && <div className="record-flash">🏆 {t("recordBeaten")}</div>}
+                  {recordFlash && <div className="record-flash">🏆 {t("recordBeaten")} {fmt(results.totalMs)}{recordPrev > 0 ? ` · ${t("prevRecord")} ${fmt(recordPrev)}` : ""}</div>}
                   <div><small>{t("totalTime")}</small><strong>{fmt(results.totalMs)}</strong></div>
                   <div><small>{t("bestLap")}</small><strong className="amber">{fmt(results.bestMs)}</strong></div>
                   <div><small>{t("gains")}</small><strong className="green">+<CountUp value={gross} /> ₵</strong></div>
