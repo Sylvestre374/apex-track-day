@@ -1,5 +1,5 @@
 {
- "version": "apex-v1.9.0",
+ "version": "apex-v1.10.0",
  "assets": [
   {
    "url": "./index.html",
@@ -176,6 +176,38 @@
   {
    "url": "./models/cars/yellow-sports-car.glb",
    "size": 1929232
+  },
+  {
+   "url": "./textures/LICENCE.md",
+   "size": 614
+  },
+  {
+   "url": "./textures/facade-city.jpg",
+   "size": 625160
+  },
+  {
+   "url": "./textures/ground-city.jpg",
+   "size": 926197
+  },
+  {
+   "url": "./textures/ground-coast.jpg",
+   "size": 1036502
+  },
+  {
+   "url": "./textures/ground-desert.jpg",
+   "size": 490916
+  },
+  {
+   "url": "./textures/ground-forest.jpg",
+   "size": 1000751
+  },
+  {
+   "url": "./textures/ground-mountain.jpg",
+   "size": 599629
+  },
+  {
+   "url": "./textures/ground-snow.jpg",
+   "size": 325497
   }
  ]
 }
