@@ -12,7 +12,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RaceAudio } from "./audio";
 import { CACHE_NAME } from "../offline";
 import type { CarDef, Env, LevelDef, TrackDef } from "./data";
-import { AI_TUNING, CAR_MODELS, RADAR_FINE, RIVALS, RIVAL_MODELS, bossOf, levelRefCar } from "./data";
+import { AI_TUNING, CAR_MODELS, RADAR_FINE, REAL_TRACKS, RIVALS, RIVAL_MODELS, bossOf, levelRefCar } from "./data";
 
 const N = 900;
 const PLAYER_TOP_BOOST = 1.15; // vitesse de pointe réelle du joueur = topSpeed de la fiche × ce facteur
@@ -1096,10 +1096,25 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
   function buildWorld(track: TrackDef): TrackData {
     const g = new THREE.Group();
 
+    /* circuits réels : si un GLB de décor est fourni et chargé, il remplace route et décors procéduraux */
+    const realTpl = track.mesh ? trackTemplates.get(track.mesh) : undefined;
+    if (realTpl) {
+      const inst = realTpl.clone(true);
+      inst.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) { m.receiveShadow = true; m.castShadow = false; m.userData.shared = true; }
+      });
+      g.add(inst);
+    }
+    const haveMesh = !!realTpl;
+    const flags: { mesh: THREE.Mesh; seed: number; baseRot: number }[] = [];
+
     const SC = track.scale;
     HALF_W = track.width ?? 9;
     BARRIER_AT = HALF_W + 6;
-    MIN_RADIUS = Math.max(22, BARRIER_AT + 8);
+    /* circuits réels avec mesh : les glissières procédurales sont désactivées, on peut
+       donc autoriser des épingles plus serrées que le plancher de repli des rubans */
+    MIN_RADIUS = track.minRadius ?? Math.max(22, BARRIER_AT + 8);
     const rawCurve = new THREE.CatmullRomCurve3(
       track.pts.map(([x, z]) => new THREE.Vector3(x * SC, 0, z * SC)),
       true,
@@ -1155,6 +1170,9 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         for (let d = -50; d <= 70; d += 5) worst = Math.max(worst, Math.abs(kappa[(i + d + N * 2) % N]));
         if (worst < bestScore) { bestScore = worst; startIdx = i; }
       }
+    } else if (track.startAt !== undefined) {
+      /* départ imposé : fraction du tour (ligne réelle du circuit) */
+      startIdx = Math.floor(track.startAt * N) % N;
     } else {
       const target = new THREE.Vector3(track.pts[1][0] * 0.4 * SC, 0, track.pts[1][1] * SC);
       let best = Infinity;
@@ -1342,6 +1360,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
     const steel = new THREE.MeshStandardMaterial({ color: 0x2c313a, roughness: 0.5, metalness: 0.6 });
 
+    if (!haveMesh) {
     const asphaltMat = new THREE.MeshStandardMaterial({ map: canvasTex(asphaltCanvas(track.env, track.theme.sunIntensity < 1.6)), roughness: rainK < 1 ? 0.55 : 0.94, metalness: 0.02, side: THREE.DoubleSide });
     if (rainK < 1) asphaltMat.color.multiplyScalar(0.8);
     const asphalt = new THREE.Mesh(
@@ -1360,6 +1379,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     const lineMat = new THREE.MeshStandardMaterial({ color: 0xd9d6ca, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     g.add(new THREE.Mesh(ribbon(HALF_W - 0.45, HALF_W - 0.75, 0.02, 1), lineMat));
     g.add(new THREE.Mesh(ribbon(-HALF_W + 0.75, -HALF_W + 0.45, 0.02, 1), lineMat));
+    }
 
     const startMark = new THREE.Mesh(
       new THREE.PlaneGeometry(HALF_W * 2 - 0.8, 3.4),
@@ -2073,6 +2093,8 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     }
 
     /* ---- sol + environnement thématique ---- */
+    /* circuits réels : tout le décor procédural est remplacé par le GLB du circuit */
+    if (!haveMesh) {
     const cx = (minX + maxX) / 2;
     const cz = (minZ + maxZ) / 2;
     let maxR = 0;
@@ -2362,7 +2384,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     }
 
     /* drapeaux */
-    const flags: { mesh: THREE.Mesh; seed: number; baseRot: number }[] = [];
     const flagCheckTex = canvasTex(checkerCanvas(8));
     const yellowTex = canvasTex(makeCanvas(64, 64, (c) => { c.fillStyle = "#f2c230"; c.fillRect(0, 0, 64, 64); }));
     for (let f = 0; f < 6; f++) {
@@ -2803,6 +2824,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
         }
       }
     }
+    } /* fin décor procédural (if !haveMesh) */
 
     /* bornes de nitro sur la route : bidons 3D flottants (5 styles), jaune = +25 %, bleu = +50 % (la jauge ne se recharge pas toute seule) */
     padList.length = 0;
@@ -3101,6 +3123,48 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       if (carTemplates.size < Object.keys(CAR_MODELS).length && carModelsRetries < 20) {
         carModelsRetries++;
         window.setTimeout(preloadCarModels, 2500);
+      }
+    });
+  }
+
+  /* ---------- décors GLB des circuits réels (même stratégie cache-first que les voitures) ---------- */
+
+  const trackTemplates = new Map<string, THREE.Group>();
+  let trackModelsRetries = 0;
+
+  async function loadTrackModel(url: string): Promise<void> {
+    try {
+      let res: Response | undefined;
+      if (typeof caches !== "undefined") {
+        const cache = await caches.open(CACHE_NAME);
+        res = await cache.match(url, { ignoreVary: true });
+      }
+      if (!res) res = await fetch(url + "?v=" + CACHE_NAME, { cache: "reload" });
+      if (!res || !res.ok) throw new Error(url);
+      if (typeof caches !== "undefined") {
+        try {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(url, res.clone());
+        } catch { /* quota : le SW recopiera depuis le réseau */ }
+      }
+      const buf = await res.arrayBuffer();
+      const gltf = await gltfLoader.parseAsync(buf, "");
+      trackTemplates.set(url, gltf.scene);
+    } catch {
+      /* réessaie plus tard : au pire le circuit procédural est utilisé */
+    }
+  }
+
+  function preloadTrackModels(): void {
+    const urls = new Set<string>();
+    for (const t of TRACKS) if (t.mesh) urls.add(t.mesh);
+    for (const t of REAL_TRACKS) if (t.mesh) urls.add(t.mesh);
+    const missing = [...urls].filter((u) => !trackTemplates.has(u));
+    if (!missing.length) return;
+    void Promise.allSettled(missing.map((u) => loadTrackModel(u))).then(() => {
+      if (missing.some((u) => !trackTemplates.has(u)) && trackModelsRetries < 20) {
+        trackModelsRetries++;
+        window.setTimeout(preloadTrackModels, 2500);
       }
     });
   }
@@ -4939,6 +5003,7 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
   /* chargement initial */
   preloadCarModels(); // modèles GLB des voitures (cache-first, retombe sur les carrosseries procédurales)
+  preloadTrackModels(); // décors GLB des circuits réels (cache-first, retombe sur le circuit procédural)
 
   function setupMapSpan(): void {
     if (!T) return;
