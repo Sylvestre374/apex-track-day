@@ -97,6 +97,7 @@ export interface GameAPI {
   toMenu(): void;
   setSound(on: boolean): void;
   setMusic(on: boolean): void;
+  ensureAudio(): void;
     setVolume(v: number): void;
     setMusicLevel(v: number): void;
     input(name: "up" | "down" | "left" | "right" | "hand" | "nitro" | "rev", on: boolean): void;
@@ -5149,6 +5150,10 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
     },
     setSound(on: boolean): void { audio.setEnabled(on); },
     setMusic(on: boolean): void { audio.setMusic(on); },
+    ensureAudio(): void {
+      audio.ensure();
+      if (audio.musicOn) audio.startMusic();
+    },
     setVolume(v: number): void { audio.setMasterVolume(v); },
     setMusicLevel(v: number): void { audio.setMusicLevel(v); },
     input(name: "up" | "down" | "left" | "right" | "hand" | "nitro" | "rev", on: boolean): void {

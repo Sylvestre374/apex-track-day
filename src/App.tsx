@@ -9,7 +9,7 @@ import {
 } from "./game/data";
 import { tr } from "./i18n";
 import { Gyro } from "./gyro";
-import { Coach, CountUp, DailyWindow, Hand, LogoMark, PassingCars, RoadGlyph, SettingsWindow, Star, TurnSign, fmt, type CoachPose } from "./ui/parts";
+import { Coach, CountUp, DailyWindow, Hand, Icon, LogoMark, PassingCars, RoadGlyph, SettingsWindow, Star, TurnSign, fmt, type CoachPose } from "./ui/parts";
 import "./ui/screens.css";
 
 interface InstallPromptEvent extends Event {
@@ -340,6 +340,23 @@ export default function App() {
     g.setOptions({ camera: st.camera, quality: st.quality, autoSteer: save.touchMode === "auto" });
   }, [ready, st.music, st.sound, st.camera, st.quality, save.touchMode]);
 
+  /* l'autoplay audio exige un geste utilisateur : la musique (menu + intro) démarre à la première interaction */
+  useEffect(() => {
+    if (!ready) return;
+    let done = false;
+    const kick = () => {
+      if (done) return;
+      done = true;
+      try { game().ensureAudio(); } catch { /* audio indisponible */ }
+      window.removeEventListener("pointerdown", kick, true);
+      window.removeEventListener("keydown", kick, true);
+    };
+    window.addEventListener("pointerdown", kick, { capture: true });
+    window.addEventListener("keydown", kick, { capture: true });
+    return () => { window.removeEventListener("pointerdown", kick, true); window.removeEventListener("keydown", kick, true); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+
   useEffect(() => {
     if (!ready) return;
     if (phase === "countdown" && isTouch) {
@@ -609,6 +626,8 @@ export default function App() {
 
         {(phase === "loading" || (load && load.cinematic)) && (
           <div className="loader cinematic">
+            <video className="cine-video" src="./video/intro.mp4" autoPlay muted loop playsInline preload="auto" aria-hidden="true" />
+            <i className="cine-scrim" aria-hidden="true" />
             <i className="cine-bar top" aria-hidden="true" />
             <i className="cine-bar bottom" aria-hidden="true" />
             <i className="cine-streaks" aria-hidden="true" />
@@ -671,20 +690,20 @@ export default function App() {
               <div className="tb-left">
                 <span className="chip-cur"><b>₵</b><b key={save.credits} className="cur-val">{save.credits.toLocaleString("fr-FR")}</b></span>
                 <span className="chip-cur"><Star on /><b key={totalStars} className="cur-val">{totalStars}</b></span>
-                <button className="chip-cur clickable" onClick={() => setHomeMode("garage")} aria-label={t("garage")}>💎 <b key={save.gems} className="cur-val">{save.gems}</b></button>
+                <button className="chip-cur clickable" onClick={() => setHomeMode("garage")} aria-label={t("garage")}><Icon name="gem" /> <b key={save.gems} className="cur-val">{save.gems}</b></button>
               </div>
               <div className="tb-right">
                 {(installEvt || (isIOS && !isStandalone)) && <button className="round" aria-label={t("install")} onClick={() => { if (installEvt) { const e = installEvt; setInstallEvt(null); void e.prompt(); } else setHint(t("installIos")); }}>⤓</button>}
-                <button className="round gift" aria-label={t("daily")} onClick={() => setDailyOpen(true)}>🎁{dailyInfo.claimable && <i className="dot" />}</button>
-                <button className="round" aria-label={t("settings")} onClick={() => setSettingsOpen(true)}>⚙</button>
+                <button className="round gift" aria-label={t("daily")} onClick={() => setDailyOpen(true)}><Icon name="gift" />{dailyInfo.claimable && <i className="dot" />}</button>
+                <button className="round" aria-label={t("settings")} onClick={() => setSettingsOpen(true)}><Icon name="gear" /></button>
               </div>
             </header>
 
             {homeMode === "menu" && (
               <nav className="mode-menu" aria-label={t("modes")}>
-                <button className={`primary${hl("career")}`} onClick={openCareer}><span>🏁 {t("career")}</span><small>{t("modeCareerSub")}</small>{tut === "career" && <Hand />}</button>
-                <button onClick={() => setHomeMode("garage")}><span>🔧 {t("garage")}</span><small>{t("modeGarageSub")}</small></button>
-                <button onClick={() => setMsg(t("pvpLocked"))}><span>🔒 {t("pvp")}</span><small>{t("modePvpSub")}</small></button>
+                <button className={`primary${hl("career")}`} onClick={openCareer}><span><Icon name="flag" /> {t("career")}</span><small>{t("modeCareerSub")}</small>{tut === "career" && <Hand />}</button>
+                <button onClick={() => setHomeMode("garage")}><span><Icon name="wrench" /> {t("garage")}</span><small>{t("modeGarageSub")}</small></button>
+                <button onClick={() => setMsg(t("pvpLocked"))}><span><Icon name="lock" /> {t("pvp")}</span><small>{t("modePvpSub")}</small></button>
               </nav>
             )}
 
