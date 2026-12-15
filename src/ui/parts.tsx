@@ -276,6 +276,27 @@ export function PassingCars({ loop }: { loop?: boolean }) {
   );
 }
 
+/** voiture de profil pour la ligne de chargement : roues avec rayons qui tournent (CSS .ld-wheel) */
+export function CarSide() {
+  return (
+    <svg viewBox="0 0 64 26" aria-hidden="true">
+      <path d="M3 17 L9 11 L20 9 L28 4 L44 4 L53 10 L61 13 L61 17 Z" fill="#e10600" />
+      <path d="M28 5 L42 5 L48 9 L26 9 Z" fill="#0d1117" />
+      <path d="M9 12 L20 10.2 M44 5.4 L52 10.6" stroke="#7a120c" strokeWidth="1.2" />
+      <g className="ld-wheel">
+        <circle cx="16" cy="18" r="5.4" fill="#101318" stroke="#2a303a" strokeWidth="1" />
+        <circle cx="16" cy="18" r="2" fill="#9aa0a8" />
+        <path d="M16 13.6 V22.4 M11.6 18 H20.4" stroke="#5c6470" strokeWidth="1.1" />
+      </g>
+      <g className="ld-wheel">
+        <circle cx="48" cy="18" r="5.4" fill="#101318" stroke="#2a303a" strokeWidth="1" />
+        <circle cx="48" cy="18" r="2" fill="#9aa0a8" />
+        <path d="M48 13.6 V22.4 M43.6 18 H52.4" stroke="#5c6470" strokeWidth="1.1" />
+      </g>
+    </svg>
+  );
+}
+
 export function TurnSign({ dir, sharp }: { dir: number; sharp: boolean }) {
   return (
     <div className={`turn-sign ${sharp ? "sharp" : ""}`} style={{ transform: `rotate(45deg)` }}>

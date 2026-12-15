@@ -9,7 +9,7 @@ import {
 } from "./game/data";
 import { tr } from "./i18n";
 import { Gyro } from "./gyro";
-import { Coach, CountUp, DailyWindow, Hand, Icon, LogoMark, PassingCars, RoadGlyph, SettingsWindow, Star, TurnSign, fmt, type CoachPose } from "./ui/parts";
+import { CarSide, Coach, CountUp, DailyWindow, Hand, Icon, PassingCars, RoadGlyph, SettingsWindow, Star, TurnSign, fmt, type CoachPose } from "./ui/parts";
 import "./ui/screens.css";
 
 interface InstallPromptEvent extends Event {
@@ -148,7 +148,7 @@ export default function App() {
       const waiting = dp < 1;
       const e = waiting ? Math.min(eTime, 0.04 + dp * 0.96) : eTime;
       if (loaderBarRef.current) loaderBarRef.current.style.width = `${(e * 100).toFixed(1)}%`;
-      if (loaderCarRef.current) loaderCarRef.current.style.left = `calc(${(e * 100).toFixed(1)}% - 16px)`;
+      if (loaderCarRef.current) loaderCarRef.current.style.left = `calc(${(e * 100).toFixed(1)}% - ${Math.round(Math.min(52, e * 52))}px)`;
       if (loaderPctRef.current) loaderPctRef.current.textContent = `${Math.round(e * 100)} %`;
       if (loaderStageRef.current && cinematic) {
         loaderStageRef.current.textContent =
@@ -633,24 +633,19 @@ export default function App() {
             <i className="cine-streaks" aria-hidden="true" />
             <PassingCars loop />
             <div className="cine-brand" aria-hidden="true"><b>APEX</b><span>OVERDRIVE</span></div>
-            <div className="loader-card">
-              <div className="loader-mark-wrap"><i className="loader-ring" aria-hidden="true" /><LogoMark className="loader-mark" /></div>
-              <div className="loader-word" aria-hidden="true"><b>APEX</b><span>OVERDRIVE</span></div>
-              <div className="eyebrow"><span className="eyebrow-line" /> PRÉPARATION DE LA SESSION</div>
-              <h3>{load?.label ?? "CLUB CIRCUIT"}</h3>
-              <div className="loader-track">
-                <i ref={loaderBarRef} />
-                <em ref={loaderCarRef}>
-                  <svg viewBox="0 0 64 26" aria-hidden="true">
-                    <path d="M3 17 L9 11 L20 9 L28 4 L44 4 L53 10 L61 13 L61 17 Z" fill="#e10600" />
-                    <path d="M28 5 L42 5 L48 9 L26 9 Z" fill="#0d1117" />
-                    <circle cx="16" cy="18" r="5.5" fill="#111318" /><circle cx="16" cy="18" r="2.2" fill="#9aa0a8" />
-                    <circle cx="48" cy="18" r="5.5" fill="#111318" /><circle cx="48" cy="18" r="2.2" fill="#9aa0a8" />
-                  </svg>
-                </em>
-                <i className="loader-sheen" aria-hidden="true" />
+            <div className="loader-dock">
+              <div className="loader-title">
+                <div className="eyebrow"><span className="eyebrow-line" /> PRÉPARATION DE LA SESSION</div>
+                <h3>{load?.label ?? "CLUB CIRCUIT"}</h3>
               </div>
-              <div className="loader-meta"><span ref={loaderStageRef}>INITIALISATION…</span><strong ref={loaderPctRef}>0 %</strong></div>
+              <div className="loader-status">
+                <span ref={loaderStageRef}>INITIALISATION…</span>
+                <strong ref={loaderPctRef}>0 %</strong>
+              </div>
+              <div className="loader-road">
+                <i ref={loaderBarRef} />
+                <em ref={loaderCarRef}><CarSide /></em>
+              </div>
             </div>
           </div>
         )}
@@ -661,7 +656,7 @@ export default function App() {
             <div className="rl-brand" aria-hidden="true"><b>APEX</b> <span>OVERDRIVE</span></div>
             <div className="rl-head">
               <div><small>{t("level")} {level + 1}</small><h2>{trackNow.name}</h2></div>
-              <div className="rl-pct"><span ref={loaderStageRef} hidden /><strong ref={loaderPctRef}>0 %</strong></div>
+              <div className="rl-pct"><span ref={loaderStageRef} hidden /></div>
             </div>
             <div className="rl-body">
               <table className="rl-table">
@@ -678,7 +673,10 @@ export default function App() {
                 <p className="rl-tip"><b>{t("tip")}</b> {TIPS[level % TIPS.length]}</p>
               </div>
             </div>
-            <div className="rl-bar"><i ref={loaderBarRef} /><em ref={loaderCarRef} hidden /></div>
+            <div className="rl-dock">
+              <strong className="rl-bigpct" ref={loaderPctRef}>0 %</strong>
+              <div className="rl-road"><i ref={loaderBarRef} /><em ref={loaderCarRef}><CarSide /></em></div>
+            </div>
           </div>
         )}
 

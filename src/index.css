@@ -1481,93 +1481,6 @@ kbd {
   animation: fadein 0.2s ease both;
 }
 
-.loader-card {
-  width: min(580px, 92vw);
-  padding: 34px 42px 30px;
-  background: linear-gradient(165deg, #121926, #0a0f17);
-  border: 1px solid var(--line);
-  border-top: 3px solid var(--red);
-  clip-path: var(--chamfer);
-}
-
-.loader-card h3 {
-  margin: 12px 0 30px;
-  font-family: "Rajdhani", "Barlow Condensed", sans-serif;
-  font-style: italic;
-  font-weight: 900;
-  font-size: 52px;
-  line-height: 0.9;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--paper);
-}
-
-.loader-track {
-  position: relative;
-  height: 14px;
-  margin-top: 22px;
-  background: #141b26;
-  border: 1px solid var(--line);
-}
-
-.loader-track::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(230, 236, 242, 0.14) calc(10% - 1px) 10%);
-  pointer-events: none;
-}
-
-.loader-track i {
-  display: block;
-  height: 100%;
-  width: 0%;
-  background: linear-gradient(90deg, var(--red), var(--red-hi));
-  box-shadow: 0 0 14px rgba(255, 43, 51, 0.5);
-}
-
-.loader-track em {
-  position: absolute;
-  top: -24px;
-  left: 0;
-  font-style: normal;
-  transition: none;
-}
-
-.loader-track svg {
-  width: 46px;
-  height: auto;
-  display: block;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.65));
-}
-
-.loader-meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-top: 12px;
-  font-family: "DM Mono", monospace;
-  font-size: 10px;
-  letter-spacing: 0.22em;
-  color: var(--muted);
-}
-
-.loader-meta strong {
-  font-size: 16px;
-  font-weight: 500;
-  color: var(--amber);
-  letter-spacing: 0.08em;
-}
-
-.loader-tip {
-  display: block;
-  margin-top: 20px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--line);
-  font-size: 11.5px;
-  color: var(--muted);
-}
-
 /* ---------------- balayage radar ---------------- */
 
 .minimap { position: relative; overflow: hidden; }
@@ -2363,21 +2276,9 @@ kbd:hover { border-color: var(--amber); color: var(--amber); }
   to { opacity: 1; transform: scale(1); filter: blur(0); }
 }
 
-.loader.cinematic .loader-card {
-  position: relative;
-  width: min(640px, 90vw);
-  padding: 18px 26px 16px;
-  background: rgba(8, 12, 18, 0.7);
-  border-top-width: 2px;
-}
-.loader.cinematic .loader-card h3 { font-size: 26px; margin: 6px 0 14px; }
-.loader.cinematic .loader-track { height: 10px; margin-top: 18px; }
-.loader.cinematic .loader-tip { margin-top: 12px; padding-top: 10px; }
-
 @media (max-height: 520px) {
   .cine-logo b { font-size: 56px; }
   .loader.cinematic { gap: 10px; }
-  .loader.cinematic .loader-card h3, .loader.cinematic .loader-tip { display: none; }
 }
 
 
