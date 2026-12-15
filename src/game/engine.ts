@@ -2092,6 +2092,30 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       bushMeshes.forEach((im) => (im.instanceMatrix.needsUpdate = true));
     }
 
+    /* radars : panneaux + état logique (amendes) — présents aussi sur les circuits réels */
+    const radars: RadarState[] = track.radars.map((r) => ({ idx: Math.floor(r.at * N), limit: r.limit, lastLap: -1 }));
+    radars.forEach((r) => {
+      const s = samples[r.idx];
+      const nrm = normals[r.idx];
+      const out = nrm.z > 0 ? -1 : 1;
+      const p = s.clone().addScaledVector(nrm, out * (HALF_W + 4.5));
+      if (nearBranch(p, 12)) return;
+      const sign = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.8, 1.8),
+        new THREE.MeshBasicMaterial({ map: canvasTex(radarSignCanvas(r.limit)), side: THREE.DoubleSide })
+      );
+      sign.position.copy(p).setY(2.1);
+      sign.lookAt(s.x, 2.1, s.z);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.1, 6), steel);
+      post.position.copy(p).setY(1.05);
+      const cam = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.3), new THREE.MeshStandardMaterial({ color: 0x3a4048, roughness: 0.4, metalness: 0.6 }));
+      cam.position.copy(p).setY(3.3);
+      cam.lookAt(s.x, 1.2, s.z);
+      const camPost = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.3, 6), steel);
+      camPost.position.copy(p).setY(1.65);
+      g.add(sign, post, cam, camPost);
+    });
+
     /* ---- sol + environnement thématique ---- */
     /* circuits réels : tout le décor procédural est remplacé par le GLB du circuit */
     if (!haveMesh) {
@@ -2404,30 +2428,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
       g.add(pole, flag);
       flags.push({ mesh: flag, seed: f * 1.7, baseRot });
     }
-
-    /* radars */
-    const radars: RadarState[] = track.radars.map((r) => ({ idx: Math.floor(r.at * N), limit: r.limit, lastLap: -1 }));
-    radars.forEach((r) => {
-      const s = samples[r.idx];
-      const nrm = normals[r.idx];
-      const out = nrm.z > 0 ? -1 : 1;
-      const p = s.clone().addScaledVector(nrm, out * (HALF_W + 4.5));
-      if (nearBranch(p, 12)) return;
-      const sign = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.8, 1.8),
-        new THREE.MeshBasicMaterial({ map: canvasTex(radarSignCanvas(r.limit)), side: THREE.DoubleSide })
-      );
-      sign.position.copy(p).setY(2.1);
-      sign.lookAt(s.x, 2.1, s.z);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.1, 6), steel);
-      post.position.copy(p).setY(1.05);
-      const cam = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.3), new THREE.MeshStandardMaterial({ color: 0x3a4048, roughness: 0.4, metalness: 0.6 }));
-      cam.position.copy(p).setY(3.3);
-      cam.lookAt(s.x, 1.2, s.z);
-      const camPost = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.3, 6), steel);
-      camPost.position.copy(p).setY(1.65);
-      g.add(sign, post, cam, camPost);
-    });
 
     /* chevrons bleus posés sur la route avant chaque virage (comme les jeux d'arcade) */
     {
@@ -3157,7 +3157,6 @@ export function createGame(container: HTMLElement, cb: Callbacks): GameAPI {
 
   function preloadTrackModels(): void {
     const urls = new Set<string>();
-    for (const t of TRACKS) if (t.mesh) urls.add(t.mesh);
     for (const t of REAL_TRACKS) if (t.mesh) urls.add(t.mesh);
     const missing = [...urls].filter((u) => !trackTemplates.has(u));
     if (!missing.length) return;
